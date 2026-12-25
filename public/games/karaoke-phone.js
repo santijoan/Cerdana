@@ -20,18 +20,18 @@ export function view(S, ctx) {
     }
     case 'choose':
       if (!mine) return wait(`<b>${ctx.esc(t?.name || '')}</b> està triant la cançó… 🎶`, 'Després us tocarà votar ⭐');
-      return `${head}<div class="kkp-title">Trieu la vostra cançó 🎶</div><p class="center muted">Teniu ${cd(St.endsAt)} s · si no, en triem una a l'atzar</p>
+      return `${head}<div class="kkp-title">${plural ? 'Trieu la vostra cançó' : 'Tria la teva cançó'} 🎶</div><p class="center muted">${plural ? 'Teniu' : 'Tens'} ${cd(St.endsAt)} s · si no, en triem una a l'atzar</p>
         ${St.opts.map((id) => { const v = VIDEO[id]; return `<button class="btn kkp-opt" data-kk="pick" data-song="${id}"><span class="kkp-tag ${v.lang}">${LANG_TAG[v.lang] || ''}</span><b>${ctx.esc(v.title)}</b><small>${ctx.esc(v.artist)} · ${v.year}</small></button>`; }).join('')}
         ${St.rerolled ? '' : '<button class="btn ghost kkp-re" data-kk="reroll">🔀 Unes altres</button>'}`;
     case 'ready':
       if (!mine) return wait(`Ara canta <b>${ctx.esc(t?.name || '')}</b> 🎤`, 'Escolta bé: després votaràs ⭐');
-      return `${head}<div class="panel center kkp-sing"><div class="kkp-emo">🎙️</div><h2>Prepareu-vos!</h2>${song(ctx, St.song)}<p class="muted">Mireu la tele i canteu amb el vídeo!</p></div>`;
+      return `${head}<div class="panel center kkp-sing"><div class="kkp-emo">🎙️</div><h2>${plural ? 'Prepareu-vos!' : 'Prepara\'t!'}</h2>${song(ctx, St.song)}<p class="muted">${plural ? 'Mireu la tele i canteu' : 'Mira la tele i canta'} amb el vídeo!</p></div>`;
     case 'sing':
       if (!mine) return wait(`Està cantant <b>${ctx.esc(t?.name || '')}</b> 🎤`, 'Escolta bé i prepara les estrelles ⭐');
-      return `${head}<div class="panel center kkp-sing on"><div class="kkp-emo kkp-bounce">🎤</div><h2>${plural ? 'Esteu' : 'Estàs'} cantant!</h2>${song(ctx, St.song)}<p class="muted">Canteu amb la tele · ${cd(St.endsAt)} s</p></div>
-        <button class="btn green big-btn" data-kk="done">✋ Ja hem acabat</button>`;
+      return `${head}<div class="panel center kkp-sing on"><div class="kkp-emo kkp-bounce">🎤</div><h2>${plural ? 'Esteu' : 'Estàs'} cantant!</h2>${song(ctx, St.song)}<p class="muted">${plural ? 'Canteu' : 'Canta'} amb la tele · ${cd(St.endsAt)} s</p></div>
+        <button class="btn green big-btn" data-kk="done">✋ ${plural ? 'Ja hem acabat' : 'Ja he acabat'}</button>`;
     case 'vote': {
-      if (mine) return wait('Els altres us estan votant… 🤞', `Falten ${cd(St.endsAt)} s`);
+      if (mine) return wait(plural ? 'Els altres us estan votant… 🤞' : "Els altres t'estan votant… 🤞", `Falten ${cd(St.endsAt)} s`);
       const v = ctx.my.vote || 0;
       return `${head}<div class="kkp-title">Com ho ha fet ${ctx.esc(t?.name || '')}?</div>${song(ctx, St.song)}
         <div class="kkp-stars">${[1, 2, 3, 4, 5].map((n) => `<button class="kkp-star ${v >= n ? 'on' : ''}" data-kk="vote" data-n="${n}" aria-label="${n} estrelles">★</button>`).join('')}</div>
@@ -41,7 +41,7 @@ export function view(S, ctx) {
       return `${head}<div class="kkp-title">Aplaudiu fort! 👏</div><button class="btn green kkp-clap" data-kk="clap">👏</button><p class="center muted">Toca el botó tantes vegades com puguis · ${cd(St.endsAt)} s</p>`;
     case 'reveal': {
       const res = St.applause != null ? `👏 ${St.applause}%` : St.votes ? `${starsHTML(St.avg, 'sm')}<br><b class="kkp-avg">${fmt(St.avg)}</b>` : 'Ningú ha votat 😴';
-      return `${head}<div class="panel center"><p>${mine ? 'La vostra puntuació' : `Puntuació de <b>${ctx.esc(t?.name || '')}</b>`}</p><div class="kkp-res">${res}</div>
+      return `${head}<div class="panel center"><p>${mine ? (plural ? 'La vostra puntuació' : 'La teva puntuació') : `Puntuació de <b>${ctx.esc(t?.name || '')}</b>`}</p><div class="kkp-res">${res}</div>
         <p class="muted">${plural ? 'El vostre total' : 'El teu total'}: ${fmt(G.score[me.id])} ⭐</p></div>`;
     }
   }

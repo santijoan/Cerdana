@@ -99,6 +99,7 @@ function paint() {
   if (!w) return;
   const S = step();
   w.classList.toggle('on', S.k === 'sing');
+  w.classList.toggle('load', !!ytKey);
   w.classList.toggle('playing', S.k === 'sing' && ytStarted && !ytDead && !ytEnded);
   const nv = document.getElementById('kkNoVidMsg');
   if (nv) {
@@ -117,6 +118,7 @@ function ytControl(s) {
   }
   if (!want) return paint();
   // vigilant: si no arrenca, vídeo de recanvi i després sense vídeo
+  if (s.paused) ytAttemptAt = Math.max(ytAttemptAt, Date.now() - YT_LOAD_MS + 3000); // en pausa no compta
   if (!ytDead && !ytReady && Date.now() - ytAttemptAt > YT_LOAD_MS && (S.k === 'sing' || Date.now() - ytAttemptAt > YT_LOAD_MS + 2000)) ytFail(want);
   if (S.k === 'sing' && !s.paused && ytReady && !ytStarted && nowMs() >= S.startAt - 150) ytGo();
   if (ytStarted && yt) {
@@ -142,7 +144,7 @@ function shell() {
     </div>
     <aside class="kk-side" id="kkSide"></aside></div>`;
 }
-const songHTML = (ctx, id, cls = '') => { const v = VIDEO[id]; return v ? `<div class="kk-song ${cls}"><div class="kk-ti title-font">${ctx.esc(v.title)}</div><div class="kk-ar">${ctx.esc(v.artist)} · ${v.year}</div></div>` : ''; };
+const songHTML = (ctx, id, cls = '') => { const v = VIDEO[id]; return v ? `<div class="kk-song ${cls} ${v.title.length > 24 ? 'long2' : v.title.length > 14 ? 'long' : ''}"><div class="kk-ti title-font">${ctx.esc(v.title)}</div><div class="kk-ar">${ctx.esc(v.artist)} · ${v.year}</div></div>` : ''; };
 const cd = (end) => `<span class="kk-cd" data-end="${end}"></span>`;
 const skipBtn = '<button class="kk-skip" data-kkskip>⏭️ Saltar</button>';
 
@@ -237,7 +239,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
   const G = s.party, S = G.step;
   cur = { s, ctx };
   const key = 'kk:' + s.games;
-  if (built !== key || !root.querySelector('#kkMain')) { root.innerHTML = shell(); built = key; mainKey = ''; sideKey = ''; ytKey = ''; yt = null; }
+  if (built !== key || !root.querySelector('#kkMain')) { root.innerHTML = shell(); built = key; mainKey = ''; sideKey = ''; ytKey = ''; ytDestroy(); }
   const now = ctx.now();
   if (!isTick) {
     const mk = [S.id, S.k, (S.opts || []).join(), S.rerolled, Object.keys(ctx.photos || {}).length].join('|');
@@ -255,7 +257,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
     const t = ctx.team(S.team), v = VIDEO[S.song];
     if (S.k === 'ready' || S.k === 'sing') {
       const ns = root.querySelector('#kkNoVidSong'), ov = root.querySelector('#kkOv');
-      const nsh = v ? `<div class="title-font">${ctx.esc(v.title)}</div><small>${ctx.esc(v.artist)} · ${v.year}</small>` : '';
+      const nsh = v ? `<div class="title-font ${v.title.length > 24 ? 'long2' : v.title.length > 14 ? 'long' : ''}">${ctx.esc(v.title)}</div><small>${ctx.esc(v.artist)} · ${v.year}</small>` : '';
       if (ns._k !== nsh) { ns._k = nsh; ns.innerHTML = nsh; }
       const ovh = `${ctx.teamChip(t)}<span class="kk-canta">🎤 Canta!</span><span class="kk-ovs">${v ? `${ctx.esc(v.title)} · ${ctx.esc(v.artist)}` : ''}</span><span class="kk-ovt"><span class="kk-cd" data-end="${S.endsAt}"></span> s</span><div class="kk-bar"><i id="kkBar"></i></div>`;
       if (ov._k !== ovh) { ov._k = ovh; ov.innerHTML = ovh; }

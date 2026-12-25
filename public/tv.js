@@ -80,7 +80,7 @@ if (!code) {
     onState: (s) => { clockOffset = s.now - Date.now(); const prev = S; S = s; render(prev); },
     onPhotos: (p) => { Object.assign(photos, p); if (S) render(S, true); },
     onDraws: (d) => { Object.assign(drawCache, d); if (S && (S.phase === 'party' || S.phase === 'partyOver')) renderParty(S, prevParty, BH, true); },
-    onStatus: (ok) => $('#conn').classList.toggle('hidden', ok),
+    onStatus: (ok) => { $('#conn').classList.toggle('hidden', ok); if (!ok) BH._askedDraws?.clear(); },
     onError: (e) => toast(e),
   });
 }
@@ -169,7 +169,7 @@ function renderLobby() {
   $$('#slots [data-kick]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); net.act('leave', { pid: b.dataset.kick }); }));
   $('#lobbyGuest').textContent = guests.length && (s.mode || 'misteri') === 'misteri' ? '⚠️ Els invitats juguen a tots els jocs menys al Misteri' : '';
   const n = s.players.length;
-  const minP = (s.mode || 'misteri') === 'misteri' ? 2 : PARTY_INFO[s.mode] ? PARTY_INFO[s.mode].min * ((s.teamMode || 'solo') === 'parelles' ? 2 : 1) : 1;
+  const minP = (s.mode || 'misteri') === 'misteri' ? 2 : PARTY_INFO[s.mode] ? (PARTY_INFO[s.mode].min === 1 ? 1 : PARTY_INFO[s.mode].min * ((s.teamMode || 'solo') === 'parelles' ? 2 : 1)) : 1;
   $('#bStart').disabled = n < minP;
   $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Cal almenys 1 jugador' : `Calen almenys ${minP} jugadors`) : `${n} jugador${n === 1 ? '' : 's'} preparat${n === 1 ? '' : 's'}`;
 }

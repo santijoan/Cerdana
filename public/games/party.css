@@ -1,18 +1,24 @@
 /* Comú dels jocs de festa (tele i mòbil) */
-.tavs { display: inline-flex; }
+.tavs { display: inline-flex; flex-shrink: 0; }
 .tavs .av + .av { margin-left: -.8em; }
 .tchip { display: inline-flex; align-items: center; gap: .5em; padding: .25em .9em .25em .3em; border-radius: 99em; background: color-mix(in srgb, var(--tc) 22%, transparent); border: 2px solid var(--tc); font-weight: 700; }
 .tchip .av { width: 2.2em; height: 2.2em; }
 .big-btn { font-size: 26px; min-height: 84px; width: 100%; margin: 14px 0; }
 /* final */
-.pt-over { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; text-align: center; padding: 2rem; overflow: auto; }
-.pt-trophy { font-size: 8rem; animation: pop .8s; }
+.pt-over { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 1rem; text-align: center; padding: 1.6rem 2rem; overflow: auto; }
+.pt-over h1 { margin: 0 0 .6rem; line-height: 1.05; }
+.pt-trophy { font-size: 6.5rem; line-height: 1; animation: pop .8s; }
 .pt-winners { display: flex; gap: 3rem; flex-wrap: wrap; justify-content: center; }
 .pt-win { display: flex; flex-direction: column; align-items: center; gap: .6rem; font-size: 2rem; }
-.pt-win .av { width: 9rem; height: 9rem; box-shadow: 0 0 0 .5rem var(--tc); }
+.pt-win .av { width: 7.5rem; height: 7.5rem; box-shadow: 0 0 0 .5rem var(--tc); }
 .pt-rank { display: flex; flex-direction: column; gap: .5rem; min-width: 34rem; }
 .pt-rank > div { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; border-radius: 1rem; background: #ffffff10; border-left: .5rem solid var(--tc); font-size: 1.4rem; }
-.pt-rank span { width: 2rem; font-weight: 800; color: var(--gold); }
-.pt-rank .av { width: 3rem; height: 3rem; }
+.pt-rank > div > span:first-child { width: 2rem; flex-shrink: 0; font-weight: 800; color: var(--gold); }
+.pt-rank .tavs { flex-shrink: 0; }
+.pt-rank .av { width: 3rem; height: 3rem; flex-shrink: 0; }
 .pt-rank b { flex: 1; text-align: left; }
 .pt-rank em { font-style: normal; opacity: .85; }
+/* amb molts equips, la classificació en dues columnes perquè el botó de tornar sempre es vegi */
+.pt-rank:has(> div:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1.2rem; min-width: 64rem; }
+.pt-rank:has(> div:nth-child(5)) > div { font-size: 1.25rem; padding: .35rem .8rem; }
+.pt-rank:has(> div:nth-child(5)) .av { width: 2.6rem; height: 2.6rem; }

@@ -9,8 +9,14 @@ const SIDE = 480;
 // memòria local
 const M = { task: null, strokes: [], color: COLORS[0], size: 1, eraser: false, text: '', typedAt: 0, sentAt: 0, sentTask: null };
 function forTask(id) {
-  if (M.task !== id) { M.task = id; M.strokes = []; M.text = ''; M.eraser = false; M.sentTask = null; M.sentAt = 0; }
+  if (M.task !== id) {
+    M.task = id; M.strokes = []; M.text = ''; M.eraser = false; M.sentTask = null; M.sentAt = 0;
+    // si s'ha recarregat la pàgina a mig dibuix, es recupera el que hi havia
+    try { const o = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); if (o && o.task === id) { M.strokes = o.strokes || []; M.text = o.text || ''; } } catch {}
+  }
 }
+const SKEY = 'dbM:' + location.pathname;
+function save() { try { sessionStorage.setItem(SKEY, JSON.stringify({ task: M.task, strokes: M.strokes, text: M.text })); } catch {} }
 
 const cd = (at) => `<span class="cd" data-end="${at}"></span>`;
 
@@ -31,7 +37,7 @@ export function view(S, ctx) {
         <p class="muted">⏱️ ${cd(G.endsAt)} s</p></div>`;
     }
     if (M.sentTask === T.id && Date.now() - M.sentAt < 6000) return waitHTML('Enviant…');
-    const pair = ctx.myTeam && ctx.myTeam.pids.length > 1 ? `<p class="muted db-pair">👫 Ho podeu fer qualsevol dels dos: compta el primer que ho envia.</p>` : '';
+    const pair = ctx.myTeam && ctx.myTeam.pids.length > 1 ? `<p class="muted db-pair">👫 Ho podeu fer qualsevol ${ctx.myTeam.pids.length > 2 ? 'de vosaltres' : 'dels dos'}: compta el primer que ho envia.</p>` : '';
     const head = `<div class="db-head"><span class="db-step">${T.kind === 'write' ? '✍️ Escriu' : T.kind === 'draw' ? '🎨 Dibuixa' : '🤔 Endevina'}${G.step ? ` · pas ${G.step}/${G.nSteps}` : ''}</span><span class="db-cd">⏱️ ${cd(G.endsAt)}</span></div>`;
     if (T.kind === 'write') {
       return `${head}<div class="panel db-panel">
@@ -139,7 +145,7 @@ function bindCanvas(ctx) {
       g.beginPath(); g.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.quadraticCurveTo(b[0], b[1], (b[0] + c[0]) / 2, (b[1] + c[1]) / 2); g.stroke();
     } else if (n === 2) { g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = 'round'; g.beginPath(); g.moveTo(cur.pts[0][0], cur.pts[0][1]); g.lineTo((cur.pts[0][0] + cur.pts[1][0]) / 2, (cur.pts[0][1] + cur.pts[1][1]) / 2); g.stroke(); }
   };
-  const end = () => { if (cur) { cur = null; paint(cv); } };
+  const end = () => { if (cur) { cur = null; paint(cv); save(); } };
   cv.onpointerup = end; cv.onpointercancel = end; cv.onlostpointercapture = end;
 
   const sync = () => {
@@ -150,8 +156,8 @@ function bindCanvas(ctx) {
   ctx.$$('[data-dbc]').forEach((b) => (b.onclick = () => { M.color = b.dataset.dbc; M.eraser = false; sync(); }));
   ctx.$$('[data-dbz]').forEach((b) => (b.onclick = () => { M.size = +b.dataset.dbz; M.eraser = false; sync(); }));
   const er = ctx.$('[data-db="eraser"]'); if (er) er.onclick = () => { M.eraser = !M.eraser; sync(); };
-  const un = ctx.$('[data-db="undo"]'); if (un) un.onclick = () => { M.strokes.pop(); paint(cv); ctx.vib(15); };
-  const cl = ctx.$('[data-db="clear"]'); if (cl) cl.onclick = () => { if (hasInk()) { M.strokes.push({ clear: true, pts: [] }); paint(cv); ctx.vib(30); } };
+  const un = ctx.$('[data-db="undo"]'); if (un) un.onclick = () => { M.strokes.pop(); paint(cv); save(); ctx.vib(15); };
+  const cl = ctx.$('[data-db="clear"]'); if (cl) cl.onclick = () => { if (hasInk()) { M.strokes.push({ clear: true, pts: [] }); paint(cv); save(); ctx.vib(30); } };
   sync();
 }
 
@@ -161,11 +167,11 @@ export function bind(S, ctx) {
   const inp = ctx.$('#dbText');
   if (inp) {
     inp.value = M.text;
-    inp.oninput = () => { M.text = inp.value; M.typedAt = Date.now(); };
+    inp.oninput = () => { M.text = inp.value; M.typedAt = Date.now(); save(); };
     inp.onkeydown = (e) => { if (e.key === 'Enter') ctx.$('[data-db="send"]')?.click(); };
     if (Date.now() - M.typedAt < 4000) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {} }
   }
-  ctx.$$('[data-dbs]').forEach((b) => (b.onclick = () => { M.text = b.dataset.dbs; if (inp) inp.value = M.text; ctx.vib(15); }));
+  ctx.$$('[data-dbs]').forEach((b) => (b.onclick = () => { M.text = b.dataset.dbs; if (inp) inp.value = M.text; save(); ctx.vib(15); }));
   const send = ctx.$('[data-db="send"]');
   if (send && T) send.onclick = () => {
     if (T.kind === 'draw') {

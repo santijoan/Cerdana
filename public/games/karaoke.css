@@ -1,5 +1,5 @@
 /* Karaoke — tele (rem) i mòbil (px, prefix kkp-) */
-.kk { position: relative; height: 100%; display: grid; grid-template-columns: 1fr 38rem; gap: 2rem; padding: 2rem; overflow: hidden; color: #fff; }
+.kk { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 38rem; gap: 2rem; padding: 2rem; overflow: hidden; color: #fff; }
 .kk-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 110%, #ff3d9a55, transparent 60%), linear-gradient(170deg, #1a0b3d 0%, #3a0f5c 55%, #12052a 100%); z-index: 0; overflow: hidden; }
 .kk-spot { position: absolute; top: -20%; width: 46rem; height: 140%; transform-origin: 50% 0; background: linear-gradient(180deg, #fff6c855, #fff6c800 75%); clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%); filter: blur(.6rem); opacity: .55; animation: kkSwing 7s ease-in-out infinite; }
 .kk-spot.a { left: 4%; }
@@ -37,6 +37,9 @@
 .kk-song .kk-ti { font-size: 6rem; line-height: 1.05; color: #fff; text-shadow: 0 .3rem 1.6rem #ff3d9a; }
 .kk-song .kk-ar { font-size: 2.8rem; opacity: .9; margin-top: .6rem; }
 .kk-song.xl .kk-ti { font-size: 8rem; }
+.kk-song.xl.long .kk-ti { font-size: 6rem; }
+.kk-song.xl.long2 .kk-ti { font-size: 4.6rem; }
+.kk-ready .kk-count { font-size: 11rem; min-height: 11rem; }
 .kk-lang { font-size: 2rem; opacity: .7; }
 .kk-count { font-size: 14rem; font-weight: 800; color: var(--gold); line-height: 1; min-height: 14rem; text-shadow: 0 0 3rem #ffb703; }
 .kk-count.pop { animation: kkPop .9s ease-out; }
@@ -46,11 +49,15 @@
 /* vídeo */
 .kk-vid { position: absolute; left: 2rem; top: 2rem; bottom: 2rem; right: 42rem; z-index: 2; border-radius: 2.4rem; overflow: hidden; background: #000; box-shadow: 0 0 0 .4rem var(--gold), 0 2rem 6rem #000c; visibility: hidden; opacity: 0; transition: opacity .6s; }
 .kk-vid.on { visibility: visible; opacity: 1; }
+/* mentre es prepara el vídeo (com al bingo): visible però transparent, perquè el navegador el deixi carregar */
+.kk-vid.load:not(.on) { visibility: visible; pointer-events: none; }
 .kk-ytbox { position: absolute; inset: 0; opacity: 0; transition: opacity .8s; }
 .kk-ytbox iframe, .kk-ytbox > div { width: 100%; height: 100%; border: 0; }
 .kk-vid.playing .kk-ytbox { opacity: 1; }
 .kk-novid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; background: radial-gradient(circle at 50% 40%, #6a1b9a, #1a0b3d 70%); padding: 2rem 2rem 12rem; }
 .kk-nvt .title-font { font-size: 7rem; line-height: 1.05; text-shadow: 0 .3rem 1.6rem #ff3d9a; }
+.kk-nvt .title-font.long { font-size: 5.6rem; }
+.kk-nvt .title-font.long2 { font-size: 4.4rem; }
 .kk-nvt small { display: block; font-size: 3rem; opacity: .9; margin-top: .6rem; }
 .kk-nvm { font-size: 3rem; font-weight: 700; color: var(--gold); }
 .kk-eq { display: flex; align-items: flex-end; gap: .7rem; height: 9rem; }
@@ -107,7 +114,8 @@
 .kk-sc { display: flex; flex-direction: column; align-items: flex-end; font-weight: 800; font-size: 2.2rem; }
 .kk-sc small { font-size: 1.2rem; font-weight: 500; opacity: .75; }
 .kk-final .tavs, .kk-row .tavs, .kk-pane .tavs { flex: none; }
-.kk-final b { min-width: 0; }
+.kk-final .tavs { width: auto; } /* .pt-rank span { width: 2rem } (party.css) també afecta .tavs i tapa el nom */
+.kk-final b { min-width: 0; margin-left: .4rem; }
 .kk-final b small { display: block; font-size: 1.2rem; font-weight: 500; opacity: .8; }
 
 /* ---------- mòbil ---------- */

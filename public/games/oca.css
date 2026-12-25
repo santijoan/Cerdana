@@ -37,3 +37,16 @@
 .oteam b { flex: 1; font-size: 1.2rem; }
 .oteam .op { font-size: 1.1rem; opacity: .85; }
 .oteam .osk { font-size: 1rem; color: #ffb4a2; }
+/* que la llista no quedi sota els botons de la tele i que hi càpiguen fins a 8 equips */
+.oca-side { padding-bottom: 4.4rem; }
+.oca-side:has(.oteam:nth-child(5)) { gap: .7rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaDice { min-height: 7.4rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaDice .dice { width: 6.2rem; height: 6.2rem; padding: .8rem; border-radius: 1.3rem; margin: .4rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaDice .dice b { width: 1.2rem; height: 1.2rem; }
+.oca-side:has(.oteam:nth-child(5)) .oca-msg { font-size: 1.3rem; min-height: 3rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaTeams { gap: .35rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam { padding: .25rem .6rem; gap: .5rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam .av { width: 2.1rem; height: 2.1rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam b { font-size: 1.1rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam .op { font-size: 1rem; }
+.otk.sm .av { width: 2.6rem; height: 2.6rem; }

@@ -99,6 +99,7 @@ export const N = {
   culprit: 'I la solució era…',
   again: 'Voleu jugar una altra partida? Jo no em moc de la meva cadira.',
   num: (n) => `Número ${n}.`,
+  quizWin: 'Tenim guanyador del trivial! Molt bé!',
   quizIntro: 'Benvinguts al trivial familiar! Responeu des del mòbil: com més ràpid, més punts.',
   name: (id) => CARD[id].art,          // "la iaia Rosita"
   room: (id) => CARD[id].a,            // "a la cuina"
@@ -116,7 +117,7 @@ export function hypeTexts() {
 // Totes les frases que es poden dir (per gravar-les)
 export function allTexts() {
   const t = [N.welcome, ...N.howto, N.caseEnd, N.start, N.sug, N.think, N.shown, N.none, ...Object.values(N.mini), N.miniWin, N.miniNone, N.answerWas,
-    N.suerte, N.coco, ...Object.values(N.bingo), ...SONGS.flatMap((x) => [x.title, x.hint]), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
+    N.suerte, N.coco, ...Object.values(N.bingo), ...SONGS.flatMap((x) => [x.title, x.hint]), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, N.quizWin, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
   for (const s of SUSPECTS) t.push(N.turn(s.id), N.win(s.id), N.name(s.id));
   for (const r of ROOMS) t.push(N.room(r.id));
   for (const i of ITEMS) t.push(N.item(i.id));

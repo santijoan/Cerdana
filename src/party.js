@@ -32,7 +32,7 @@ export function makeTeams(st) {
     for (let i = 0; i < s.length; i += 2) groups.push(s.slice(i, i + 2));
     if (groups.length > 1 && groups[groups.length - 1].length === 1) groups[groups.length - 2].push(groups.pop()[0]);
   } else groups = ids.map((id) => [id]);
-  return groups.map((pids, k) => ({ id: 't' + k, pids, color: COLORS[k % COLORS.length], name: pids.map((id) => st.players.find((p) => p.id === id).name).join(' i ') }));
+  return groups.map((pids, k) => ({ id: 't' + k, pids, color: COLORS[k % COLORS.length], name: ((n) => n.length > 2 ? n.slice(0, -1).join(', ') + ' i ' + n[n.length - 1] : n.join(' i '))(pids.map((id) => st.players.find((p) => p.id === id).name)) }));
 }
 
 export function teamCount(st) {

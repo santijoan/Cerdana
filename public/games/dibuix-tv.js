@@ -158,6 +158,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
   fillImgs(root, ctx);
   if (stage === 'write' || stage === 'draw' || stage === 'guess') updatePlay(s, ctx, root);
   else if (stage === 'vote') {
+    if (!isTick) fetchKeys(ctx, allDrawings(G).map((d) => d.key)); // per si s'havia perdut la connexió
     clock(s, ctx, root);
     const c = root.querySelector('#dbvCount');
     if (c) c.textContent = `${(G.voted || []).length} vot${(G.voted || []).length === 1 ? '' : 's'}`;

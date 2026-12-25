@@ -105,7 +105,7 @@ export function handle(st, from, msg, now = Date.now()) {
     }
     return ok();
   }
-  if (st.paused && !['note', 'ack', 'leave'].includes(a)) return err('La partida està en pausa');
+  if (st.paused && !['note', 'ack', 'leave', 'restart'].includes(a)) return err('La partida està en pausa');
 
   switch (a) {
     case 'join': {
@@ -808,9 +808,14 @@ const Q_MS = 20000, Q_SHOW_MS = 8000;
 export const qid = (q) => { let h = 5381; for (let i = 0; i < q.length; i++) h = ((h * 33) ^ q.charCodeAt(i)) >>> 0; return h.toString(36); };
 // tria n elements que no hagin sortit; si no n'hi ha prou, s'obliden els d'aquell grup i es torna a començar
 function fresh(list, key, n, seen) {
-  let pool = list.filter((x) => !seen.has(qid(key(x))));
-  if (pool.length < n) { for (const x of list) seen.delete(qid(key(x))); pool = list; }
-  return shuffle([...pool]).slice(0, n);
+  const pool = list.filter((x) => !seen.has(qid(key(x))));
+  if (pool.length >= n) return shuffle([...pool]).slice(0, n);
+  // no n'hi ha prou: les que queden + les que fa més temps que van sortir; el grup torna a començar
+  const order = [...seen];
+  const age = (x) => order.indexOf(qid(key(x)));
+  const rest = shuffle(list.filter((x) => seen.has(qid(key(x))))).sort((a, b) => age(a) - age(b));
+  for (const x of list) seen.delete(qid(key(x)));
+  return shuffle([...pool, ...rest.slice(0, n - pool.length)]);
 }
 function startQuiz(st, now, seenIn = []) {
   // memòria: el que recorda la tele (localStorage) + el que ha sortit en aquesta sala

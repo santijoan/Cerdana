@@ -1,5 +1,6 @@
 import { SONG } from './shared/songs.js';
 import { partyView, partyBind } from './games/party-phone.js';
+import { PARTY_INFO } from './games/common.js';
 import { SUSPECTS, ITEMS, ROOMS, CARD, PASSAGE_POS, PLAYABLE } from './shared/data.js';
 import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, sugText, SUS } from './shared/client.js';
 import { roomSVG } from './shared/rooms.js';
@@ -33,7 +34,7 @@ if (!code) {
     },
     onPhotos: (p) => { Object.assign(photos, p); if (S) { lastKey = ''; render(S); } },
     onDraws: (d) => { Object.assign(drawCache, d); if (S) { lastKey = ''; render(S); } },
-    onStatus: (ok) => $('#conn').classList.toggle('hidden', ok),
+    onStatus: (ok) => { $('#conn').classList.toggle('hidden', ok); if (!ok) PH._asked.clear(); },
     onError: (e) => toast(e),
   });
   document.addEventListener('click', () => keepAwake(), { once: true });
@@ -205,9 +206,9 @@ function lobbyView() {
     <h1>Hola, ${esc(m.name)}!</h1><p class="muted">Ja ets dins. Mira la tele 📺</p>
     <button class="btn ghost" data-act="photo">📸 ${photos[m.id] ? 'Canviar la meva foto' : 'Fes-te una foto'}</button>
     <div class="panel"><b>${S.players.length}</b> jugador${S.players.length === 1 ? '' : 's'}: ${S.players.map((p) => esc(p.name)).join(', ')}</div>
-    <button class="btn" data-act="start" ${S.players.length < 2 ? 'disabled' : ''}>🚀 Començar la partida</button>
+    <button class="btn" data-act="start" ${S.players.length < ((S.mode || 'misteri') === 'misteri' ? 2 : 1) ? 'disabled' : ''}>🚀 Començar la partida</button>
     <button class="btn ghost sm" data-act="leave" style="align-self:center">Canviar de personatge</button></div>
-    ${HOWTO}`;
+    ${(S.mode || 'misteri') === 'misteri' ? HOWTO : PARTY_INFO[S.mode] ? `<div class="panel howto"><h2>${PARTY_INFO[S.mode].emoji} ${esc(PARTY_INFO[S.mode].name)}</h2><p>${esc(PARTY_INFO[S.mode].desc)}</p></div>` : ''}`;
 }
 const HOWTO = `<div class="panel howto"><h2>📖 Com es juga</h2><ol>
   <li>🕵️ Alguna cosa ha passat a la casa del poble. Cal descobrir <b>qui</b> ho ha fet, <b>on</b> (quina estança) i <b>amb què</b>. En Joan Anton ja ho sap… però no ho dirà!</li>
@@ -428,7 +429,7 @@ const PH = {
   $, $$, esc, avatar, colorOf, toast, vib: (p) => vib(p), get pid() { return pid; }, get photos() { return photos; }, drawCache,
   act: (op, extra = {}) => act('g', { op, ...extra }),
   send: (o) => net.send(o),
-  getDraws: (keys) => { const miss = keys.filter((k) => k && !(k in drawCache) && !PH._asked.has(k)); if (miss.length) { miss.forEach((k) => PH._asked.add(k)); net.send({ t: 'getDraw', keys: miss }); } },
+  getDraws: (keys) => { const miss = keys.filter((k) => k && !(k in drawCache) && !PH._asked.has(k)); if (miss.length && net.connected) { miss.forEach((k) => PH._asked.add(k)); net.send({ t: 'getDraw', keys: miss }); } },
   _asked: new Set(),
   rerender: () => { lastKey = ''; render(S); },
   restart: () => act('restart'),

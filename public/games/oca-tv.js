@@ -49,7 +49,8 @@ function placeTokens(s, ctx) {
     const p = animPos[t.id] ?? G.pos[t.id];
     const here = at[p], k = here.indexOf(t.id), n = here.length;
     const { x, y } = cellXY(p);
-    const ang = (k / n) * Math.PI * 2, r = n > 1 ? 2.2 : 0;
+    const ang = (k / n) * Math.PI * 2, r = n > 1 ? (n > 2 ? 2.6 : 2.2) : 0;
+    el.classList.toggle('sm', n > 2);
     el.style.left = `calc(${x}% + ${Math.cos(ang) * r}%)`;
     el.style.top = `calc(${y}% + ${Math.sin(ang) * r * 1.2}%)`;
     el.classList.toggle('cur', G.turn.team === t.id && !G.winners.length);
@@ -86,7 +87,7 @@ function animate(s, ctx, L) {
       const say = L.events.filter((e) => e.kind !== 'back').map((e) => e.text)[0];
       if (say) ctx.say(say);
       if (L.win) ctx.SFX.fanfare(); else if (L.again) ctx.SFX.magic(); else if (L.skip || L.end === 0) ctx.SFX.fail();
-    } else msg.innerHTML = `<div class="oev">${ctx.esc(t?.name || '')} avança fins a la ${L.end}</div>`;
+    } else msg.innerHTML = `<div class="oev">${ctx.esc(t?.name || '')} ${t && t.pids.length > 1 ? 'avancen' : 'avança'} fins a la ${L.end}</div>`;
   }, tEnd));
 }
 

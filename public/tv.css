@@ -496,3 +496,8 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 .slots.many .slot .nm { font-size: 1.1rem; }
 .slots.many .slot .st { font-size: .8rem; }
 .lobby-left { overflow-y: auto; max-height: 100vh; }
+/* invitats: el nom llarg no ha de quedar sota la creu */
+.slot.guest { padding-right: 3rem; }
+.slot.guest > div { min-width: 0; }
+.slot.guest .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slots.many .slot.guest .gx { width: 1.9rem; height: 1.9rem; font-size: .95rem; top: 50%; transform: translateY(-50%); right: .4rem; }

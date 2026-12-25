@@ -151,6 +151,9 @@ export class GameRoom extends DurableObject {
     }
     if (msg.t === 'act' && msg.a === 'g' && msg.img !== undefined) {
       if (att.role !== 'player' || typeof msg.img !== 'string' || msg.img.length > 250000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.img)) return this.send(ws, { t: 'error', error: 'El dibuix no s\'ha pogut enviar' });
+      if (this.st.phase !== 'party' || this.st.party?.stage !== 'draw' || this.st.paused) return this.send(ws, { t: 'error', error: this.st.paused ? 'La partida està en pausa' : 'Ja hem passat a una altra cosa' });
+      const tm = this.st.party.teams.find((t) => t.pids.includes(att.pid));
+      if (!tm || this.st.party.done?.[tm.id]) return; // ja l'havien enviat (doble toc): no cal desar-lo
       const key = 'draw:' + (this.st.games || 0) + ':' + Math.random().toString(36).slice(2, 10);
       await this.ctx.storage.put(key, msg.img);
       msg.img = key;

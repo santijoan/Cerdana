@@ -16,6 +16,8 @@ const rid = () => Math.random().toString(36).slice(2, 9);
 const connected = (st, teamId) => st.party.teams.find((t) => t.id === teamId).pids.some((id) => st.players.find((p) => p.id === id)?.connected !== false);
 const idleFor = (st, teamId) => (connected(st, teamId) ? IDLE_MS : IDLE_OFF_MS);
 const teamName = (st, id) => st.party.teams.find((t) => t.id === id)?.name || '?';
+// verb en singular o plural segons si l'equip és d'una persona o de més
+const vb = (st, id, one, many) => ((st.party.teams.find((t) => t.id === id)?.pids.length || 1) > 1 ? many : one);
 
 export function start(st, now) {
   const G = st.party;
@@ -70,7 +72,7 @@ function roll(st, now, auto = false) {
   if (d === 6 && T.sixes >= 3) {
     // tres sisos: l'última fitxa moguda torna a casa (si no és al passadís o a la meta)
     const i = T.lastPiece;
-    let ev = { kind: 'three', team: T.team, text: `${teamName(st, T.team)} ha tret tres sisos!` };
+    let ev = { kind: 'three', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'ha', 'han')} tret tres sisos!` };
     if (i !== null && P[i] >= 0 && P[i] < CORR0) {
       ev = { ...ev, piece: i, cell: cellOf(G.col[T.team], P[i]), text: `Tres sisos! Una fitxa de ${teamName(st, T.team)} torna a casa` };
       P[i] = -1;
@@ -82,7 +84,7 @@ function roll(st, now, auto = false) {
   }
   const opts = moveOptions(G.col, G.pcs, T.team, v, d);
   if (!opts.length) {
-    event(st, { kind: 'pass', team: T.team, text: `${teamName(st, T.team)} no pot moure cap fitxa amb un ${v}` });
+    event(st, { kind: 'pass', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'no pot', 'no poden')} moure cap fitxa amb un ${v}` });
     anim(st, now, DICE_MS + 1600);
     return;
   }
@@ -95,13 +97,13 @@ function move(st, now, o) {
   G.pcs[T.team][o.i] = o.to;
   T.lastPiece = o.i;
   const name = teamName(st, T.team);
-  let text = o.exit ? `${name} treu una fitxa de casa` : `${name} mou la fitxa ${o.i + 1}`;
+  let text = o.exit ? `${name} ${vb(st, T.team, 'treu', 'treuen')} una fitxa de casa` : `${name} ${vb(st, T.team, 'mou', 'mouen')} la fitxa ${o.i + 1}`;
   if (o.cap) {
     G.pcs[o.cap.team][o.cap.i] = -1;
     T.bonus.push(20);
-    text = `${name} es menja una fitxa de ${teamName(st, o.cap.team)}! +20`;
+    text = `${name} ${vb(st, T.team, 'es menja', 'es mengen')} una fitxa de ${teamName(st, o.cap.team)}! +20`;
   }
-  if (o.goal) { T.bonus.push(10); text = `${name} porta una fitxa a la meta! +10`; }
+  if (o.goal) { T.bonus.push(10); text = `${name} ${vb(st, T.team, 'porta', 'porten')} una fitxa a la meta! +10`; }
   const won = G.pcs[T.team].every((p) => p === GOAL);
   event(st, { kind: 'move', team: T.team, piece: o.i, col: c, from: o.from, to: o.to, path: o.path, cap: o.cap, goal: o.goal, exit: o.exit, bonus: isBonus ? T.bonusN : 0, text, won });
   T.bonusN = 0;
@@ -124,7 +126,7 @@ function advance(st, now) {
     const n = T.bonus.shift();
     const opts = moveOptions(G.col, G.pcs, T.team, n, null);
     if (opts.length) { T.bonusN = n; T.v = n; setPick(st, now, opts, AUTO_ONE_MS); return; }
-    event(st, { kind: 'lost', team: T.team, text: `${teamName(st, T.team)} no pot fer servir el premi de ${n}` });
+    event(st, { kind: 'lost', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'no pot', 'no poden')} fer servir el premi de ${n}` });
     anim(st, now, 1600);
     return;
   }

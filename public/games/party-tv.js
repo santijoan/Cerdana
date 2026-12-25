@@ -22,7 +22,7 @@ function ctxFor(s, BH) {
     teamAvs: (t, cls) => teamAvs(s, t, BH.photos, cls),
     now: () => Date.now() + BH.clockOffset(),
     act: (op, extra = {}) => BH.net.act('g', { op, ...extra }),
-    getDraws: (keys) => { const miss = keys.filter((k) => k && !(k in BH.drawCache) && !asked.has(k)); if (miss.length) { miss.forEach((k) => asked.add(k)); BH.net.send({ t: 'getDraw', keys: miss }); } },
+    getDraws: (keys) => { const miss = keys.filter((k) => k && !(k in BH.drawCache) && !asked.has(k)); if (miss.length && BH.net.connected) { miss.forEach((k) => asked.add(k)); BH.net.send({ t: 'getDraw', keys: miss }); } },
   };
 }
 
