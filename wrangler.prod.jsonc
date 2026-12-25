@@ -1,0 +1,12 @@
+// Configuració per publicar: els fitxers de ./public es desen al bucket R2 "misteri-cerdanya"
+// (npm run upload) i el Worker els serveix d'allà.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "misteri-cerdanya",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "misteri-cerdanya" }],
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "GameRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "observability": { "enabled": true }
+}

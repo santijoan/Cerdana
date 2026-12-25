@@ -24,11 +24,26 @@ export default {
       return stub.fetch(req);
     }
     // /p/ABCD → página del móvil ; /tv/ABCD → página de la tele
-    if (/^\/p(\/[A-Za-z]{4})?\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/play', url), req));
-    if (/^\/tv(\/[A-Za-z]{4})?\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/tv', url), req));
-    return env.ASSETS.fetch(req);
+    if (/^\/p(\/[A-Za-z]{4})?\/?$/.test(url.pathname)) return serveStatic(env, req, '/play');
+    if (/^\/tv(\/[A-Za-z]{4})?\/?$/.test(url.pathname)) return serveStatic(env, req, '/tv');
+    return serveStatic(env, req, url.pathname);
   },
 };
+
+// Fitxers estàtics: en local (wrangler dev) des de ./public; publicat, des del bucket R2 "misteri-cerdanya"
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', mp3: 'audio/mpeg', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', ico: 'image/x-icon', webmanifest: 'application/manifest+json', mp4: 'video/mp4' };
+async function serveStatic(env, req, path) {
+  if (env.ASSETS) return env.ASSETS.fetch(new Request(new URL(path, req.url), req));
+  let key = decodeURIComponent(path).replace(/^\/+/, '');
+  if (key === '' || key.endsWith('/')) key += 'index.html';
+  if (!key.includes('.')) key += '.html';
+  if (key.includes('..')) return new Response('No trobat', { status: 404 });
+  const obj = await env.FILES.get(key);
+  if (!obj) return new Response('No trobat', { status: 404 });
+  const ext = key.split('.').pop();
+  const long = /^(audio|shared\/fonts)\//.test(key);
+  return new Response(obj.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache', etag: obj.httpEtag } });
+}
 
 export class GameRoom extends DurableObject {
   constructor(ctx, env) {

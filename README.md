@@ -38,3 +38,11 @@ MATXA_MODEL=ruta/model.onnx python3 tools/trailer_audio.py     # veu d'en Joan A
 python3 -m http.server 8811 &                                   # des de l'arrel del repo
 node tools/trailer_render.mjs http://localhost:8811/trailer/trailer.html
 ```
+
+## Publicació (Cloudflare)
+Els fitxers de `public/` es desen al bucket R2 `misteri-cerdanya` i el Worker els serveix d'allà.
+```
+CLOUDFLARE_ACCOUNT_ID=... npm run upload     # puja public/ a R2
+npx wrangler deploy -c wrangler.prod.jsonc   # publica el Worker
+```
+Adreça: https://misteri-cerdanya.jsantisteban.workers.dev/tv
