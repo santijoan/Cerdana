@@ -44,7 +44,7 @@ export function playOnce(name, { pauseLoop = 0 } = {}) {
   if (!prefs.music || !unlocked) return;
   const a = el(name);
   a.currentTime = 0;
-  a.volume = Math.min(1, a._base);
+  a.volume = Math.min(1, a._base * (duck < 1 ? 0.45 : 1));
   a.play().catch(() => {});
   if (pauseLoop) { hold = Date.now() + pauseLoop; }
 }
@@ -53,7 +53,11 @@ let hold = 0;
 setInterval(() => {
   const now = Date.now();
   for (const [n, a] of Object.entries(els)) {
-    if (!(n in LOOPS)) continue;
+    if (!(n in LOOPS)) {
+      // músiques curtes (victòria, sting, fallada): també baixen quan parla el narrador
+      if (!a.paused) { const want = a._base * (duck < 1 ? 0.45 : 1); a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.05))); }
+      continue;
+    }
     const on = prefs.music && a._target > 0 && now > hold;
     const want = on ? a._base * duck : 0;
     const v = a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.03);

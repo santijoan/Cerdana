@@ -200,7 +200,7 @@ export function planSVG({ highlight = [], marks = {}, labels = true } = {}) {
     const on = highlight.includes(id);
     const fill = id === 'porxo' ? 'url(#pgrass)' : ['trastos', 'motos', 'neveres'].includes(id) ? 'url(#pred)' : id === 'cuina' ? 'url(#ptile)' : 'url(#pparq)';
     return `<g class="pr ${on ? 'on' : ''}" data-room="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? '#ffd76a55' : 'transparent'}" stroke="#2a1a10" stroke-width="12"/>
-      ${labels ? `<text x="${x + w / 2}" y="${y + h / 2 - (w < 200 ? 0 : 10)}" text-anchor="middle" class="pl-t" font-size="${w < 200 ? 34 : 44}">${CARD[id].emoji}</text><text x="${x + w / 2}" y="${y + h / 2 + 40}" text-anchor="middle" class="pl-n" font-size="${w < 200 ? 22 : 30}">${CARD[id].short}</text>` : ''}</g>`;
+      ${labels ? (() => { const nm = CARD[id].short, fs = Math.min(w < 200 ? 32 : 40, (w - 18) / (nm.length * .56)); return `<text x="${x + w / 2}" y="${y + 46}" text-anchor="middle" class="pl-t" font-size="${w < 200 ? 32 : 40}">${CARD[id].emoji}</text><text x="${x + w / 2}" y="${y + 56 + fs}" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${nm}</text>`; })() : ''}</g>`;
   };
   const stairs = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#6b5a4d"/>${[...Array(Math.floor(w / 40))].map((_, i) => `<line x1="${x + 20 + i * 40}" y1="${y + 14}" x2="${x + 20 + i * 40}" y2="${y + h - 14}" stroke="#8a7868" stroke-width="5"/>`).join('')}`;
   let s = `<svg class="plan" viewBox="-20 -20 1370 780" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -213,14 +213,13 @@ export function planSVG({ highlight = [], marks = {}, labels = true } = {}) {
   // murs de pedra de cada planta
   s += `<rect x="0" y="50" width="420" height="560" fill="url(#pstone)"/><rect x="440" y="50" width="460" height="710" fill="url(#pstone)"/><rect x="920" y="50" width="430" height="640" fill="url(#pstone)"/>`;
   s += FLOORS.map(([t, x]) => `<text x="${x}" y="30" text-anchor="middle" class="pl-n" font-size="34">${t}</text>`).join('');
-  const lbl = (x, y, t, c = '#e8dccb') => `<text x="${x}" y="${y}" text-anchor="middle" fill="${c}" font-size="22">${t}</text>`;
+  const lbl = (x, y, t, c = '#fff') => `<text x="${x}" y="${y}" text-anchor="middle" class="pl-n" fill="${c}" font-size="26">${t}</text>`;
   const tileBox = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#ptile)" stroke="#2a1a10" stroke-width="8"/>`;
   // espais que no són casella: escales, passadís, banys i jardí
   s += stairs(20, 600, 200, 60) + lbl(120, 640, '↑ escala');
   s += `<rect x="20" y="670" width="200" height="70" fill="url(#pgrass)" stroke="#2a1a10" stroke-width="8"/>` + lbl(120, 712, '🍺 La Trapa →', '#fff');
   s += stairs(CORRIDOR[0], CORRIDOR[1], CORRIDOR[2], CORRIDOR[3]) + lbl(CORRIDOR[0] + CORRIDOR[2] / 2, CORRIDOR[1] + 30, 'escales');
   s += tileBox(740, 480, 140, 160) + lbl(810, 568, '🛁 bany', '#5a4a3a');
-  s += `<rect x="740" y="650" width="140" height="90" fill="#3a2a1e"/>`;
   s += `<rect x="1112" y="60" width="56" height="620" fill="#7a6250"/>` + `<text x="1140" y="380" text-anchor="middle" fill="#e8dccb" font-size="22" transform="rotate(-90 1140 380)">passadís</text>`;
   s += tileBox(1170, 60, 160, 120) + lbl(1250, 128, '🛁 bany', '#5a4a3a');
   s += stairs(940, 580, 170, 90) + lbl(1025, 612, 'escales');
@@ -229,7 +228,7 @@ export function planSVG({ highlight = [], marks = {}, labels = true } = {}) {
   // fitxes
   const put = (x, y, w, h, list) => list.slice(0, 9).map((html, i) => {
     const n = Math.min(list.length, 9), cols = Math.min(n, 3), k = i % cols, r = Math.floor(i / cols);
-    const sz = Math.min(150, w / cols - 6, (h - 50) / Math.ceil(n / cols));
+    const sz = Math.min(130, w / cols - 6, (h - 104) / Math.ceil(n / cols));
     return `<foreignObject x="${x + w / 2 - (cols * sz) / 2 + k * sz}" y="${y + h - sz - 8 - r * sz}" width="${sz}" height="${sz}"><div xmlns="http://www.w3.org/1999/xhtml" class="pm">${html}</div></foreignObject>`;
   }).join('');
   for (const [id, list] of Object.entries(marks)) {

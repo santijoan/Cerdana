@@ -5,6 +5,7 @@ import json, subprocess, sys, os, re, io, wave
 sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np
 from matxa import synth
+from voice_level import level
 
 SPK = 3  # Grau (central, masculí)
 U = ['zero', 'un', 'dos', 'tres', 'quatre', 'cinc', 'sis', 'set', 'vuit', 'nou', 'deu', 'onze', 'dotze', 'tretze', 'catorze', 'quinze', 'setze', 'disset', 'divuit', 'dinou']
@@ -45,7 +46,10 @@ for h, o in texts.items():
     a = np.concatenate([np.zeros(3000), a])  # silenci inicial: evita que es mengi la primera síl·laba
     pcm = (np.clip(a, -1, 1) * 32767).astype('<i2').tobytes()
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', '22050', '-ac', '1', '-i', 'pipe:0', '-af', DARK if o['dark'] else NORMAL, '-ac', '1', '-b:a', '64k', mp3], input=pcm, check=True)
+    level(mp3)  # iguala el volum de la parla entre clips
     done += 1
     if done % 20 == 0: print(done, flush=True)
 json.dump(sorted(texts.keys()), open(f'{out}/manifest.json', 'w'))
+for f in os.listdir(out):  # esborra clips que ja no es fan servir
+    if f.endswith('.mp3') and f[:-4] not in texts: os.remove(f'{out}/{f}')
 print('fets', done, 'total', len(texts))

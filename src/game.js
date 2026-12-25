@@ -434,7 +434,7 @@ function land(st, me, now) {
 function suerte(st, me, card) {
   const T = st.turn;
   T.suerte = { ...card, uid: rid() };
-  banner(st, { kind: 'suerte', emoji: card.emoji, scene: card.scene, title: 'Carta de la sort', text: card.text, pid: me.id });
+  banner(st, { kind: 'suerte', emoji: card.emoji, dog: card.dog || (DOGS.some((d) => d.id === card.id) ? card.id : undefined), scene: card.scene, title: 'Carta de la sort', text: card.text, pid: me.id });
   log(st, `${me.name}: ${card.text}`, 'suerte');
   T.step = 'end';
   const rp = RP(st);
@@ -467,7 +467,7 @@ function suerte(st, me, card) {
     case 'swap': T.step = st.players.length > 1 ? 'pickPlayer' : 'end'; break;
     case 'peekRandom': {
       const others = st.players.filter((p) => p.id !== me.id && p.hand.length);
-      if (others.length) { const t = pick(others); reveal(st, me.id, t.id, randomCardFor(st, me.id, t.id), 'teresa'); }
+      if (others.length) { const t = pick(others); reveal(st, me.id, t.id, randomCardFor(st, me.id, t.id), 'imac'); }
       break;
     }
     case 'peekLeft': {

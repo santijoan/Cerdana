@@ -12,16 +12,16 @@ OUT = 'trailer'
 LINES = [
     (0.7, 3, "Aquest Nadal, a la casa del poble, ha passat una cosa molt estranya.", True),
     (6.6, 3, "Sóc en Joan Anton. Jo ho sé tot.", False),
-    (11.5, 3, "Tota la família és sospitosa.", True),
+    (10.3, 3, "Tota la família és sospitosa.", False),
     (16.6, 3, "I els gossos també hi són!", False),
     (20.3, 2, "No fotis!", False),
     (22.1, 3, "Investiga les tres plantes de la casa.", False),
     (26.4, 3, "Qui ho ha fet? On? I amb què?", True),
-    (30.8, 3, "Misteri a la Cerdanya. Jo ja sé qui ha estat. I vosaltres?", False),
+    (30.6, 3, "Misteri a la Cerdanya. Jo ja sé qui ha estat. I vosaltres?", False),
 ]
 NORMAL = 'highpass=f=60,acompressor=threshold=-20dB:ratio=2.5:attack=5:release=80,loudnorm=I=-16:TP=-1.5'
 DARK = 'asetrate=22050*0.97,aresample=22050,aecho=0.8:0.5:60:0.08,highpass=f=50,acompressor=threshold=-20dB:ratio=2.5,loudnorm=I=-16:TP=-1.5'
-ROSITA = 'asetrate=22050*0.94,aresample=22050,highpass=f=80,acompressor=threshold=-20dB:ratio=3,loudnorm=I=-14:TP=-1.5'
+ROSITA = 'asetrate=22050*0.94,aresample=22050,highpass=f=80,acompressor=threshold=-20dB:ratio=3,loudnorm=I=-12:TP=-1.5'
 
 def ff(args, data=None):
     return subprocess.run(['ffmpeg', '-v', 'error', '-y', *args], input=data, capture_output=True, check=True).stdout
@@ -56,13 +56,14 @@ while k < 31:
 fadeo = np.ones(n); a, b = int(29.8 * SR), int(31.2 * SR); fadeo[a:b] = np.linspace(1, 0, b - a); fadeo[b:] = 0
 bed *= fadeo
 place(bed, music('sting', .5), 26.2)
-place(bed, music('victory', .7), 30.5)
+place(bed, music('victory', .5), 30.5)
 # la música baixa quan parla el narrador (ducking)
 env = np.abs(voice)
 win = int(.25 * SR)
 c = np.concatenate([[0], np.cumsum(env)]); env = np.concatenate([np.zeros(win // 2), (c[win:] - c[:-win]) / win, np.zeros(win - win // 2)])[:n]
-duck = 1 - .55 * np.clip(env / (env.max() * .25 + 1e-9), 0, 1)
+duck = 1 - .68 * np.clip(env / (env.max() * .25 + 1e-9), 0, 1)
 mix = bed * duck + voice * 1.1
+fi = int(.05 * SR); mix[:fi] *= np.linspace(0, 1, fi)  # sense clic a l'inici
 fi = np.ones(n); fi[-int(1.2 * SR):] = np.linspace(1, 0, int(1.2 * SR))
 mix *= fi
 mix /= max(1.0, np.abs(mix).max() / .95)

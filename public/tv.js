@@ -1,4 +1,4 @@
-import { SUSPECTS, CARD, CASES, PASSAGE_POS, PLAYABLE, spaceCoord, SPACE_INFO, solText } from './shared/data.js';
+import { SUSPECTS, CARD, CASES, PASSAGE_POS, PLAYABLE, BOARD_SIZE, spaceCoord, SPACE_INFO, solText } from './shared/data.js';
 import { $, $$, esc, connect, avatar, cardHTML, spaceLabel, toast, keepAwake, SUS } from './shared/client.js';
 import { faceSVG } from './shared/faces.js';
 import { roomSVG, planSVG } from './shared/rooms.js';
@@ -250,9 +250,12 @@ function placePawns() {
     const g = groups[pos], k = g.indexOf(p.id), n = g.length;
     const c = cellCenter(pos);
     let dx = 0, dy = 0;
-    if (n > 1) { const ang = (k / n) * Math.PI * 2 - Math.PI / 2; const rad = Math.min(c.w, c.h) * 0.26; dx = Math.cos(ang) * rad; dy = Math.sin(ang) * rad; }
+    // la fitxa es fa petita si n'hi ha moltes i queda a la part de baix, perquè es vegi el nom de la casella
+    const m = Math.min(c.w, c.h), size = m * (n === 1 ? 0.56 : n === 2 ? 0.44 : n <= 4 ? 0.36 : 0.3);
+    el.style.setProperty('--ps', size + 'px');
+    if (n > 1) { const cols = Math.min(n, n <= 4 ? 2 : 3), rows = Math.ceil(n / cols); const col = k % cols, row = Math.floor(k / cols); dx = (col - (cols - 1) / 2) * size * 1.02; dy = (row - (rows - 1) / 2) * size * 0.9; }
     el.style.left = c.x + dx + 'px';
-    el.style.top = c.y + dy + (S.board[pos].type === 'room' ? c.h * 0.12 : c.h * 0.06) + 'px';
+    el.style.top = c.y + dy + c.h * (n > 4 ? 0.12 : 0.2) + 'px';
     el.classList.toggle('cur', s.turn?.pid === p.id);
     el.style.opacity = p.out ? 0.45 : 1;
   }
@@ -269,7 +272,7 @@ function animateMoves() {
       let cur = from, left = Math.abs(lm.steps);
       walking[p.id] = true;
       const stepFn = () => {
-        cur = (cur + dir + 36) % 36; left--;
+        cur = (cur + dir + BOARD_SIZE) % BOARD_SIZE; left--;
         shownPos[p.id] = cur;
         SFX.blip();
         const el = $(`.pawn[data-p="${p.id}"]`);
@@ -555,8 +558,8 @@ function buildScene(b) {
     case 'suerte': {
       SFX.magic();
       say(N.suerte, b.text);
-      return [`<div class="sc" style="--a:#5a1d45;--b:#12051a">${sceneExtras(b.scene, b.pid)}
-        <div class="flip3d"><div class="inner"><div class="face-b">🎁</div><div class="face-f"><div class="e">${b.emoji}</div><h3>Carta de la sort</h3><p>${esc(b.text)}</p></div></div></div></div>`, 7200];
+      return [`<div class="sc" style="--a:#5a1d45;--b:#12051a">${sceneExtras(b.scene, b.pid, b)}
+        <div class="flip3d"><div class="inner"><div class="face-b">🎁</div><div class="face-f"><div class="e">${b.dog ? `<span class="cdog">${avatar(b.dog, photos)}</span>` : b.emoji}</div><h3>Carta de la sort</h3><p>${esc(b.text)}</p></div></div></div></div>`, 7200];
     }
     case 'coco': {
       SFX.bark(); setTimeout(SFX.bark, 700);
@@ -593,15 +596,15 @@ function buildScene(b) {
 }
 
 // petites animacions segons el tipus de carta de la sort
-function sceneExtras(kind, pid) {
+function sceneExtras(kind, pid, b) {
   const me = pid ? P(pid) : null;
   switch (kind) {
     case 'coco': return `<div class="runner">${avatar('coco', photos)}</div>`;
     // la Rita i els altres gossos: un per cada costat, que no es trobin mai!
-    case 'dog': return `<div class="runner">${avatar('rita', photos)}</div><div class="runner rev" style="animation-delay:.6s">${avatar(['coco', 'pluto', 'nupi'][Math.floor(Math.random() * 3)], photos)}</div>`;
+    case 'dog': return `<div class="runner">${avatar(b?.dog || 'rita', photos)}</div><div class="runner rev" style="animation-delay:.6s">${avatar(['coco', 'pluto', 'nupi', 'beti'].filter((d) => d !== b?.dog)[Math.floor(Math.random() * 3)], photos)}</div>`;
     case 'car': return `<div class="runner" style="font-size:12rem">🚗💨</div>`;
     case 'walk': return `<div class="runner rev">${me ? avatar(me, photos) : '🚶'}</div>`;
-    case 'sleep': return [0, 1, 2].map((i) => `<div class="zz" style="left:${25 + i * 22}%;top:60%;animation-delay:${i * 0.8}s">Z</div>`).join('');
+    case 'sleep': return [0, 1, 2].map((i) => `<div class="zz" style="left:${8 + i * 6}%;top:78%;animation-delay:${i * 0.8}s">Z</div>`).join('');
     case 'gift': case 'spy': case 'door': {
       const em = { gift: ['🎁', '✨', '⭐', '🎉'], spy: ['👀', '🔍', '❓'], door: ['🚪', '✨'] }[kind];
       let h = '';
@@ -633,7 +636,7 @@ const WALK_LINES = {
 function walkerTick() {
   setTimeout(walkerTick, R(28000, 50000));
   if (!S || S.phase !== 'turn' || sceneOn || document.hidden) return;
-  const pool = ['joananton', 'rita', 'beti', 'coco', 'pluto', 'nupi', ...SUSPECTS.map((x) => x.id).filter((id) => !S.players.find((p) => p.char === id))];
+  const pool = [...new Set(['joananton', 'rita', 'beti', 'coco', 'pluto', 'nupi', ...SUSPECTS.map((x) => x.id).filter((id) => !S.players.find((p) => p.char === id))])];
   const id = pool[Math.floor(Math.random() * pool.length)];
   const lines = WALK_LINES[id] || ['Hmm…'];
   const w = $('#walker');

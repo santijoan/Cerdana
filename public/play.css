@@ -62,7 +62,9 @@ h3 { margin: 1.2em 0 .5em; font-size: 1.05em; color: var(--gold2); }
 .note .e { font-size: 1.5em; width: 34px; text-align: center; }
 .note .n { flex: 1; font-weight: 600; }
 .note .s { font-size: .82em; color: var(--muted); }
-.note.known .n { text-decoration: line-through; opacity: .55; }
+.note .av { width: 34px; height: 34px; flex: none; }
+.note.known .nn { text-decoration: line-through; opacity: .55; }
+.note.known .av, .note.known .e { opacity: .55; }
 .note .mk { width: 48px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #0004; color: #fff; font-size: 1.2em; }
 .note .tagm { font-size: .78em; padding: 4px 8px; border-radius: 8px; background: #3fbf7f33; color: #9ff0c6; white-space: nowrap; }
 .sec-h { display: flex; justify-content: space-between; align-items: baseline; }
@@ -94,7 +96,7 @@ nav#tabs button.dot::after { content: ''; position: absolute; top: 6px; right: c
 .modal-box .card { width: 60%; max-width: 220px; margin: 16px auto; font-size: 1.4em; }
 .modal-box p { font-size: 1.1em; }
 
-/* ---- pis dels avis ---- */
+/* ---- casa de la Cerdanya ---- */
 .char .av { width: 64px; height: 64px; box-shadow: 0 0 0 3px var(--c, #fff); }
 .char b { font-size: 1.05em; }
 .rpic { display: block; width: 100%; aspect-ratio: 16/10; border-radius: 8px; overflow: hidden; }

@@ -9,7 +9,7 @@ const PEOPLE = {
   rosita: { skin: SKIN.light, hair: '#b0482a', style: 'bob', shirt: '#2b2420', bg: '#ffc2cb', glasses: 'round', old: true, earrings: true, lips: true },
   cristina: { skin: SKIN.light, hair: '#1e1410', style: 'bangs', shirt: '#1c1c1c', bg: '#d9c8f2', glasses: 'big' },
   joananton: { skin: SKIN.warm, hair: '#6f6a64', style: 'bun', shirt: '#1c1c1c', bg: '#cfe0f0', old: true, glasses: 'rayban', manly: true, stubble: true, neck: true },
-  mariona: { skin: SKIN.light, hair: '#4a2a1a', style: 'longWavy', shirt: '#f1e6d2', bg: '#bfeee6', glasses: 'thin', fleece: true },
+  mariona: { skin: SKIN.light, hair: '#22140e', style: 'longStraight', shirt: '#f1e6d2', bg: '#bfeee6', glasses: 'thin', fleece: true },
   david: { skin: SKIN.mid, hair: '#17100c', style: 'short', shirt: '#22262e', bg: '#bcd7ff', hood: true, strap: '#d23a2a' },
   bernat: { skin: SKIN.mid, hair: '#2a1a10', style: 'short', shirt: '#9a9a2e', bg: '#d8ecb8', beanie: '#6b6a4a', stubble: true },
   ori: { skin: SKIN.light, hair: '#6a3a22', style: 'longStraight', shirt: '#1c1c1c', bg: '#ffe2a8', beanie: '#ece4d6' },

@@ -300,7 +300,7 @@ function notesView() {
       const inHand = S.me.hand.includes(c.id), seenFrom = S.me.seen[c.id];
       const known = inHand || seenFrom;
       const mk = mark(c.id);
-      return `<div class="note ${known || mk === '❌' ? 'known' : ''}"><span class="e">${c.emoji}</span><div class="n">${esc(c.name)}
+      return `<div class="note ${known || mk === '❌' ? 'known' : ''}">${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
         ${known ? `<div class="s">${inHand ? "🃏 La tens tu" : `👁️ Te l'ha ensenyat ${nm(seenFrom)}`}</div>` : ''}</div>
         ${known ? '<span class="tagm">✗ descartada</span>' : `<button class="mk" data-mark="${c.id}">${mk || '·'}</button>`}</div>`;
     }).join('')}`;
@@ -316,7 +316,7 @@ function historyView() {
   if (!H.length) return `<h2>📜 Historial</h2><p class="muted">Encara no hi ha hagut cap sospita.</p>${spiedHTML}`;
   return `<h2>📜 Historial de sospites</h2><p class="muted">Fixa't en qui ensenya cartes i qui no: dona moltes pistes!</p>${H.map((h) => {
     const mineReveal = h.by === pid && h.shownBy ? S.me.priv.find((r) => r.why === 'refute' && r.from === h.shownBy && [h.suspect, h.item, h.room].includes(r.card)) : null;
-    return `<div class="hist"><b>${nm(h.by)}</b> va sospitar: ${CARD[h.suspect].emoji} ${esc(CARD[h.suspect].short)} · ${CARD[h.room].emoji} ${esc(CARD[h.room].short)} · ${CARD[h.item].emoji} ${esc(CARD[h.item].short)}
+    return `<div class="hist"><b>${nm(h.by)}</b> va sospitar: ${esc(CARD[h.suspect].short)} · ${CARD[h.room].emoji} ${esc(CARD[h.room].short)} · ${CARD[h.item].emoji} ${esc(CARD[h.item].short)}
       <div class="r">${h.passed.length ? `No en tenien cap: ${h.passed.map(nm).join(', ')}. ` : ''}${h.shownBy ? `🤫 <b>${nm(h.shownBy)}</b> va ensenyar una carta.` : '😱 Ningú no va ensenyar res!'}
       ${mineReveal ? `<span class="mine">T'ha ensenyat: ${esc(CARD[mineReveal.card].name)}</span>` : ''}</div></div>`;
   }).join('')}${spiedHTML}`;
@@ -343,7 +343,7 @@ function renderModal() {
       <div class="cards-row">${[sol.suspect, sol.room, sol.item].map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
       <p class="muted">No diguis res! Continues jugant per ensenyar cartes quan te les demanin.</p>`;
   } else {
-    const why = { refute: `${nm(r.from)} t'ensenya en secret…`, pista: `Has espiat ${nm(r.from)} i té…`, teresa: `La Teresa et xiuxiueja que ${nm(r.from)} té…`, xafarderia: `Xafarderia: ${nm(r.from)} té…` }[r.why] || '';
+    const why = { refute: `${nm(r.from)} t'ensenya en secret…`, pista: `Has espiat ${nm(r.from)} i té…`, imac: `En Joan Anton t'ensenya a l'iMac que ${nm(r.from)} té…`, xafarderia: `Xafarderia: ${nm(r.from)} té…` }[r.why] || '';
     h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ja ho he apuntat a la teva llibreta 📒</p>`;
   }
   const box = $('#modalBox');
@@ -359,7 +359,7 @@ function renderModal() {
 
 // ---------------- esdeveniments ----------------
 function bind() {
-  $$('[data-char]').forEach((b) => (b.onclick = () => { ui.chosen = b.dataset.char; lastKey = ''; render(S); }));
+  $$('[data-char]').forEach((b) => (b.onclick = () => { ui.chosen = b.dataset.char; lastKey = ''; render(S); setTimeout(() => $('[data-act=join]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }));
   $$('[data-reclaim]').forEach((b) => (b.onclick = () => act('reclaim', { target: b.dataset.reclaim })));
   $$('[data-sel]').forEach((b) => (b.onclick = () => { ui.sel[b.dataset.sel] = b.dataset.v; lastKey = ''; render(S); }));
   $$('[data-choose]').forEach((b) => (b.onclick = () => act('choose', { i: Number(b.dataset.choose) })));

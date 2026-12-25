@@ -82,7 +82,7 @@ function houseSVG() {
 // ---------- construcció de les escenes ----------
 const stars = [...Array(120)].map((_, i) => `<i style="left:${rnd(i) * 100}%;top:${rnd(i + 50) * 70}%;opacity:${.3 + rnd(i + 9) * .7}"></i>`).join('');
 const snow = [...Array(140)].map((_, i) => `<i data-i="${i}"></i>`).join('');
-const fam = ['rosita', 'cristina', 'martina', 'joan', 'mariona', 'david', 'bernat', 'ori', 'rita'];
+const fam = ['rosita', 'cristina', 'martina', 'joan', 'mariona', 'david', 'bernat', 'ori'];
 const col = Object.fromEntries(SUSPECTS.map((s) => [s.id, s.color]));
 const F = (id, x, y, s, c) => `<div class="face" data-f="${id}" style="left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;--c:${c || col[id] || '#fff'}">${faceSVG(id)}</div>`;
 const cardHTML = (id, kind) => { const c = CARD[id]; const pic = kind === 'Sospitós' ? faceSVG(id) : kind === 'Lloc' ? roomSVG(id) : c.emoji; return `<div class="k">${kind}</div><div class="pic">${pic}</div><div class="n">${c.name}</div>`; };
@@ -90,18 +90,18 @@ const cardHTML = (id, kind) => { const c = CARD[id]; const pic = kind === 'Sospi
 stage.innerHTML = `
 <div class="sky"></div><div class="stars">${stars}</div>
 <!-- 1: la casa -->
-<div class="scene" id="s1"><div id="house" style="position:absolute;left:180px;top:300px;width:1560px;height:967px;transform-origin:50% 100%">${houseSVG()}</div>
+<div class="scene" id="s1"><div id="house" style="position:absolute;left:400px;top:300px;width:1120px;height:694px;transform-origin:50% 100%">${houseSVG()}</div>
   <div class="title" id="s1t" style="position:absolute;top:70px;width:100%;font-size:120px">Aquest Nadal…</div>
   <div class="sub" id="s1s" style="position:absolute;top:225px;width:100%">a la casa del poble, a la Cerdanya</div></div>
 <!-- 2: en Joan Anton i el seu iMac -->
 <div class="scene" id="s2"><div class="room" id="s2r">${roomSVG('menjador')}</div><div class="vig"></div>
-  ${F('joananton', 430, 520, 380, '#f5c451')}
+  ${F('joananton', 800, 560, 320, '#f5c451')}
   <div class="cap" id="s2c" style="left:auto;right:90px;text-align:right">En Joan Anton<br>ho veu tot<br><span style="color:#f5c451">des del seu iMac</span></div></div>
 <!-- 3: la família -->
 <div class="scene" id="s3"><div class="title" style="position:absolute;top:150px;width:100%;font-size:96px">Tota la família és sospitosa</div>
-  ${fam.map((id, i) => F(id, 200 + i * 190, 560 + (i % 2 ? 60 : -20), 170)).join('')}
-  ${fam.map((id, i) => `<div class="name" data-n="${i}" style="left:${200 + i * 190}px;top:${560 + (i % 2 ? 60 : -20) + 100}px">${CARD[id].short}</div>`).join('')}
-  <div class="title" id="q3" style="position:absolute;top:860px;width:100%;font-size:110px;color:#e8505b">? ? ?</div></div>
+  ${fam.map((id, i) => F(id, 295 + i * 190, 560 + (i % 2 ? 60 : -20), 170)).join('')}
+  ${fam.map((id, i) => `<div class="name" data-n="${i}" style="left:${295 + i * 190}px;top:${560 + (i % 2 ? 60 : -20) + 100}px">${CARD[id].short}</div>`).join('')}
+  <div class="title" id="q3" style="position:absolute;top:860px;width:100%;font-size:110px;color:#ffd166;text-shadow:0 0 30px #e8505b">? ? ?</div></div>
 <!-- 4: els gossos -->
 <div class="scene" id="s4"><div class="title" style="position:absolute;top:110px;width:100%;font-size:90px">I els gossos també hi són!</div>
   ${[['rita', 'Rita', '#8d4e2a'], ['beti', 'Beti', '#e46a1e'], ['coco', 'Coco', '#d22f2f'], ['pluto', 'Pluto', '#7cb342'], ['nupi', 'Nupi', '#2aa0a0']].map(([id, n, c], i) => `<div class="dog" style="position:absolute;left:${960 + (i - 2) * 300 - 130}px;top:330px;width:260px;height:330px">${F(id, 130, 130, 240, c)}<div class="name" style="left:130px;top:290px;font-size:40px">${n}</div></div>`).join('')}
@@ -113,7 +113,7 @@ stage.innerHTML = `
   <div class="phone" id="phone" style="left:1480px;top:240px"><div class="dice">🎲</div><div class="t">Et toca!</div><div class="b" style="background:#f5c451;color:#3a2600">🎲 Tirar el dau</div><div class="b" style="background:#3ac27a;color:#05210f">💬 Sospitar</div></div></div>
 <!-- 6: qui, on, amb què -->
 <div class="scene" id="s6" style="background:radial-gradient(ellipse at center,#4a1e6a,#14061f)">
-  ${[['QUI?', 'rita', 'Sospitós'], ['ON?', 'menjador', 'Lloc'], ['AMB QUÈ?', 'ratoli', 'Objecte']].map(([q, id, k], i) => `
+  ${[['QUI?', 'david', 'Sospitós'], ['ON?', 'menjador', 'Lloc'], ['AMB QUÈ?', 'ratoli', 'Objecte']].map(([q, id, k], i) => `
   <div class="qhead" style="left:${560 + i * 400}px;top:210px">${q}</div>
   <div data-c="${i}" style="position:absolute;left:${400 + i * 400}px;top:300px;width:320px;height:440px;perspective:1600px">
     <div class="flip" style="position:relative;width:320px;height:440px;transform-style:preserve-3d">
@@ -122,7 +122,7 @@ stage.innerHTML = `
 <!-- 7: el títol -->
 <div class="scene" id="s7"><div style="position:absolute;top:230px;width:100%;text-align:center;font-weight:700;letter-spacing:.4em;color:#f5c451;font-size:30px" id="s7k">UN JOC DE DETECTIUS PER A TOTA LA FAMÍLIA</div>
   <div class="title" id="s7t" style="position:absolute;top:290px;width:100%;font-size:170px;line-height:1">Misteri a<br>la Cerdanya</div>
-  ${['joananton', ...fam.slice(0, 8)].map((id, i) => F(id, 960 + (i - 4) * 120, 760, 104, id === 'joananton' ? '#f5c451' : undefined)).join('')}
+  ${['joananton', ...fam].map((id, i) => F(id, 960 + (i - 4) * 120, 760, 104, id === 'joananton' ? '#f5c451' : undefined)).join('')}
   ${['rita', 'beti', 'coco', 'pluto', 'nupi', 'leo'].map((id, i) => `<div class="dogrow">${F(id, 960 + (i - 2.5) * 105, 880, 88, ({ rita: '#8d4e2a', beti: '#e46a1e', coco: '#d22f2f', pluto: '#7cb342', nupi: '#2aa0a0', leo: '#ffffff' })[id])}</div>`).join('')}
   <div class="sub" id="s7s" style="position:absolute;top:950px;width:100%;font-size:36px">🎄 Nadal 2026 · a la tele de casa</div></div>
 <div class="snow">${snow}</div>
@@ -142,16 +142,16 @@ window.render = (t) => {
   S('s1s').style.opacity = clamp((t - 2.2) / .8);
   $$('.steam').forEach((e, i) => (e.style.transform = `translateY(${-((t * 30 + i * 20) % 60)}px)`));
   // 2 · en Joan Anton
-  S('s2').style.opacity = vis(t, 5.5, 11.2, .6);
-  S('s2r').style.transform = `scale(${1.04 + .05 * clamp((t - 5.5) / 5.7)})`;
+  S('s2').style.opacity = vis(t, 5.5, 9.9, .6);
+  S('s2r').style.transform = `scale(${1.04 + .05 * clamp((t - 5.5) / 4.4)})`;
   const ja = $('#s2 .face'); const pj = pop((t - 6.2) / .7);
   ja.style.transform = `scale(${pj})`;
   S('s2c').style.opacity = clamp((t - 7.4) / .7); S('s2c').style.transform = `translateX(${40 * (1 - ease((t - 7.4) / .7))}px)`;
   // 3 · la família
-  S('s3').style.opacity = vis(t, 11, 16.3, .5);
-  $$('#s3 .face').forEach((e, i) => { const k = pop((t - 11.6 - i * .22) / .5); e.style.transform = `scale(${k}) translateY(${Math.sin((t + i) * 2.2) * 6}px)`; });
-  $$('#s3 .name').forEach((e, i) => (e.style.opacity = clamp((t - 12 - i * .22) / .4)));
-  S('q3').style.opacity = clamp((t - 14.2) / .4) * (.6 + .4 * Math.sin(t * 8));
+  S('s3').style.opacity = vis(t, 9.7, 16.3, .5);
+  $$('#s3 .face').forEach((e, i) => { const k = pop((t - 10.2 - i * .25) / .5); e.style.transform = `scale(${k}) translateY(${Math.sin((t + i) * 2.2) * 6}px)`; });
+  $$('#s3 .name').forEach((e, i) => (e.style.opacity = clamp((t - 10.6 - i * .25) / .4)));
+  S('q3').style.opacity = clamp((t - 13.6) / .4) * (.6 + .4 * Math.sin(t * 8));
   // 4 · els gossos
   S('s4').style.opacity = vis(t, 16, 21.9, .5);
   $$('#s4 .dog').forEach((e, i) => { const k = pop((t - 16.3 - i * .25) / .45); e.style.transform = `translateY(${-Math.abs(Math.sin(t * 5 + i)) * 30 * clamp(t - 17)}px) scale(${k})`; });

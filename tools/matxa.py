@@ -27,5 +27,5 @@ def save(path, a, sr=22050):
 if __name__ == '__main__':
     import time
     for spk in (2, 3, 11, 12):
-        t = time.time(); a = synth("Aquest Nadal, al pis dels avis, ha passat una cosa terrible. Qui ho ha fet? On? I amb què?", spk)
+        t = time.time(); a = synth("Aquest Nadal, a la casa del poble, ha passat una cosa terrible. Qui ho ha fet? On? I amb què?", spk)
         save(f'test_{spk}.wav', a); print(spk, len(a) / 22050, 's', round(time.time() - t, 1), 's calc', float(np.abs(a).max()))
