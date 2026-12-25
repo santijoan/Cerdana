@@ -87,7 +87,7 @@ function render(prev) {
   if (h !== lastKey) {
     const focused = document.activeElement?.id;
     main.innerHTML = h; lastKey = h; bind();
-    if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus(); n.setSelectionRange?.(n.value.length, n.value.length); } }
+    if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus(); try { if (focused === 'gname') n.setSelectionRange(n.value.length, n.value.length); } catch {} } }
   }
   if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; window.scrollTo(0, 0); }
   renderModal();
