@@ -319,6 +319,7 @@ function renderPlayers() {
       ${p.out ? '<span class="tag">Eliminat</span>' : p.skip ? '<span class="tag y">Perd torn</span>' : ''}
     </div>`).join('');
   const el = $('#plist');
+  el.classList.toggle('many', s.players.length > 5); el.classList.toggle('lots', s.players.length > 6);
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
 function renderMap() {

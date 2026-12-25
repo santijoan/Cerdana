@@ -140,6 +140,12 @@ h1 { margin: 0; font-size: 5rem; }
 .code-chip { font-weight: 700; letter-spacing: .2em; background: #ffffff14; padding: .2rem .7rem; border-radius: .6rem; color: var(--text); font-size: 1.1rem; }
 .plist { display: flex; flex-direction: column; gap: .6rem; }
 .pl { display: flex; align-items: center; gap: .9rem; padding: .6rem .8rem; border-radius: 1rem; background: #ffffff0c; border: 2px solid transparent; transition: all .3s; position: relative; }
+.plist.many { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.plist.many .pl { gap: .5rem; padding: .4rem .5rem; }
+.plist.many .pl .nm { font-size: 1.1rem; }
+.plist.many .pl .meta { font-size: .85rem; gap: .4rem; }
+.plist.many .pl > .av { width: 2.8rem; height: 2.8rem; }
+.plist.many .pl.cur { transform: none; }
 .pl.cur { border-color: var(--gold); background: #f5c45122; transform: scale(1.03); }
 .pl.out { opacity: .5; }
 .pl .info { flex: 1; min-width: 0; }
