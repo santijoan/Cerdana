@@ -1,0 +1,189 @@
+// Dibuixa i endevina (mòbil): escriure, dibuixar amb el dit, endevinar i votar.
+// IMPORTANT: mentre algú dibuixa o escriu, view() ha de retornar sempre el mateix HTML (play.js refà la pantalla
+// si canvia). Els traços i el text es guarden aquí, a la memòria del mòdul, i bind() els torna a pintar.
+
+const COLORS = ['#1a1a1a', '#e03131', '#f08c00', '#f2c12e', '#2f9e44', '#1c7ed6', '#ae3ec9', '#8d5524'];
+const SIZES = [4, 10, 22];
+const SIDE = 480;
+
+// memòria local
+const M = { task: null, strokes: [], color: COLORS[0], size: 1, eraser: false, text: '', typedAt: 0, sentAt: 0, sentTask: null };
+function forTask(id) {
+  if (M.task !== id) { M.task = id; M.strokes = []; M.text = ''; M.eraser = false; M.sentTask = null; M.sentAt = 0; }
+}
+
+const cd = (at) => `<span class="cd" data-end="${at}"></span>`;
+
+export function view(S, ctx) {
+  const G = S.party, my = ctx.my || {}, T = my.task, esc = ctx.esc;
+  const stage = G.stage;
+  if (stage === 'write' || stage === 'draw' || stage === 'guess') {
+    if (!T) return waitHTML('Un moment…');
+    forTask(T.id);
+    const n = G.order.length, nd = G.done.length;
+    if (T.sent) {
+      const what = T.kind === 'draw' ? 'dibuix' : 'resposta';
+      return `<div class="center db-wait">
+        <div class="db-big">${T.byMate ? '👍' : '✅'}</div>
+        <h2>${T.byMate ? 'El teu company ja ho ha enviat ✅' : `${T.kind === 'write' ? 'Fet!' : `${what[0].toUpperCase() + what.slice(1)} enviat${T.kind === 'draw' ? '' : 'a'}!`}`}</h2>
+        ${T.mine && T.kind === 'write' ? `<p class="db-mine">«${esc(T.mine)}»</p>` : ''}
+        <p class="muted">Esperant els altres… (${nd}/${n})</p>
+        <p class="muted">⏱️ ${cd(G.endsAt)} s</p></div>`;
+    }
+    if (M.sentTask === T.id && Date.now() - M.sentAt < 6000) return waitHTML('Enviant…');
+    const pair = ctx.myTeam && ctx.myTeam.pids.length > 1 ? `<p class="muted db-pair">👫 Ho podeu fer qualsevol dels dos: compta el primer que ho envia.</p>` : '';
+    const head = `<div class="db-head"><span class="db-step">${T.kind === 'write' ? '✍️ Escriu' : T.kind === 'draw' ? '🎨 Dibuixa' : '🤔 Endevina'}${G.step ? ` · pas ${G.step}/${G.nSteps}` : ''}</span><span class="db-cd">⏱️ ${cd(G.endsAt)}</span></div>`;
+    if (T.kind === 'write') {
+      return `${head}<div class="panel db-panel">
+        <h3>Escriu una cosa perquè la dibuixin els altres</h3>
+        <input id="dbText" class="db-input" maxlength="40" autocomplete="off" placeholder="Per exemple: un gos amb barret">
+        <div class="db-chips">${(my.sugg || []).map((w) => `<button class="db-chip" data-dbs="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+        <button class="btn green" data-db="send">Enviar ✅</button></div>${pair}`;
+    }
+    if (T.kind === 'draw') {
+      return `${head}<div class="db-prompt"><small>Dibuixa:</small><b>${esc(T.prompt || '???')}</b></div>
+        <div class="db-cwrap"><canvas id="dbCanvas" width="${SIDE}" height="${SIDE}"></canvas></div>
+        <div class="db-tools">
+          <div class="db-colors">${COLORS.map((c) => `<button class="db-col" data-dbc="${c}" style="--c:${c}" aria-label="color"></button>`).join('')}</div>
+          <div class="db-row">${SIZES.map((s, i) => `<button class="db-size" data-dbz="${i}" aria-label="gruix"><i style="width:${6 + i * 7}px;height:${6 + i * 7}px"></i></button>`).join('')}
+            <button class="db-tool" data-db="eraser" aria-label="goma">🧽</button>
+            <button class="db-tool" data-db="undo" aria-label="desfer">↩️</button>
+            <button class="db-tool" data-db="clear" aria-label="esborrar">🗑️</button></div>
+        </div>
+        <button class="btn green" data-db="send">Enviar el dibuix ✅</button>${pair}`;
+    }
+    // endevinar
+    const key = T.prompt;
+    if (key) ctx.getDraws([key]);
+    const img = key ? ctx.drawCache[key] : null;
+    return `${head}<div class="db-gimg">${!key ? '<div class="db-blank">🫥<br>El dibuix ha quedat en blanc… inventa-t\'ho!</div>' : img ? `<img src="${img}" alt="dibuix">` : '<div class="db-blank db-load">Carregant el dibuix…</div>'}</div>
+      <div class="panel db-panel"><h3>Què és això?</h3>
+        <input id="dbText" class="db-input" maxlength="40" autocomplete="off" placeholder="Escriu què hi veus">
+        <button class="btn green" data-db="send">Enviar ✅</button></div>${pair}`;
+  }
+  if (stage === 'reveal') {
+    return `<div class="center db-wait"><div class="db-big db-tv">📺</div><h2>Mira la tele</h2>
+      <p class="muted">Ara es veu què ha passat amb cada cadena…</p>
+      <button class="btn ghost" data-db="next">⏭️ Següent</button></div>`;
+  }
+  if (stage === 'vote' || stage === 'done') {
+    const D = [];
+    (G.chains || []).forEach((ch, c) => ch.items.forEach((it, i) => { if (it.t === 'draw' && it.v && it.by !== ctx.myTeam?.id) D.push({ id: c + ':' + i, key: it.v }); }));
+    for (let i = 0; i < D.length; i += 8) ctx.getDraws(D.slice(i, i + 8).map((d) => d.key));
+    const mv = my.myVote;
+    if (!D.length) return waitHTML('No hi ha dibuixos per votar 😅');
+    return `<div class="db-head"><span class="db-step">🗳️ Vota el dibuix més divertit</span>${G.endsAt ? `<span class="db-cd">⏱️ ${cd(G.endsAt)}</span>` : ''}</div>
+      <p class="muted center">${mv ? 'Vot enviat! Pots canviar-lo fins que s\'acabi el temps.' : 'Toca el que t\'agradi més (no pots votar els vostres).'}</p>
+      <div class="db-grid">${D.map((d) => `<button class="db-thumb ${mv === d.id ? 'on' : ''}" data-dbv="${d.id}">${ctx.drawCache[d.key] ? `<img src="${ctx.drawCache[d.key]}" alt="">` : '<span>…</span>'}${mv === d.id ? '<em>⭐</em>' : ''}</button>`).join('')}</div>`;
+  }
+  return waitHTML('Mira la tele 📺');
+}
+
+const waitHTML = (t) => `<div class="center db-wait"><div class="db-big">✏️</div><h2>${t}</h2></div>`;
+
+// ---------- dibuix ----------
+function paint(cv) {
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, SIDE, SIDE);
+  let from = 0;
+  M.strokes.forEach((s, i) => { if (s.clear) from = i + 1; });
+  for (let i = from; i < M.strokes.length; i++) strokePath(g, M.strokes[i]);
+}
+function strokePath(g, s) {
+  const p = s.pts;
+  if (!p.length) return;
+  g.strokeStyle = s.c; g.fillStyle = s.c; g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (p.length === 1) { g.beginPath(); g.arc(p[0][0], p[0][1], s.w / 2, 0, Math.PI * 2); g.fill(); return; }
+  g.beginPath(); g.moveTo(p[0][0], p[0][1]);
+  for (let i = 1; i < p.length - 1; i++) {
+    const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+    g.quadraticCurveTo(p[i][0], p[i][1], mx, my);
+  }
+  const l = p[p.length - 1]; g.lineTo(l[0], l[1]); g.stroke();
+}
+function exportImg(cv) {
+  let q = 0.6, url = cv.toDataURL('image/jpeg', q);
+  while (url.length > 190000 && q > 0.2) { q -= 0.15; url = cv.toDataURL('image/jpeg', q); }
+  return url;
+}
+const hasInk = () => { let from = 0; M.strokes.forEach((s, i) => { if (s.clear) from = i + 1; }); return M.strokes.length > from; };
+
+function bindCanvas(ctx) {
+  const cv = ctx.$('#dbCanvas');
+  if (!cv) return;
+  paint(cv);
+  const g = cv.getContext('2d');
+  let cur = null;
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * SIDE * 10) / 10, Math.round((e.clientY - r.top) / r.height * SIDE * 10) / 10]; };
+  cv.onpointerdown = (e) => {
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    cur = { c: M.eraser ? '#ffffff' : M.color, w: M.eraser ? SIZES[2] * 1.4 : SIZES[M.size], pts: [pos(e)] };
+    M.strokes.push(cur);
+    strokePath(g, cur);
+  };
+  cv.onpointermove = (e) => {
+    if (!cur) return;
+    e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])) {
+      const p = pos(ev), l = cur.pts[cur.pts.length - 1];
+      if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) < 1.5) continue;
+      cur.pts.push(p);
+    }
+    // es repinta només el traç actual sobre el que hi havia (prou ràpid i suau)
+    const n = cur.pts.length;
+    if (n >= 3) {
+      const a = cur.pts[n - 3], b = cur.pts[n - 2], c = cur.pts[n - 1];
+      g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.quadraticCurveTo(b[0], b[1], (b[0] + c[0]) / 2, (b[1] + c[1]) / 2); g.stroke();
+    } else if (n === 2) { g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = 'round'; g.beginPath(); g.moveTo(cur.pts[0][0], cur.pts[0][1]); g.lineTo((cur.pts[0][0] + cur.pts[1][0]) / 2, (cur.pts[0][1] + cur.pts[1][1]) / 2); g.stroke(); }
+  };
+  const end = () => { if (cur) { cur = null; paint(cv); } };
+  cv.onpointerup = end; cv.onpointercancel = end; cv.onlostpointercapture = end;
+
+  const sync = () => {
+    ctx.$$('[data-dbc]').forEach((b) => b.classList.toggle('on', !M.eraser && b.dataset.dbc === M.color));
+    ctx.$$('[data-dbz]').forEach((b) => { b.classList.toggle('on', !M.eraser && +b.dataset.dbz === M.size); b.querySelector('i').style.background = M.color; });
+    ctx.$('[data-db="eraser"]')?.classList.toggle('on', M.eraser);
+  };
+  ctx.$$('[data-dbc]').forEach((b) => (b.onclick = () => { M.color = b.dataset.dbc; M.eraser = false; sync(); }));
+  ctx.$$('[data-dbz]').forEach((b) => (b.onclick = () => { M.size = +b.dataset.dbz; M.eraser = false; sync(); }));
+  const er = ctx.$('[data-db="eraser"]'); if (er) er.onclick = () => { M.eraser = !M.eraser; sync(); };
+  const un = ctx.$('[data-db="undo"]'); if (un) un.onclick = () => { M.strokes.pop(); paint(cv); ctx.vib(15); };
+  const cl = ctx.$('[data-db="clear"]'); if (cl) cl.onclick = () => { if (hasInk()) { M.strokes.push({ clear: true, pts: [] }); paint(cv); ctx.vib(30); } };
+  sync();
+}
+
+export function bind(S, ctx) {
+  const T = ctx.my?.task;
+  bindCanvas(ctx);
+  const inp = ctx.$('#dbText');
+  if (inp) {
+    inp.value = M.text;
+    inp.oninput = () => { M.text = inp.value; M.typedAt = Date.now(); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') ctx.$('[data-db="send"]')?.click(); };
+    if (Date.now() - M.typedAt < 4000) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {} }
+  }
+  ctx.$$('[data-dbs]').forEach((b) => (b.onclick = () => { M.text = b.dataset.dbs; if (inp) inp.value = M.text; ctx.vib(15); }));
+  const send = ctx.$('[data-db="send"]');
+  if (send && T) send.onclick = () => {
+    if (T.kind === 'draw') {
+      const cv = ctx.$('#dbCanvas');
+      if (!hasInk()) return ctx.toast('Dibuixa alguna cosa primer! ✏️');
+      paint(cv);
+      ctx.act('draw', { img: exportImg(cv) });
+    } else {
+      const v = (inp?.value || M.text).trim();
+      if (!v) return ctx.toast(T.kind === 'write' ? 'Escriu alguna cosa (o tria un suggeriment)' : 'Escriu què creus que és!');
+      ctx.act(T.kind, { text: v.slice(0, 40) });
+    }
+    ctx.vib(40);
+    M.sentTask = T.id; M.sentAt = Date.now();
+    ctx.rerender();
+    setTimeout(() => { if (M.sentTask === T.id) ctx.rerender(); }, 6500);
+  };
+  const nx = ctx.$('[data-db="next"]');
+  if (nx) nx.onclick = () => { ctx.vib(20); ctx.act('next'); };
+  ctx.$$('[data-dbv]').forEach((b) => (b.onclick = () => { ctx.vib(30); ctx.act('vote', { v: b.dataset.dbv }); }));
+}

@@ -1,0 +1,210 @@
+// Karaoke (servidor). Cada equip (jugador o parella) tria un videoclip, el canta i els altres el puntuen d'1 a 5 estrelles.
+// Els vots es guarden amb clau pid+'#' perquè cap clau acabi en "At" (el despausat mou els camps …At).
+// Fases (G.step.k): intro → choose → ready → sing → vote | applause → reveal → (següent equip) … → partyOver
+import { VIDEOS } from '../../public/shared/videos.js';
+import { ok, err } from '../party.js';
+
+export const LIMITS = { min: 1, max: 12 };
+export const KK = { INTRO_MS: 7000, CHOOSE_MS: 20000, CHOOSE_OFF_MS: 5000, READY_MS: 5000, SING_MS: 75000, VOTE_MS: 15000, APPLAUSE_MS: 10000, REVEAL_MS: 7500, EARLY_MS: 1500 };
+
+const rid = () => Math.random().toString(36).slice(2, 9);
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+const isOn = (st, pid) => st.players.find((p) => p.id === pid)?.connected !== false;
+const teamOn = (st, t) => t.pids.some((id) => isOn(st, id));
+const T = (G, id) => G.teams.find((t) => t.id === id);
+
+// 4 cançons que encara no s'han cantat, barrejant idiomes (català, castellà, anglès…)
+function options(G, avoid = []) {
+  let pool = VIDEOS.filter((v) => !G.used.includes(v.id) && !avoid.includes(v.id));
+  if (pool.length < 4) pool = VIDEOS.filter((v) => !G.used.includes(v.id));
+  if (pool.length < 4) pool = [...VIDEOS];
+  const out = [];
+  for (const lang of shuffle(['ca', 'es', 'en'])) {
+    const l = pool.filter((v) => v.lang === lang && !out.includes(v.id));
+    if (l.length) out.push(pick1(l).id);
+  }
+  const rest = shuffle(pool.filter((v) => !out.includes(v.id)));
+  while (out.length < 4 && rest.length) out.push(rest.pop().id);
+  return shuffle(out);
+}
+
+export function start(st, now) {
+  const G = st.party;
+  G.rounds = G.teams.length <= 4 ? 2 : 1;
+  G.queue = [];
+  for (let r = 0; r < G.rounds; r++) {
+    let o = shuffle(G.teams.map((t) => t.id));
+    // que un equip no canti dues vegades seguides entre rondes
+    if (G.queue.length && o.length > 1 && o[0] === G.queue[G.queue.length - 1].team) o.push(o.shift());
+    o.forEach((team) => G.queue.push({ team, round: r + 1 }));
+  }
+  G.idx = -1;
+  G.used = [];
+  G.perfs = [];
+  G.score = Object.fromEntries(G.teams.map((t) => [t.id, 0]));
+  G.votes = {};
+  G.claps = 0;
+  G.step = { k: 'intro', id: rid(), endsAt: now + KK.INTRO_MS };
+  st.timer = { at: G.step.endsAt, kind: 'party' };
+}
+
+function setStep(st, step, now) {
+  const G = st.party;
+  G.step = { id: rid(), ...step };
+  st.timer = G.step.endsAt ? { at: G.step.endsAt, kind: 'party' } : null;
+}
+
+function nextTeam(st, now) {
+  const G = st.party;
+  G.idx++;
+  if (G.idx >= G.queue.length) return finish(st);
+  const q = G.queue[G.idx];
+  const t = T(G, q.team);
+  setStep(st, { k: 'choose', team: q.team, round: q.round, n: G.idx + 1, opts: options(G), rerolled: false, endsAt: now + (teamOn(st, t) ? KK.CHOOSE_MS : KK.CHOOSE_OFF_MS) }, now);
+}
+
+function choose(st, song, auto, now) {
+  const G = st.party, S = G.step;
+  G.used.push(song);
+  setStep(st, { k: 'ready', team: S.team, round: S.round, n: S.n, song, auto: !!auto, endsAt: now + KK.READY_MS }, now);
+}
+
+function sing(st, now) {
+  const G = st.party, S = G.step;
+  setStep(st, { k: 'sing', team: S.team, round: S.round, n: S.n, song: S.song, startAt: now, endsAt: now + KK.SING_MS }, now);
+}
+
+const votersOf = (st, teamId) => st.party.teams.filter((t) => t.id !== teamId).flatMap((t) => t.pids);
+
+function endSing(st, now) {
+  const G = st.party, S = G.step;
+  const voters = votersOf(st, S.team);
+  G.votes = {};
+  G.claps = 0;
+  const base = { team: S.team, round: S.round, n: S.n, song: S.song, singAt: S.startAt, sungMs: now - S.startAt };
+  if (!voters.length) setStep(st, { ...base, k: 'applause', endsAt: now + KK.APPLAUSE_MS }, now);
+  else {
+    setStep(st, { ...base, k: 'vote', voters, endsAt: now + KK.VOTE_MS }, now);
+    checkEarly(st, now);
+  }
+}
+
+// s'acaba abans d'hora quan tots els votants connectats ja han votat
+function checkEarly(st, now) {
+  const G = st.party, S = G.step;
+  const on = S.voters.filter((id) => isOn(st, id));
+  if (on.every((id) => G.votes[id + '#']) && S.endsAt > now + KK.EARLY_MS) { S.endsAt = now + KK.EARLY_MS; st.timer = { at: S.endsAt, kind: 'party' }; }
+}
+
+function reveal(st, now) {
+  const G = st.party, S = G.step;
+  const applause = S.k === 'applause';
+  const vals = applause ? [] : S.voters.map((id) => G.votes[id + '#']).filter((v) => v >= 1 && v <= 5);
+  const avg = vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : 0;
+  const meter = applause ? Math.min(100, 35 + G.claps * 3) : null;
+  const perf = { team: S.team, round: S.round, song: S.song, avg, votes: vals.length, voters: applause ? 0 : S.voters.length, applause: meter };
+  G.perfs.push(perf);
+  if (!applause) G.score[S.team] = Math.round((G.score[S.team] + avg) * 100) / 100;
+  setStep(st, { k: 'reveal', team: S.team, round: S.round, n: S.n, song: S.song, avg, votes: vals.length, voters: perf.voters, applause: meter, last: G.idx >= G.queue.length - 1, endsAt: now + KK.REVEAL_MS }, now);
+}
+
+function finish(st) {
+  const G = st.party;
+  const best = Math.max(...G.teams.map((t) => G.score[t.id]));
+  G.winners = G.teams.filter((t) => Math.abs(G.score[t.id] - best) < 0.001).map((t) => t.id);
+  G.step = { k: 'end', id: rid() };
+  st.phase = 'partyOver';
+  st.timer = null;
+}
+
+// avança una fase (per temps o perquè algú ho ha demanat)
+function advance(st, now) {
+  const G = st.party, S = G.step;
+  switch (S.k) {
+    case 'intro': return nextTeam(st, now);
+    case 'choose': return choose(st, pick1(S.opts), true, now);
+    case 'ready': return sing(st, now);
+    case 'sing': return endSing(st, now);
+    case 'vote': case 'applause': return reveal(st, now);
+    case 'reveal': return nextTeam(st, now);
+  }
+}
+
+export function act(st, me, team, msg, now) {
+  const G = st.party, S = G.step;
+  if (st.phase !== 'party') return err('El joc ja ha acabat');
+  const mine = team && S.team === team.id;
+  switch (msg.op) {
+    case 'pick': {
+      if (S.k !== 'choose') return ok(); // ja s'ha triat (doble toc o la parella)
+      if (!mine) return err('No us toca triar');
+      if (!S.opts.includes(msg.song)) return err('Aquesta cançó no és a la llista');
+      choose(st, msg.song, false, now);
+      return ok();
+    }
+    case 'reroll': {
+      if (S.k !== 'choose' || !mine) return err('Ara no es pot');
+      if (S.rerolled) return ok();
+      S.opts = options(G, S.opts);
+      S.rerolled = true;
+      S.endsAt = Math.max(S.endsAt, now + KK.CHOOSE_MS);
+      st.timer = { at: S.endsAt, kind: 'party' };
+      return ok();
+    }
+    case 'done': {
+      if (S.k !== 'sing') return ok();
+      if (!mine) return err('No esteu cantant');
+      endSing(st, now);
+      return ok();
+    }
+    case 'vote': {
+      if (S.k !== 'vote') return err("Ara no es vota");
+      if (mine) return err('No us podeu votar a vosaltres mateixos 😉');
+      if (!S.voters.includes(me.id)) return err('No pots votar');
+      const n = Math.round(Number(msg.n));
+      if (!(n >= 1 && n <= 5)) return err('Vot no vàlid');
+      G.votes[me.id + '#'] = n;
+      checkEarly(st, now);
+      return ok();
+    }
+    case 'clap': {
+      if (S.k !== 'applause') return ok();
+      G.claps = Math.min(500, G.claps + Math.max(1, Math.min(10, Math.round(Number(msg.n) || 1))));
+      return ok();
+    }
+  }
+  return err();
+}
+
+// accions de la tele (botó de saltar, o el vídeo s'ha acabat abans d'hora)
+export function tvAct(st, msg, now) {
+  const G = st.party, S = G.step;
+  if (st.phase !== 'party') return err();
+  if (msg.op === 'ended') { if (S.k === 'sing' && msg.id === S.id) endSing(st, now); return ok(); }
+  if (msg.op === 'skip') { if (msg.id && msg.id !== S.id) return ok(); advance(st, now); return ok(); }
+  return err();
+}
+
+export function timer(st, now) {
+  const G = st.party;
+  if (st.phase !== 'party') return false;
+  const S = G.step;
+  if (S.endsAt && now < S.endsAt - 50) { st.timer = { at: S.endsAt, kind: 'party' }; return false; }
+  advance(st, now);
+  return true;
+}
+
+export function pub(st) {
+  const G = st.party, S = G.step;
+  const step = { ...S };
+  if (S.k === 'vote') step.voted = S.voters.filter((id) => G.votes[id + '#']);
+  if (S.k === 'applause') step.claps = G.claps;
+  return { rounds: G.rounds, total: G.queue.length, queue: G.queue, score: G.score, perfs: G.perfs, step };
+}
+
+export function priv(st, pid) {
+  const G = st.party;
+  return G.step.k === 'vote' ? { vote: G.votes[pid + '#'] || 0 } : {};
+}
+

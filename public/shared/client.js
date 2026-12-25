@@ -31,6 +31,7 @@ export function connect(code, role, pid, handlers) {
       const m = JSON.parse(e.data);
       if (m.t === 'state') handlers.onState?.(m.s);
       else if (m.t === 'photos') handlers.onPhotos?.(m.photos);
+      else if (m.t === 'draws') handlers.onDraws?.(m.draws);
       else if (m.t === 'error') handlers.onError?.(m.error);
       else if (m.t === 'gone') { closedByUs = true; handlers.onGone?.(); }
     };

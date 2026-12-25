@@ -1,4 +1,5 @@
 import { SONG } from './shared/songs.js';
+import { partyView, partyBind } from './games/party-phone.js';
 import { SUSPECTS, ITEMS, ROOMS, CARD, PASSAGE_POS, PLAYABLE } from './shared/data.js';
 import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, sugText, SUS } from './shared/client.js';
 import { roomSVG } from './shared/rooms.js';
@@ -31,6 +32,7 @@ if (!code) {
       clockOffset = s.now - Date.now(); const prev = S; S = s; render(prev);
     },
     onPhotos: (p) => { Object.assign(photos, p); if (S) { lastKey = ''; render(S); } },
+    onDraws: (d) => { Object.assign(drawCache, d); if (S) { lastKey = ''; render(S); } },
     onStatus: (ok) => $('#conn').classList.toggle('hidden', ok),
     onError: (e) => toast(e),
   });
@@ -76,7 +78,8 @@ function render(prev) {
 
   let h;
   if (!m) h = s.phase === 'lobby' ? joinView() : reclaimView();
-  else if (s.paused && ['turn', 'bingo', 'quiz'].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Quan la tele la torni a engegar, continuareu on éreu. Podeu tancar el mòbil tranquil·lament: tot queda guardat.</p></div>`;
+  else if (s.paused && ['turn', 'bingo', 'quiz', 'party'].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Quan la tele la torni a engegar, continuareu on éreu. Podeu tancar el mòbil tranquil·lament: tot queda guardat.</p></div>`;
+  else if (s.phase === 'party' || s.phase === 'partyOver') h = partyView(S, PH);
   else if (s.phase === 'bingo' || s.phase === 'bingoOver') h = bingoView();
   else if (s.phase === 'quiz' || s.phase === 'quizOver') h = quizView();
   else if (s.phase === 'lobby') h = lobbyView();
@@ -92,7 +95,7 @@ function render(prev) {
   if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; window.scrollTo(0, 0); }
   renderModal();
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  $('#tabs').classList.toggle('hidden', !me() || ['lobby', 'intro', 'bingo', 'bingoOver', 'quiz', 'quizOver'].includes(s.phase));
+  $('#tabs').classList.toggle('hidden', !me() || ['lobby', 'intro', 'bingo', 'bingoOver', 'quiz', 'quizOver', 'party', 'partyOver'].includes(s.phase));
 }
 $$('#tabs button').forEach((b) => (b.onclick = () => { ui.tab = b.dataset.tab; b.classList.remove('dot'); render(S); window.scrollTo(0, 0); }));
 
@@ -132,7 +135,7 @@ function joinView() {
       <button class="btn green" data-act="join">Entrar com a ${esc(SUS[ch].short)}!</button></div></div>` : ''}
     <div class="panel" style="margin-top:16px">${ui.guest ? `<h3 style="margin-top:0">👤 Entrar com a invitat</h3>
       <div class="stack"><input id="gname" class="num-in" type="text" maxlength="14" autocomplete="off" placeholder="Com et dius?" value="${esc(ui.gname || '')}">
-      <button class="btn green" data-act="joinGuest">Entrar</button></div><p class="muted" style="margin-bottom:0">Els invitats juguen als bingos i al trivial.</p>`
+      <button class="btn green" data-act="joinGuest">Entrar</button></div><p class="muted" style="margin-bottom:0">Els invitats juguen a tots els jocs menys al Misteri.</p>`
       : `<button class="btn ghost" data-act="guest">👤 No soc de la família: entrar com a invitat</button>`}</div>`;
 }
 
@@ -418,7 +421,21 @@ function renderModal() {
 }
 
 // ---------------- esdeveniments ----------------
+// ---------- jocs de festa ----------
+const drawCache = {};
+const PH = {
+  now: () => Date.now() + clockOffset,
+  $, $$, esc, avatar, colorOf, toast, vib: (p) => vib(p), get pid() { return pid; }, get photos() { return photos; }, drawCache,
+  act: (op, extra = {}) => act('g', { op, ...extra }),
+  send: (o) => net.send(o),
+  getDraws: (keys) => { const miss = keys.filter((k) => k && !(k in drawCache) && !PH._asked.has(k)); if (miss.length) { miss.forEach((k) => PH._asked.add(k)); net.send({ t: 'getDraw', keys: miss }); } },
+  _asked: new Set(),
+  rerender: () => { lastKey = ''; render(S); },
+  restart: () => act('restart'),
+};
+
 function bind() {
+  if (S && (S.phase === 'party' || S.phase === 'partyOver')) partyBind(S, PH);
   $$('[data-bmark]').forEach((b) => (b.onclick = () => { vib(30); act('bmark', { i: +b.dataset.bmark }); }));
   $$('[data-q]').forEach((b) => (b.onclick = () => { vib(30); act('qanswer', { v: +b.dataset.q }); }));
   $$('[data-qv]').forEach((b) => (b.onclick = () => { vib(30); act('qanswer', { v: b.dataset.qv }); }));

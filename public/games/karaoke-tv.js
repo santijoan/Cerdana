@@ -1,0 +1,305 @@
+// Karaoke a la tele: escenari amb focus, vídeo oficial de YouTube gran, votacions amb estrelles i marcador
+import { VIDEO } from '../shared/videos.js';
+import { LANGS, LANG_TAG, fmt, starsHTML } from './karaoke-data.js';
+
+export const tick = true;
+let built = '', mainKey = '', sideKey = '', lastStep = '', lastSec = -1, lastClaps = 0, revealT = [];
+
+// ---------- reproductor de YouTube (propi del karaoke) ----------
+const YT_API_MS = 9000;   // si l'API de YouTube no arriba en 9 s, es canta sense vídeo
+const YT_LOAD_MS = 10000; // si el vídeo no comença a carregar en 10 s, es prova el de recanvi
+let yt = null, ytKey = '', ytAlt = false, ytDead = false, ytReady = false, ytStarted = false, ytEnded = false;
+let ytStartSec = 25, ytAttemptAt = 0, ytPaused = false, ytSaidDead = '', ytApi = null;
+let cur = { s: null, ctx: null }; // últim estat, per als callbacks del reproductor
+
+function loadYT() {
+  if (window.YT && window.YT.Player) return Promise.resolve(true);
+  if (!ytApi) {
+    ytApi = new Promise((res) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { try { prev?.(); } catch {} res(true); };
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+        sc.onerror = () => { sc.remove(); res(false); };
+        document.head.appendChild(sc);
+      }
+    });
+  }
+  // si falla o tarda massa, es torna a provar a la cançó següent
+  return Promise.race([ytApi, new Promise((r) => setTimeout(() => r(false), YT_API_MS))]).then((ok) => { if (!ok && !(window.YT && window.YT.Player)) ytApi = null; return ok || !!(window.YT && window.YT.Player); });
+}
+const step = () => cur.s?.party?.step || {};
+const nowMs = () => (cur.ctx ? cur.ctx.now() : Date.now());
+
+function ytDestroy() {
+  try { yt?.destroy(); } catch {}
+  yt = null;
+  const box = document.getElementById('kkYtBox');
+  if (box) box.innerHTML = '';
+}
+async function ytLoad(key, vid) {
+  ytReady = false; ytStarted = false; ytEnded = false; ytAttemptAt = Date.now();
+  const ok = await loadYT();
+  if (key !== ytKey) return;
+  if (!ok) return ytFail(key);
+  ytDestroy();
+  const box = document.getElementById('kkYtBox');
+  if (!box) return;
+  const div = document.createElement('div'); box.appendChild(div);
+  ytAttemptAt = Date.now();
+  try {
+    yt = new window.YT.Player(div, {
+      width: '100%', height: '100%', videoId: vid,
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0 },
+      events: {
+        onReady: (e) => { if (key !== ytKey) return; try { e.target.mute(); e.target.playVideo(); } catch {} },
+        onStateChange: (e) => ytState(e, key),
+        onError: (e) => { console.warn('karaoke YT error', e?.data); ytFail(key); },
+      },
+    });
+  } catch (e) { ytFail(key); }
+}
+function ytState(e, key) {
+  if (key !== ytKey || !yt) return;
+  if (e.data === 1 && !ytReady) {
+    // primer cop que es reprodueix: ja sabem quant dura → triem on començar (saltant la intro, sense passar-nos del final)
+    const d = yt.getDuration?.() || 0;
+    ytStartSec = d > 0 ? Math.max(0, Math.min(25, d - 80)) : 25;
+    ytReady = true;
+    const S = step();
+    if (S.k !== 'sing' || nowMs() < S.startAt) { try { yt.seekTo(ytStartSec, true); yt.pauseVideo(); } catch {} }
+    else ytGo();
+    paint();
+  }
+  if (e.data === 0 && ytStarted && !ytEnded) {
+    // el vídeo s'ha acabat abans dels 75 s: la tele ho diu al servidor (si ho accepta) i es mostra l'escenari
+    ytEnded = true;
+    const S = step();
+    if (S.k === 'sing') cur.ctx?.act('ended', { id: S.id });
+    paint();
+  }
+}
+function ytGo() {
+  const S = step();
+  if (!yt || !ytReady || ytStarted || S.k !== 'sing' || cur.s?.paused) return;
+  const late = (nowMs() - S.startAt) / 1000;
+  try { yt.seekTo(ytStartSec + (late > 2 ? late : 0), true); yt.unMute(); yt.setVolume(100); yt.playVideo(); } catch {}
+  ytStarted = true; ytPaused = false;
+  paint();
+}
+function ytFail(key) {
+  if (key !== ytKey || ytDead) return;
+  const v = VIDEO[step().song];
+  if (!ytAlt && v?.alt) { ytAlt = true; ytLoad(key, v.alt); return; }
+  ytDead = true; ytDestroy(); paint();
+}
+// mostra/amaga el vídeo segons l'estat del reproductor
+function paint() {
+  const w = document.getElementById('kkVid');
+  if (!w) return;
+  const S = step();
+  w.classList.toggle('on', S.k === 'sing');
+  w.classList.toggle('playing', S.k === 'sing' && ytStarted && !ytDead && !ytEnded);
+  const nv = document.getElementById('kkNoVidMsg');
+  if (nv) {
+    const t = ytDead ? '📼 Cantem sense vídeo!' : ytEnded ? '👏 Fins al final!' : '⏳ Carregant el vídeo…';
+    if (nv.textContent !== t) nv.textContent = t;
+  }
+  if (S.k === 'sing' && ytDead && ytSaidDead !== ytKey) { ytSaidDead = ytKey; cur.ctx?.say('Cantem sense vídeo!'); }
+}
+function ytControl(s) {
+  const G = s.party, S = G.step;
+  const want = (S.k === 'ready' || S.k === 'sing') && VIDEO[S.song] ? `${s.games}|${S.n}|${S.song}` : '';
+  if (want !== ytKey) {
+    ytKey = want; ytAlt = false; ytDead = false; ytReady = false; ytStarted = false; ytEnded = false;
+    ytDestroy();
+    if (want) ytLoad(want, VIDEO[S.song].yt);
+  }
+  if (!want) return paint();
+  // vigilant: si no arrenca, vídeo de recanvi i després sense vídeo
+  if (!ytDead && !ytReady && Date.now() - ytAttemptAt > YT_LOAD_MS && (S.k === 'sing' || Date.now() - ytAttemptAt > YT_LOAD_MS + 2000)) ytFail(want);
+  if (S.k === 'sing' && !s.paused && ytReady && !ytStarted && nowMs() >= S.startAt - 150) ytGo();
+  if (ytStarted && yt) {
+    try {
+      if (s.paused && !ytPaused) { yt.pauseVideo(); ytPaused = true; }
+      else if (!s.paused && ytPaused) { yt.playVideo(); ytPaused = false; }
+    } catch {}
+  }
+  paint();
+}
+
+// ---------- dibuix ----------
+function shell() {
+  const bars = Array.from({ length: 14 }, (_, i) => `<i style="--d:${(i * 0.13) % 0.9}s;--h:${30 + ((i * 37) % 60)}%"></i>`).join('');
+  return `<div class="kk">
+    <div class="kk-bg"><div class="kk-spot a"></div><div class="kk-spot b"></div><div class="kk-spot c"></div><div class="kk-floor"></div></div>
+    <div class="kk-main" id="kkMain"></div>
+    <div class="kk-vid" id="kkVid">
+      <div class="kk-novid"><div class="kk-mic big">🎤</div><div class="kk-eq">${bars}</div><div class="kk-nvt" id="kkNoVidSong"></div><div class="kk-nvm" id="kkNoVidMsg"></div></div>
+      <div class="kk-ytbox" id="kkYtBox"></div>
+      <div class="kk-ov" id="kkOv"></div>
+      <button class="kk-skip" id="kkSkipV">⏭️ Saltar</button>
+    </div>
+    <aside class="kk-side" id="kkSide"></aside></div>`;
+}
+const songHTML = (ctx, id, cls = '') => { const v = VIDEO[id]; return v ? `<div class="kk-song ${cls}"><div class="kk-ti title-font">${ctx.esc(v.title)}</div><div class="kk-ar">${ctx.esc(v.artist)} · ${v.year}</div></div>` : ''; };
+const cd = (end) => `<span class="kk-cd" data-end="${end}"></span>`;
+const skipBtn = '<button class="kk-skip" data-kkskip>⏭️ Saltar</button>';
+
+function sideHTML(s, ctx) {
+  const G = s.party, S = G.step;
+  const rank = [...G.teams].sort((a, b) => G.score[b.id] - G.score[a.id]);
+  const sung = (id) => G.perfs.filter((p) => p.team === id);
+  const pos = S.n ? `Actuació ${S.n} de ${G.total}` : `${G.total} actuacions`;
+  return `<div class="kk-sh"><span>🏆 Marcador</span><small>${G.rounds > 1 ? `Ronda ${S.round || 1}/${G.rounds} · ` : ''}${pos}</small></div>
+    ${rank.map((t, i) => `<div class="kk-row ${S.team === t.id && S.k !== 'intro' ? 'cur' : ''}" style="--tc:${t.color}"><span class="kk-pos">${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b>${S.team === t.id && S.k !== 'intro' ? '<span class="kk-now">🎤</span>' : ''}<span class="kk-sc">${G.teams.length > 1 ? fmt(G.score[t.id]) + '<small>⭐' : `${Math.max(0, ...sung(t.id).map((p) => p.applause || 0))}%<small>👏`} · ${sung(t.id).length}/${G.rounds}</small></span></div>`).join('')}`;
+}
+
+function mainHTML(s, ctx) {
+  const G = s.party, S = G.step, t = ctx.team(S.team), v = VIDEO[S.song];
+  switch (S.k) {
+    case 'intro': {
+      const first = G.queue.filter((q) => q.round === 1).map((q) => ctx.team(q.team));
+      return `<div class="kk-pane kk-intro"><div class="kk-mic">🎤</div><h1 class="title-font gold">Karaoke!</h1>
+        <ul class="kk-rules"><li>🎶 Cada ${G.teamMode === 'parelles' ? 'parella' : 'jugador'} tria un videoclip al mòbil i el canta amb la tele.</li>
+          ${G.teams.length > 1 ? `<li>⭐ Els altres puntuen l'actuació d'1 a 5 estrelles des del mòbil.</li>
+          <li>🏆 Guanya qui sumi més estrelles${G.rounds > 1 ? ` en ${G.rounds} rondes` : ''}.</li>` : `<li>👏 Després de cada cançó, la sala aplaudeix: piqueu 👏 al mòbil!</li><li>🎤 ${G.rounds} cançons per escalfar la veu.</li>`}</ul>
+        <div class="kk-order"><small>Ordre</small>${first.map((x, i) => `<span class="kk-ord">${i + 1}. ${ctx.teamChip(x)}</span>`).join('')}</div></div>`;
+    }
+    case 'choose':
+      return `<div class="kk-pane">${skipBtn}<div class="kk-kick">Torn de</div>${ctx.teamChip(t)}<h2 class="kk-h">està triant la cançó al mòbil… ${cd(S.endsAt)}</h2>
+        <div class="kk-opts">${S.opts.map((id) => { const o = VIDEO[id]; return `<div class="kk-opt"><span class="kk-tag ${o.lang}">${LANG_TAG[o.lang] || ''}</span><b>${ctx.esc(o.title)}</b><small>${ctx.esc(o.artist)} · ${o.year}</small></div>`; }).join('')}</div>
+        ${S.rerolled ? '<p class="kk-note">🔀 Han demanat unes altres cançons!</p>' : ''}</div>`;
+    case 'ready':
+      return `<div class="kk-pane kk-ready">${skipBtn}<div class="kk-kick">${S.auto ? '🎲 Cançó a l\'atzar per a' : 'Prepareu-vos'}</div>${ctx.teamChip(t)}
+        ${songHTML(ctx, S.song, 'xl')}<div class="kk-lang">${LANGS[v?.lang] || ''}</div><div class="kk-count" id="kkCount"></div></div>`;
+    case 'sing':
+      return '';
+    case 'vote': {
+      const voters = S.voters.map((id) => ctx.P(id)).filter(Boolean);
+      return `<div class="kk-pane kk-vote">${skipBtn}<div class="kk-kick">⭐ Ara toca votar!</div><div class="kk-bigstars">${starsHTML(5, 'pulse')}</div>
+        <h2 class="kk-h">Com ho ha fet ${ctx.teamChip(t)}?</h2>${songHTML(ctx, S.song)}
+        <p class="kk-note">Voteu des del mòbil · ${cd(S.endsAt)} s</p>
+        <div class="kk-voters">${voters.map((p) => `<span class="kk-vtr" data-vp="${p.id}">${ctx.avatar(p, ctx.photos)}<i>✓</i></span>`).join('')}</div></div>`;
+    }
+    case 'applause':
+      return `<div class="kk-pane kk-app">${skipBtn}<div class="kk-kick">👏 Fort aquests aplaudiments!</div>${ctx.teamChip(t)}${songHTML(ctx, S.song)}
+        <div class="kk-meter"><div class="kk-fill" id="kkFill"></div><span id="kkPct"></span></div><p class="kk-note">Piqueu 👏 al mòbil i aplaudiu ben fort! ${cd(S.endsAt)}</p></div>`;
+    case 'reveal': {
+      const next = !S.last && G.queue[S.n] ? ctx.team(G.queue[S.n].team) : null;
+      const body = S.applause != null
+        ? `<div class="kk-meter big"><div class="kk-fill" style="width:${S.applause}%"></div><span>${S.applause}%</span></div><p class="kk-note">Aplaudiment de la sala 👏</p>`
+        : S.votes ? `<div class="kk-score"><span id="kkNum">0,0</span><div class="kk-rstars" id="kkStars">${starsHTML(0)}</div></div><p class="kk-note">${S.votes} vot${S.votes > 1 ? 's' : ''}${S.votes < S.voters ? ` de ${S.voters}` : ''}</p>`
+          : '<div class="kk-score"><span>0,0</span></div><p class="kk-note">Ningú ha votat 😴</p>';
+      return `<div class="kk-pane kk-rev"><div class="kk-kick">Puntuació</div>${ctx.teamChip(t)}${songHTML(ctx, S.song)}${body}
+        <div class="kk-verdict" id="kkVerdict"></div>${next ? `<p class="kk-next">Següent: ${ctx.teamChip(next)}</p>` : '<p class="kk-next">🏁 Última actuació!</p>'}</div>`;
+    }
+  }
+  return '';
+}
+
+function verdict(a) { return a >= 4.5 ? '🌟 Estrelles del karaoke!' : a >= 3.5 ? '🎉 Molt bé!' : a >= 2.5 ? '🙂 No està gens malament' : a > 0 ? '🙈 Cal assajar una mica més…' : ''; }
+
+function animateReveal(S, ctx) {
+  revealT.forEach(clearTimeout); revealT = [];
+  if (S.applause != null) { ctx.SFX.magic(); if (S.applause >= 80) ctx.confetti(); return; }
+  if (!S.votes) { ctx.SFX.fail(); return; }
+  ctx.SFX.drum();
+  const N = 24, dur = 1700;
+  for (let i = 1; i <= N; i++) revealT.push(setTimeout(() => {
+    const x = (S.avg * i) / N;
+    const n = document.getElementById('kkNum'), st = document.getElementById('kkStars');
+    if (n) n.textContent = fmt(x);
+    if (st) st.innerHTML = starsHTML(x);
+    if (i === N) {
+      const vd = document.getElementById('kkVerdict');
+      if (vd) { vd.textContent = verdict(S.avg); vd.classList.add('on'); }
+      if (S.avg >= 4.5) { ctx.SFX.fanfare(); ctx.confetti(); } else if (S.avg >= 3.5) ctx.SFX.magic(); else if (S.avg >= 2.5) ctx.SFX.ding(); else ctx.SFX.fail();
+      if (S.avg >= 4) ctx.say('Quina actuació!');
+    }
+  }, (dur * i) / N));
+}
+
+function onStep(s, ctx, S) {
+  const t = ctx.team(S.team);
+  if (S.k === 'intro') { ctx.SFX.magic(); ctx.say('Som-hi! Que comenci el karaoke!'); }
+  if (S.k === 'choose') ctx.SFX.blip();
+  if (S.k === 'ready') { ctx.SFX.whoosh(); if (S.n === 1 || S.n % 3 === 0) ctx.say('Escalfeu la veu…'); }
+  if (S.k === 'sing') { ctx.stopVoice?.(); ctx.SFX.go(); }
+  if (S.k === 'vote') { ctx.SFX.ding(); ctx.say('Ara toca votar!'); }
+  if (S.k === 'applause') { ctx.SFX.magic(); ctx.say('Fort aquests aplaudiments!'); }
+  if (S.k === 'reveal') animateReveal(S, ctx);
+  lastSec = -1; lastClaps = 0;
+  return t;
+}
+
+export function render(s, prev, root, ctx, { force, tick: isTick }) {
+  const G = s.party, S = G.step;
+  cur = { s, ctx };
+  const key = 'kk:' + s.games;
+  if (built !== key || !root.querySelector('#kkMain')) { root.innerHTML = shell(); built = key; mainKey = ''; sideKey = ''; ytKey = ''; yt = null; }
+  const now = ctx.now();
+  if (!isTick) {
+    const mk = [S.id, S.k, (S.opts || []).join(), S.rerolled, Object.keys(ctx.photos || {}).length].join('|');
+    if (mk !== mainKey || force) {
+      mainKey = mk;
+      const m = root.querySelector('#kkMain');
+      m.innerHTML = mainHTML(s, ctx);
+      m.classList.toggle('hide', S.k === 'sing');
+      m.querySelectorAll('[data-kkskip]').forEach((b) => (b.onclick = () => { ctx.SFX.blip(); ctx.act('skip', { id: S.id }); }));
+    }
+    const sk = sideHTML(s, ctx);
+    if (sk !== sideKey) { sideKey = sk; root.querySelector('#kkSide').innerHTML = sk; }
+    if (S.id !== lastStep) { const first = !lastStep; lastStep = S.id; if (!first || S.k !== 'reveal' || now < S.endsAt - KK_REV_LATE) onStep(s, ctx, S); }
+    // vídeo: títol i rètol de qui canta
+    const t = ctx.team(S.team), v = VIDEO[S.song];
+    if (S.k === 'ready' || S.k === 'sing') {
+      const ns = root.querySelector('#kkNoVidSong'), ov = root.querySelector('#kkOv');
+      const nsh = v ? `<div class="title-font">${ctx.esc(v.title)}</div><small>${ctx.esc(v.artist)} · ${v.year}</small>` : '';
+      if (ns._k !== nsh) { ns._k = nsh; ns.innerHTML = nsh; }
+      const ovh = `${ctx.teamChip(t)}<span class="kk-canta">🎤 Canta!</span><span class="kk-ovs">${v ? `${ctx.esc(v.title)} · ${ctx.esc(v.artist)}` : ''}</span><span class="kk-ovt"><span class="kk-cd" data-end="${S.endsAt}"></span> s</span><div class="kk-bar"><i id="kkBar"></i></div>`;
+      if (ov._k !== ovh) { ov._k = ovh; ov.innerHTML = ovh; }
+      const sb = root.querySelector('#kkSkipV');
+      sb.onclick = () => { ctx.SFX.blip(); ctx.act('skip', { id: step().id }); };
+    }
+    // qui ja ha votat
+    if (S.k === 'vote') root.querySelectorAll('[data-vp]').forEach((el) => el.classList.toggle('done', (S.voted || []).includes(el.dataset.vp)));
+  }
+  ytControl(s);
+  // cada mig segon: comptes enrere, barra de progrés, aplaudiment
+  root.querySelectorAll('.kk-cd[data-end]').forEach((el) => { const v = String(Math.max(0, Math.ceil((Number(el.dataset.end) - now) / 1000))); if (el.textContent !== v) el.textContent = v; });
+  if (S.k === 'ready' && !s.paused) {
+    const sec = Math.max(0, Math.ceil((S.endsAt - now) / 1000));
+    const c = root.querySelector('#kkCount');
+    if (c && sec !== lastSec) { lastSec = sec; c.textContent = sec || '🎤'; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); if (sec > 0 && sec <= 5) ctx.SFX.tick(); }
+  }
+  if (S.k === 'sing') {
+    const b = root.querySelector('#kkBar');
+    if (b) b.style.width = Math.min(100, Math.max(0, ((now - S.startAt) / (S.endsAt - S.startAt)) * 100)).toFixed(1) + '%';
+  }
+  if (S.k === 'applause') {
+    const pct = Math.min(100, 35 + (S.claps || 0) * 3);
+    const f = root.querySelector('#kkFill'), p = root.querySelector('#kkPct');
+    if (f) f.style.width = Math.max(5, pct - 4 + Math.random() * 8) + '%';
+    if (p) p.textContent = pct + '%';
+    if ((S.claps || 0) > lastClaps) { lastClaps = S.claps; ctx.SFX.tick(); }
+  }
+}
+const KK_REV_LATE = 5000; // si la tele es connecta a mitja revelació, no es torna a animar
+
+export function music(s) {
+  const k = s.party?.step?.k;
+  if (k === 'ready' || k === 'sing') return s.paused ? 'ambient' : null;
+  return 'ambient';
+}
+export function stop() {
+  revealT.forEach(clearTimeout); revealT = [];
+  ytKey = ''; ytDestroy();
+  built = ''; mainKey = ''; sideKey = ''; lastStep = '';
+}
+export function overBody(s, ctx) {
+  const G = s.party;
+  const rank = [...G.teams].sort((a, b) => G.score[b.id] - G.score[a.id]);
+  const solo = G.perfs.every((p) => p.applause != null);
+  return `<div class="pt-rank kk-final">${rank.map((t, i) => `<div style="--tc:${t.color}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}<small>${G.perfs.filter((p) => p.team === t.id).map((p) => `🎵 ${ctx.esc(VIDEO[p.song]?.title || '')} ${p.applause != null ? `👏 ${p.applause}%` : `⭐ ${fmt(p.avg)}`}`).join(' · ')}</small></b><em>${solo ? '👏' : `${fmt(G.score[t.id])} ⭐`}</em></div>`).join('')}</div>`;
+}

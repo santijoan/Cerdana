@@ -140,6 +140,22 @@ export class GameRoom extends DurableObject {
     if (msg.t === 'ping') return this.send(ws, { t: 'pong' });
     if (!att.role) return;
 
+    // Dibuixos del joc "dibuixa i endevina": es guarden a part (no viatgen amb l'estat) i es demanen quan calen
+    if (msg.t === 'getDraw') {
+      const keys = (Array.isArray(msg.keys) ? msg.keys : []).filter((k) => typeof k === 'string' && k.startsWith('draw:')).slice(0, 60);
+      if (!keys.length) return;
+      const got = await this.ctx.storage.get(keys);
+      const draws = {};
+      for (const [k, v] of got) draws[k] = v;
+      return this.send(ws, { t: 'draws', draws });
+    }
+    if (msg.t === 'act' && msg.a === 'g' && msg.img !== undefined) {
+      if (att.role !== 'player' || typeof msg.img !== 'string' || msg.img.length > 250000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.img)) return this.send(ws, { t: 'error', error: 'El dibuix no s\'ha pogut enviar' });
+      const key = 'draw:' + (this.st.games || 0) + ':' + Math.random().toString(36).slice(2, 10);
+      await this.ctx.storage.put(key, msg.img);
+      msg.img = key;
+    }
+
     if (msg.t === 'photo' && att.role === 'player') {
       const p = this.st.players.find((x) => x.id === att.pid);
       if (!p || typeof msg.data !== 'string' || msg.data.length > 200000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.data)) return;
@@ -178,6 +194,10 @@ export class GameRoom extends DurableObject {
       }
       this.refreshConnected();
       if (msg.a === 'leave' && att.role === 'tv') await this.ctx.storage.delete('photo:' + msg.pid);
+      if (msg.a === 'start' || msg.a === 'restart') { // esborra els dibuixos de partides anteriors
+        const old = [...(await this.ctx.storage.list({ prefix: 'draw:' })).keys()].filter((k) => !k.startsWith('draw:' + (this.st.games || 0) + ':') || msg.a === 'restart');
+        for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+      }
       await this.save();
       if (res.silentFor) {
         // sólo cambia algo privado de este jugador

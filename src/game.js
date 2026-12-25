@@ -1,5 +1,7 @@
 import { VIDEOS, VIDEO_INTRO_MS, VIDEO_SONG_MS, VIDEO_REVEAL_MS, VIDEO_ROUND } from '../public/shared/videos.js';
 import { SONGS, BINGO_SONG_MS, BINGO_REVEAL_MS } from '../public/shared/songs.js';
+import { TRIVIA_GEN } from '../public/shared/trivia-extra.js';
+import { isParty, startParty, partyAct, partyTvAct, partyTimer, shiftParty, partyPublic, partyPrivate } from './party.js';
 // Lògica del joc (pura, sense dependències de Cloudflare)
 import {
   SUSPECTS, ITEMS, ROOMS, CARD, BOARD_SIZE, PASSAGE_POS, START_POS, DEFAULT_ALLOWED, CASES, PLAYABLE,
@@ -84,7 +86,7 @@ export function handle(st, from, msg, now = Date.now()) {
 
   // Pausa: només la tele la pot posar/treure; mentre dura, no es pot jugar
   if (a === 'pause') {
-    if (from.role !== 'tv' || !['turn', 'bingo', 'quiz'].includes(st.phase)) return err();
+    if (from.role !== 'tv' || !['turn', 'bingo', 'quiz', 'party'].includes(st.phase)) return err();
     if (!st.paused) {
       st.paused = { at: now, timer: st.timer };
       st.timer = null;
@@ -96,6 +98,7 @@ export function handle(st, from, msg, now = Date.now()) {
       if (T && T.refute && T.refute.endsAt) T.refute.endsAt += d;
       if (st.quiz?.cur) for (const k of ['startAt', 'endsAt']) if (typeof st.quiz.cur[k] === 'number') st.quiz.cur[k] += d;
       if (st.bingo?.cur) for (const k of ['startAt', 'musicAt', 'revealAt', 'nextAt']) if (typeof st.bingo.cur[k] === 'number') st.bingo.cur[k] += d;
+      if (st.party) shiftParty(st, d);
       st.timer = tm ? { ...tm, at: tm.at + d } : null;
       st.paused = null;
       log(st, '▶️ Continua la partida', 'info');
@@ -159,8 +162,17 @@ export function handle(st, from, msg, now = Date.now()) {
     }
     case 'setMode': {
       if (from.role !== 'tv' || st.phase !== 'lobby') return err();
-      st.mode = ['bingo', 'videos', 'numeros', 'trivial'].includes(msg.mode) ? msg.mode : 'misteri';
+      st.mode = ['bingo', 'videos', 'numeros', 'trivial'].includes(msg.mode) || isParty(msg.mode) ? msg.mode : 'misteri';
       return ok();
+    }
+    case 'setTeams': {
+      if (from.role !== 'tv' || st.phase !== 'lobby') return err();
+      st.teamMode = msg.v === 'parelles' ? 'parelles' : 'solo';
+      return ok();
+    }
+    case 'g': {
+      if (!me && from.role === 'tv') return partyTvAct(st, msg, now);
+      return partyAct(st, me, msg, now);
     }
     case 'bmark': {
       if (st.phase !== 'bingo' || !me) return err();
@@ -201,9 +213,10 @@ export function handle(st, from, msg, now = Date.now()) {
     case 'start': {
       if (st.phase !== 'lobby') return err('Ja ha començat');
       if (st.players.length < (st.mode === 'misteri' || !st.mode ? 2 : 1)) return err('Calen almenys 2 jugadors');
-      if ((st.mode === 'misteri' || !st.mode) && st.players.some((p) => p.guest)) return err("Els invitats juguen als bingos i al trivial. Al Misteri només hi juga la família: treu els invitats o tria un altre joc.");
+      if ((st.mode === 'misteri' || !st.mode) && st.players.some((p) => p.guest)) return err("Els invitats juguen a tots els jocs menys al Misteri, on només hi juga la família: treu els invitats o tria un altre joc.");
       if (st.mode === 'bingo' || st.mode === 'numeros' || st.mode === 'videos') { startBingo(st, now, st.mode === 'numeros', st.mode === 'videos'); return ok(); }
-      if (st.mode === 'trivial') { startQuiz(st, now); return ok(); }
+      if (st.mode === 'trivial') { startQuiz(st, now, msg.seen); return ok(); }
+      if (isParty(st.mode)) return startParty(st, now);
       startGame(st);
       return ok();
     }
@@ -215,9 +228,9 @@ export function handle(st, from, msg, now = Date.now()) {
       return ok();
     }
     case 'restart': {
-      if (st.phase !== 'over' && st.phase !== 'bingoOver' && st.phase !== 'quizOver') return err('La partida no ha acabat');
+      if (!['over', 'bingoOver', 'quizOver', 'partyOver'].includes(st.phase) && !(from.role === 'tv' && st.phase === 'party' && msg.force)) return err('La partida no ha acabat');
       for (const p of st.players) Object.assign(p, { hand: [], pistas: 0, out: false, skip: false, summoned: false, notes: {}, seen: {}, reveal: null, priv: [], shown: [] });
-      Object.assign(st, { phase: 'lobby', bingo: null, quiz: null, paused: null, log: [], history: [], banner: null, banners: [], turn: null, turnNo: 0, solution: null, winner: null, timer: null, npcPos: {}, npcItems: {}, lastMove: null });
+      Object.assign(st, { phase: 'lobby', bingo: null, quiz: null, party: null, paused: null, log: [], history: [], banner: null, banners: [], turn: null, turnNo: 0, solution: null, winner: null, timer: null, npcPos: {}, npcItems: {}, lastMove: null });
       return ok();
     }
     case 'note': {
@@ -658,6 +671,7 @@ export function onTimer(st, now = Date.now()) {
   if (t && t.kind === 'bingoReveal' && now >= t.at - 50) { st.bingo.cur.revealed = true; st.timer = { at: st.bingo.cur.nextAt, kind: 'bingoNext' }; autoMark(st, st.bingo.cur.id); return true; }
   if (t && t.kind === 'bingoNext' && now >= t.at - 50) { bingoNext(st, now); return true; }
   if (t && t.kind === 'quiz' && now >= t.at - 50) { quizStep(st, now); return true; }
+  if (t && t.kind === 'party' && now >= t.at - 50) { st.timer = null; return partyTimer(st, now) || true; }
   if (!t || now < t.at - 50) return false;
   st.timer = null;
   const T = st.turn;
@@ -790,9 +804,23 @@ function checkBingo(st, who) {
 
 // ---------- TRIVIAL FAMILIAR ----------
 const Q_MS = 20000, Q_SHOW_MS = 8000;
-function startQuiz(st, now) {
-  const triv = shuffle([...TRIVIA]).slice(0, 12).map((t) => { const opts = shuffle(t.slice(1)); return { kind: 'trivia', q: t[0], opts, correct: opts.indexOf(t[1]), answer: t[1] }; });
-  const votes = shuffle([...QUESTIONS]).slice(0, 3).map((q) => ({ kind: 'vote', q }));
+// identificador curt i estable d'una pregunta (per recordar les que ja han sortit)
+export const qid = (q) => { let h = 5381; for (let i = 0; i < q.length; i++) h = ((h * 33) ^ q.charCodeAt(i)) >>> 0; return h.toString(36); };
+// tria n elements que no hagin sortit; si no n'hi ha prou, s'obliden els d'aquell grup i es torna a començar
+function fresh(list, key, n, seen) {
+  let pool = list.filter((x) => !seen.has(qid(key(x))));
+  if (pool.length < n) { for (const x of list) seen.delete(qid(key(x))); pool = list; }
+  return shuffle([...pool]).slice(0, n);
+}
+function startQuiz(st, now, seenIn = []) {
+  // memòria: el que recorda la tele (localStorage) + el que ha sortit en aquesta sala
+  const seen = new Set([...(Array.isArray(seenIn) ? seenIn.slice(0, 600).map(String) : []), ...(st.quizSeen || [])]);
+  const pick3 = fresh(TRIVIA, (t) => t[0], 3, seen);              // 3 preguntes de la família
+  const pick9 = fresh(TRIVIA_GEN, (t) => t[0], 9, seen);          // 9 de cultura general
+  const triv = shuffle([...pick3, ...pick9]).map((t) => { const opts = shuffle(t.slice(1)); return { kind: 'trivia', q: t[0], opts, correct: opts.indexOf(t[1]), answer: t[1] }; });
+  const votes = fresh(QUESTIONS, (q) => q, 3, seen).map((q) => ({ kind: 'vote', q }));
+  for (const q of [...triv, ...votes]) seen.add(qid(q.q));
+  st.quizSeen = [...seen].slice(-600);
   const qs = [...triv];
   votes.forEach((v, k) => qs.splice(3 + k * 4, 0, v)); // una votació cada 4 preguntes
   st.phase = 'quiz'; st.games = (st.games || 0) + 1; st.log = [];
@@ -844,7 +872,7 @@ function quizPublic(st) {
     cur = { n: c.n, state: c.state, startAt: c.startAt, endsAt: c.endsAt, kind: q.kind, q: q.q, opts: q.opts || null, answered: Object.keys(c.answers) };
     if (c.state === 'show') Object.assign(cur, { correct: q.correct, answer: q.answer, answers: c.answers, gain: c.gain, counts: c.counts, top: c.top });
   }
-  return { total: Z.qs.length, idx: Z.idx, cur, scores: Z.scores, startAt: Z.startAt, winner: Z.winner || null };
+  return { total: Z.qs.length, idx: Z.idx, cur, scores: Z.scores, startAt: Z.startAt, winner: Z.winner || null, seen: st.quizSeen || [] };
 }
 
 // ---------- vistes ----------
@@ -874,7 +902,7 @@ export function publicView(st) {
     }
   }
   return {
-    code: st.code, phase: st.phase, seq: st.seq, board: st.board, allowed: st.allowed, paused: !!st.paused, mode: st.mode || 'misteri', bingo: bingoPublic(st), quiz: quizPublic(st),
+    code: st.code, phase: st.phase, seq: st.seq, board: st.board, allowed: st.allowed, paused: !!st.paused, mode: st.mode || 'misteri', teamMode: st.teamMode || 'solo', bingo: bingoPublic(st), quiz: quizPublic(st), party: partyPublic(st),
     caseChoice: st.caseChoice, caseId: st.caseId, games: st.games,
     players: st.players.map((p) => ({
       id: p.id, char: p.char, guest: !!p.guest, color: p.color, name: p.name, pos: p.pos, pistas: p.pistas, out: p.out, skip: p.skip,
@@ -891,6 +919,7 @@ export function playerView(st, pid) {
   const p = P(st, pid);
   if (p) {
     if (st.quiz?.cur && st.quiz.cur.answers[p.id] !== undefined) v.myQuiz = st.quiz.cur.answers[p.id];
+    if (st.party) v.myParty = partyPrivate(st, p.id);
     if (st.bingo && st.bingo.cards[p.id]) v.myBingo = { card: st.bingo.cards[p.id], marks: st.bingo.marks[p.id], lock: st.bingo.lock[p.id] || 0 };
     v.me = { id: p.id, hand: p.hand, notes: p.notes, seen: p.seen, reveal: p.reveal, priv: p.priv.slice(-40), shown: (p.shown || []).slice(-30) };
     const T = st.turn;

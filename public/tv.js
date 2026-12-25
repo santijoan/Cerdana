@@ -5,10 +5,12 @@ import { roomSVG, planSVG } from './shared/rooms.js';
 import { N } from './shared/narration.js';
 import { renderBingo, stopBingoAudio } from './tv-bingo.js';
 import { renderQuiz } from './tv-quiz.js';
+import { renderParty, partyMusic, PARTY_INFO, stopParty } from './games/party-tv.js';
 import { say, sayNow, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from './tv-audio.js';
 
 const code = (location.pathname.match(/\/tv\/([A-Za-z]{4})/) || [])[1]?.toUpperCase();
 let S = null;
+const drawCache = {}; let prevParty = null;
 let photos = {};
 let clockOffset = 0;
 const prefs = { sound: localStorage.tvSound !== '0' };
@@ -55,8 +57,8 @@ $('#bSound').onclick = () => { prefs.sound = !prefs.sound; localStorage.tvSound 
 $('#bVoice').onclick = () => { setVoice(!audioPrefs.voice); setBtn(); };
 $('#bMusic').onclick = () => { setMusic(!audioPrefs.music); setBtn(); if (S) musicFor(); };
 $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
-$('#bSkip').onclick = () => { if (S?.phase === 'turn' && confirm("Vols saltar el torn actual? (només si algú s'ha quedat penjat)")) net.act('forceSkip'); };
-$('#bPause').onclick = () => { if (['turn', 'bingo', 'quiz'].includes(S?.phase)) net.act('pause'); };
+$('#bSkip').onclick = () => { if (S?.phase === 'party' && confirm('Vols acabar aquest joc i tornar a la sala?')) return net.act('restart', { force: true }); if (S?.phase === 'turn' && confirm("Vols saltar el torn actual? (només si algú s'ha quedat penjat)")) net.act('forceSkip'); };
+$('#bPause').onclick = () => { if (['turn', 'bingo', 'quiz', 'party'].includes(S?.phase)) net.act('pause'); };
 $('#bResume').onclick = () => { audio(); if (S?.paused) net.act('pause'); };
 setBtn();
 const show = (id) => $$('.screen').forEach((s) => s.classList.toggle('hidden', s.id !== id));
@@ -77,6 +79,7 @@ if (!code) {
   net = connect(code, 'tv', null, {
     onState: (s) => { clockOffset = s.now - Date.now(); const prev = S; S = s; render(prev); },
     onPhotos: (p) => { Object.assign(photos, p); if (S) render(S, true); },
+    onDraws: (d) => { Object.assign(drawCache, d); if (S && (S.phase === 'party' || S.phase === 'partyOver')) renderParty(S, prevParty, BH, true); },
     onStatus: (ok) => $('#conn').classList.toggle('hidden', ok),
     onError: (e) => toast(e),
   });
@@ -86,7 +89,8 @@ if (!code) {
 let overTimer = null;
 function render(prev, force = false) {
   const s = S;
-  $('#pauseOv').classList.toggle('hidden', !(s.paused && (s.phase === 'turn' || s.phase === 'bingo' || s.phase === 'quiz')));
+  $('#pauseOv').classList.toggle('hidden', !(s.paused && ['turn', 'bingo', 'quiz', 'party'].includes(s.phase)));
+  if (s.phase !== 'party' && s.phase !== 'partyOver') stopParty();
   if (s.phase !== 'bingo' && s.phase !== 'bingoOver') stopBingoAudio();
   $('#bPause').textContent = s.paused ? '▶️' : '⏸️';
   setPaused(s.paused);
@@ -95,7 +99,8 @@ function render(prev, force = false) {
   else if (s.phase === 'intro') { show('s-intro'); renderIntro(prev); }
   else if (s.phase === 'turn') { show('s-game'); renderGame(prev, force); }
   else if (s.phase === 'bingo' || s.phase === 'bingoOver') { show('s-bingo'); renderBingo(s, BH); }
-  else if (s.phase === 'quiz' || s.phase === 'quizOver') { show('s-quiz'); renderQuiz(s, BH); }
+  else if (s.phase === 'quiz' || s.phase === 'quizOver') { show('s-quiz'); renderQuiz(s, BH); if (s.quiz?.seen?.length) try { localStorage.quizSeen = JSON.stringify(s.quiz.seen); } catch {} }
+  else if (s.phase === 'party' || s.phase === 'partyOver') { show('s-party'); renderParty(s, prev, BH); prevParty = s; }
   else if (s.phase === 'over') {
     if (prev && prev.phase === 'turn') {
       renderGame(prev, force);
@@ -109,6 +114,7 @@ function render(prev, force = false) {
 function musicFor() {
   const s = S;
   if (!s) return;
+  if (s.phase === 'party' || s.phase === 'partyOver') return playLoop(partyMusic(s));
   if (s.phase === 'quiz') return playLoop('ambient');
   if (s.phase === 'quizOver') return playLoop('lobby');
   if (s.phase === 'bingo') return playLoop(s.bingo?.num ? 'ambient' : null);
@@ -137,11 +143,15 @@ function renderLobby() {
     $('#qrCode').textContent = code;
     qrDone = true;
   }
-  $('#modes').innerHTML = [['misteri', '🕵️', 'Misteri a la Cerdanya'], ['bingo', '🎵', 'Bingo musical'], ['videos', '🎬', 'Bingo de videoclips'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar']].map(([id, e, t]) =>
+  $('#modes').innerHTML = [['misteri', '🕵️', 'Misteri a la Cerdanya'], ['bingo', '🎵', 'Bingo musical'], ['videos', '🎬', 'Bingo de videoclips'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar'], ...Object.entries(PARTY_INFO).map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) =>
     `<button class="mode ${(s.mode || 'misteri') === id ? 'on' : ''}" data-mode="${id}"><span>${e}</span>${t}</button>`).join('');
   $$('#modes [data-mode]').forEach((b) => (b.onclick = () => net.act('setMode', { mode: b.dataset.mode })));
-  $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'numeros', 'trivial'].includes(s.mode));
-  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Començar el bingo' : s.mode === 'numeros' ? '🔢 Començar el bingo' : s.mode === 'videos' ? '🎬 Començar el bingo' : s.mode === 'trivial' ? '❓ Començar el trivial' : 'Començar la investigació';
+  const party = PARTY_INFO[s.mode];
+  $('#teams').classList.toggle('hidden', !party);
+  $('#teams').innerHTML = party ? `<span>Com jugueu?</span>${[['solo', '🙋 Individual'], ['parelles', '👫 Per parelles']].map(([v, t]) => `<button class="tm ${(s.teamMode || 'solo') === v ? 'on' : ''}" data-tm="${v}">${t}</button>`).join('')}<small>${esc(party.desc)}</small>` : '';
+  $$('#teams [data-tm]').forEach((b) => (b.onclick = () => net.act('setTeams', { v: b.dataset.tm })));
+  $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'numeros', 'trivial'].includes(s.mode) || !!PARTY_INFO[s.mode]);
+  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Començar el bingo' : s.mode === 'numeros' ? '🔢 Començar el bingo' : s.mode === 'videos' ? '🎬 Començar el bingo' : s.mode === 'trivial' ? '❓ Començar el trivial' : PARTY_INFO[s.mode] ? `${PARTY_INFO[s.mode].emoji} Començar: ${PARTY_INFO[s.mode].name}` : 'Començar la investigació';
   $('#cases').innerHTML = [{ id: 'random', emoji: '🎲', title: 'A la sort' }, ...CASES].map((c) =>
     `<button class="case ${s.caseChoice === c.id ? 'on' : ''}" data-case="${c.id}"><span class="e">${c.emoji}</span>${esc(c.title)}</button>`).join('');
   $$('#cases [data-case]').forEach((b) => (b.onclick = () => net.act('setCase', { c: b.dataset.case })));
@@ -153,16 +163,17 @@ function renderLobby() {
       ${avatar(p || c.id, photos)}<div><div class="nm">${esc(c.short)}</div><div class="st ${p && !p.connected ? 'off' : ''}">${st}</div></div></div>`;
   }).join('');
   const guests = s.players.filter((p) => p.guest);
+  $('#slots').classList.toggle('many', guests.length > 1 || s.players.length > 9);
   $('#slots').insertAdjacentHTML('beforeend', guests.map((p) => `<div class="slot in guest" style="--c:${colorOf(p)}">${avatar(p, photos)}<div><div class="nm">${esc(p.name)}</div><div class="st ${!p.connected ? 'off' : ''}">${p.connected ? 'Invitat · preparat!' : 'Desconnectat'}</div></div><button class="gx" data-kick="${p.id}" title="Treure">✕</button></div>`).join(''));
   $$('#slots [data-toggle]').forEach((b) => (b.onclick = () => net.act('toggleChar', { char: b.dataset.toggle })));
   $$('#slots [data-kick]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); net.act('leave', { pid: b.dataset.kick }); }));
-  $('#lobbyGuest').textContent = guests.length && (s.mode || 'misteri') === 'misteri' ? '⚠️ Els invitats juguen als bingos i al trivial (no al Misteri)' : '';
+  $('#lobbyGuest').textContent = guests.length && (s.mode || 'misteri') === 'misteri' ? '⚠️ Els invitats juguen a tots els jocs menys al Misteri' : '';
   const n = s.players.length;
-  $('#bStart').disabled = n < (['bingo', 'videos', 'numeros', 'trivial'].includes(s.mode) ? 1 : 2);
-  const minP = (s.mode || 'misteri') === 'misteri' ? 2 : 1;
-  $('#lobbyHint').textContent = n < minP ? (minP === 2 ? 'Calen almenys 2 jugadors' : 'Cal almenys 1 jugador') : `${n} jugador${n === 1 ? '' : 's'} preparat${n === 1 ? '' : 's'}`;
+  const minP = (s.mode || 'misteri') === 'misteri' ? 2 : PARTY_INFO[s.mode] ? PARTY_INFO[s.mode].min * ((s.teamMode || 'solo') === 'parelles' ? 2 : 1) : 1;
+  $('#bStart').disabled = n < minP;
+  $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Cal almenys 1 jugador' : `Calen almenys ${minP} jugadors`) : `${n} jugador${n === 1 ? '' : 's'} preparat${n === 1 ? '' : 's'}`;
 }
-$('#bStart').onclick = () => { audio(); SFX.magic(); net.act('start'); };
+$('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : {}); };
 
 // ---------- INTRO ----------
 let howtoTimers = [];
@@ -698,8 +709,8 @@ function renderOver() {
 }
 
 // ================= CONFETI I NEU =================
-const BH = { $, esc, avatar, get photos() { return photos; }, get net() { return net; }, clockOffset: () => clockOffset, playOnce, confetti: () => confetti(), SFX, musicOn: () => audioPrefs.music };
-setInterval(() => { if (S && S.phase === 'bingo') renderBingo(S, BH); if (S && S.phase === 'quiz') renderQuiz(S, BH); }, 500);
+const BH = { $, esc, avatar, colorOf, say, sayNow, stopVoice, playLoop, dicePips: (v) => dicePips(v), drawCache, get photos() { return photos; }, get net() { return net; }, clockOffset: () => clockOffset, playOnce, confetti: () => confetti(), SFX, musicOn: () => audioPrefs.music };
+setInterval(() => { if (S && S.phase === 'bingo') renderBingo(S, BH); if (S && S.phase === 'quiz') renderQuiz(S, BH); if (S && S.phase === 'party') renderParty(S, null, BH, false, true); }, 500);
 function confetti() {
   const cv = $('#confetti'), ctx = cv.getContext('2d');
   cv.width = innerWidth; cv.height = innerHeight;

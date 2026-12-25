@@ -468,3 +468,31 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 #djbox .dj-shades { transform-box: fill-box; transform-origin: center; }
 #djbox.talk .dj-shades { animation: shades .9s ease-in-out infinite alternate; }
 @keyframes shades { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
+
+/* ===== Jocs de festa ===== */
+.modes { flex-wrap: wrap; }
+.modes .mode { flex: 1 1 17%; min-width: 0; padding: .6rem .8rem; font-size: 1.15rem; }
+.modes .mode span { font-size: 1.7rem; }
+.teams { display: flex; align-items: center; gap: .8rem; margin: -.2rem 0 1rem; flex-wrap: wrap; font: 600 1.25rem 'Fredoka'; }
+.teams .tm { cursor: pointer; padding: .5rem 1.2rem; border-radius: 99rem; border: 2px solid var(--line); background: var(--panel); color: var(--text); font: 700 1.2rem 'Fredoka'; }
+.teams .tm.on { border-color: var(--gold); background: #f5c45133; }
+.teams small { flex-basis: 100%; opacity: .75; font-weight: 500; font-size: 1.1rem; }
+#s-party, #party { height: 100%; }
+/* sala d'espera més compacta: 9 jocs i fins a 20 jugadors han de cabre amb el botó a la vista */
+.lobby-left .kicker { display: none; }
+.logo-title { font-size: 4.6rem; margin: 0 0 .8rem; }
+.modes { gap: .5rem; margin-bottom: .7rem; }
+.modes .mode { flex: 1 1 calc(20% - .5rem); flex-direction: column; gap: .15rem; padding: .45rem .4rem; font-size: 1rem; text-align: center; line-height: 1.1; }
+.modes .mode span { font-size: 1.5rem; }
+.teams { margin: 0 0 .6rem; font-size: 1.1rem; }
+.teams .tm { padding: .35rem 1rem; font-size: 1.05rem; }
+.teams small { font-size: .95rem; }
+.slots { gap: .6rem; margin-bottom: 1.2rem; }
+.slot { padding: .5rem .8rem; }
+.slot .av { width: 3rem; height: 3rem; }
+.slots.many { grid-template-columns: repeat(4, 1fr); }
+.slots.many .slot { padding: .35rem .6rem; gap: .6rem; }
+.slots.many .slot .av { width: 2.4rem; height: 2.4rem; }
+.slots.many .slot .nm { font-size: 1.1rem; }
+.slots.many .slot .st { font-size: .8rem; }
+.lobby-left { overflow-y: auto; max-height: 100vh; }

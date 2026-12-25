@@ -1,5 +1,6 @@
 import { VIDEOS, vTeaser, vHint, vWas } from './videos.js';
 import { SONGS } from './songs.js';
+import { TRIVIA_GEN } from './trivia-extra.js';
 // Frases del narrador, en Joan Anton (ho sap tot i ho mira tot des del seu iMac). La tele les reprodueix amb àudio pregravat (veu catalana)
 // i el generador (tools/voice.py) les grava totes a partir d'aquest mateix fitxer.
 import { SUSPECTS, ITEMS, ROOMS, CASES, QUESTIONS, TRIVIA, NUMBERS, SUERTE, CARD } from './data.js';
@@ -121,7 +122,7 @@ export function allTexts() {
   for (const i of ITEMS) t.push(N.item(i.id));
   for (const c of CASES) t.push(c.speech);
   for (const q of QUESTIONS) t.push(q);
-  for (const q of TRIVIA) { t.push(q[0]); t.push(String(q[1])); }
+  for (const q of [...TRIVIA, ...TRIVIA_GEN]) { t.push(q[0]); t.push(String(q[1])); }
   for (const q of NUMBERS) t.push(q[0]);
   for (const c of SUERTE) t.push(c.text);
   return [...new Set(t.map(norm))].filter(Boolean);

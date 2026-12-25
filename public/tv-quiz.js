@@ -27,7 +27,7 @@ export function renderQuiz(S, H) {
         <button class="btn big" id="qzAgain">🔁 Tornar al menú</button></div>`;
       $('#qzAgain').onclick = () => net.act('restart');
       playOnce('victory'); confetti();
-      if (w) say(N.win(w.char));
+      if (w && !w.guest && w.char !== 'guest') say(N.win(w.char));
     }
     return;
   }
