@@ -434,7 +434,7 @@ function land(st, me, now) {
 function suerte(st, me, card) {
   const T = st.turn;
   T.suerte = { ...card, uid: rid() };
-  banner(st, { kind: 'suerte', emoji: card.emoji, dog: card.dog || (DOGS.some((d) => d.id === card.id) ? card.id : undefined), scene: card.scene, title: 'Carta de la sort', text: card.text, pid: me.id });
+  banner(st, { kind: 'suerte', emoji: card.emoji, dog: card.dog || (DOGS.some((d) => d.id === card.id) ? card.id : undefined), dog2: card.dog2, scene: card.scene, title: 'Carta de la sort', text: card.text, pid: me.id });
   log(st, `${me.name}: ${card.text}`, 'suerte');
   T.step = 'end';
   const rp = RP(st);
@@ -498,7 +498,8 @@ function doSuggest(st, me, suspect, item, room) {
     if (matches.length) {
       T.refute = { by: me.id, sug, who: p.id, matches, passed, id: rid() };
       T.step = 'refute';
-      st.timer = { at: Date.now() + REFUTE_MS, kind: 'refuteAuto' };
+      // si qui ha d'ensenyar la carta no hi és, s'escull sola de seguida
+      st.timer = { at: Date.now() + (p.connected === false ? 4000 : REFUTE_MS), kind: 'refuteAuto' };
       banner(st, { kind: 'sug', title: `${me.name} sospita…`, sug, by: me.id });
       return;
     }

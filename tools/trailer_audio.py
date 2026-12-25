@@ -45,6 +45,7 @@ for t, spk, text, dark in LINES:
     af = ROSITA if spk == 2 else DARK if dark else NORMAL
     clip = to_np(ff(['-f', 's16le', '-ar', '22050', '-ac', '1', '-i', 'pipe:0', '-af', af, '-ar', str(SR), '-ac', '1', '-f', 'f32le', '-'], pcm))
     print(f'{t:5.1f}s  {len(clip) / SR:4.1f}s  {text}')
+    if spk == 2: clip = clip * 1.7  # la iaia Rosita ben clara per sobre de la música
     place(voice, clip, t)
 
 # música: intriga (en bucle) fins al títol, cop als 26 s (les cartes) i la de victòria al títol
@@ -68,5 +69,10 @@ fi = np.ones(n); fi[-int(1.2 * SR):] = np.linspace(1, 0, int(1.2 * SR))
 mix *= fi
 mix /= max(1.0, np.abs(mix).max() / .95)
 os.makedirs(OUT, exist_ok=True)
-ff(['-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', 'pipe:0', '-af', 'loudnorm=I=-15:TP=-1.2', '-ar', str(SR), '-ac', '2', f'{OUT}/audio.wav'], mix.astype('<f4').tobytes())
+# volum final en dues passades (lineal): sense que la música pugi i baixi
+raw = mix.astype('<f4').tobytes(); inp = ['-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', 'pipe:0']
+r1 = subprocess.run(['ffmpeg', '-hide_banner', *inp, '-af', 'loudnorm=I=-15:TP=-1.2:print_format=json', '-f', 'null', '-'], input=raw, capture_output=True, check=True).stderr.decode()
+import json as _j; m = _j.loads(r1[r1.rindex('{'):r1.rindex('}') + 1])
+lf = f"loudnorm=I=-15:TP=-1.2:linear=true:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}"
+ff([*inp, '-af', lf, '-ar', str(SR), '-ac', '2', f'{OUT}/audio.wav'], raw)
 print('fet', f'{OUT}/audio.wav')

@@ -133,7 +133,7 @@ const SCENES = {
     <path d="M60 60 q0 -14 20 -12 q20 -2 20 12Z" fill="#c08a50"/><path d="M76 52 q4 -4 8 0 q-4 6 -4 6 q0 0 -4 -6Z" fill="#a06a30"/>
     <rect x="50" y="62" width="72" height="20" fill="#d8d6d0"/>${[...Array(12)].map((_, i) => `<path d="M${54 + i * 6} 64 q2 4 0 8 q-2 4 0 8" stroke="#a8a49c" stroke-width=".6" fill="none"/>`).join('')}<rect x="50" y="58" width="72" height="6" rx="2" fill="#eae8e2"/>
     <circle cx="96" cy="52" r="6" fill="#f6f0e2"/><circle cx="92" cy="47" r="2.2" fill="#f6f0e2"/><circle cx="100" cy="47" r="2.2" fill="#f6f0e2"/><ellipse cx="96" cy="60" rx="7" ry="6" fill="#f6f0e2"/><circle cx="94" cy="51" r=".8" fill="#222"/><circle cx="98" cy="51" r=".8" fill="#222"/><path d="M93 56 h6" stroke="#7a3a2a" stroke-width="1.4"/>
-    <rect x="74" y="58" width="16" height="6" rx="1.4" fill="#fff"/><text x="82" y="62.6" font-size="3.4" text-anchor="middle" fill="#666" font-family="sans-serif" font-weight="700">MARTINA</text>
+    <rect x="74" y="58" width="16" height="6" rx="1.4" fill="#fff"/><text x="82" y="62.6" font-size="3.4" text-anchor="middle" fill="#c2185b" font-family="Fredoka, sans-serif" font-weight="700">MARTINA</text>
     <rect x="38" y="62" width="12" height="12" fill="#b07a40"/><rect x="42" y="54" width="5" height="8" fill="#c8202a"/><rect x="43" y="55.5" width="3" height="3" fill="#ffe8a0" opacity=".6"/>
     <rect x="6" y="36" width="16" height="50" fill="#c8a070"/><rect x="8" y="38" width="12" height="46" fill="#d8e0e4" opacity=".8"/><circle cx="14" cy="90" r="5" fill="#c8945a"/>
     <rect x="50" y="80" width="72" height="4" fill="#b07a40"/>${gos(140, 90, .9, '#241a16', '#241a16')}
@@ -144,7 +144,6 @@ const SCENES = {
     ${win(56, 26, 22, 26, '#a8cce8')}
     ${paper(98, 16, 8)}
     <path d="M10 22 q6 -14 18 -18 M18 14 l-6 -8 M22 10 l2 -8" stroke="#6a4426" stroke-width="2.4" fill="none"/><ellipse cx="12" cy="26" rx="6" ry="7" fill="#4a2a18"/><path d="M20 16 q4 4 2 8" stroke="#3a7a3a" stroke-width="2" fill="none"/>
-    <polygon points="92,32 100,32 96,46" fill="#1c1c1c"/>
     ${[0, 1, 2].map((i) => `<line x1="112" y1="${38 + i * 6}" x2="140" y2="${40 + i * 6}" stroke="#2a2a2a" stroke-width="1"/><polygon points="140,${38 + i * 6} 144,${40.5 + i * 6} 140,${42 + i * 6}" fill="#2a2a2a"/><path d="M112 ${37 + i * 6} l-3 1.6 l3 1.6" fill="#555"/>`).join('')}
     <rect x="70" y="56" width="58" height="26" rx="4" fill="#9cb48c"/><path d="M72 62 q14 -4 26 2 t28 -2" stroke="#86a076" stroke-width="1.2" fill="none"/><path d="M76 72 q16 4 30 -2 t20 2" stroke="#86a076" stroke-width="1.2" fill="none"/>
     <rect x="112" y="50" width="16" height="8" rx="2" fill="#eee8d8"/><rect x="126" y="46" width="2" height="32" fill="#c8945a"/>
@@ -195,29 +194,30 @@ export const PLAN = {
 };
 const FLOORS = [['Planta baixa', 210], ['Primera planta', 670], ['Segona planta', 1135]];
 const CORRIDOR = [460, 610, 270, 130]; // l'escala de la primera planta: on són els que van pel passadís
-export function planSVG({ highlight = [], marks = {}, labels = true } = {}) {
+export function planSVG({ highlight = [], marks = {}, labels = true, uid = 'm' } = {}) {
+  const u = uid + '_'; // ids propis per a cada plànol de la pàgina
   const floor = (id, [x, y, w, h]) => {
     const on = highlight.includes(id);
-    const fill = id === 'porxo' ? 'url(#pgrass)' : ['trastos', 'motos', 'neveres'].includes(id) ? 'url(#pred)' : id === 'cuina' ? 'url(#ptile)' : 'url(#pparq)';
+    const fill = id === 'porxo' ? `url(#${u}pgrass)` : ['trastos', 'motos', 'neveres'].includes(id) ? `url(#${u}pred)` : id === 'cuina' ? `url(#${u}ptile)` : `url(#${u}pparq)`;
     return `<g class="pr ${on ? 'on' : ''}" data-room="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? '#ffd76a55' : 'transparent'}" stroke="#2a1a10" stroke-width="12"/>
       ${labels ? (() => { const nm = CARD[id].short, fs = Math.min(w < 200 ? 32 : 40, (w - 18) / (nm.length * .56)); return `<text x="${x + w / 2}" y="${y + 46}" text-anchor="middle" class="pl-t" font-size="${w < 200 ? 32 : 40}">${CARD[id].emoji}</text><text x="${x + w / 2}" y="${y + 56 + fs}" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${nm}</text>`; })() : ''}</g>`;
   };
   const stairs = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#6b5a4d"/>${[...Array(Math.floor(w / 40))].map((_, i) => `<line x1="${x + 20 + i * 40}" y1="${y + 14}" x2="${x + 20 + i * 40}" y2="${y + h - 14}" stroke="#8a7868" stroke-width="5"/>`).join('')}`;
   let s = `<svg class="plan" viewBox="-20 -20 1370 780" xmlns="http://www.w3.org/2000/svg"><defs>
-    <pattern id="pparq" width="40" height="14" patternUnits="userSpaceOnUse"><rect width="40" height="14" fill="#d79a5a"/><path d="M0 14H40M20 0V14" stroke="#b97a3e" stroke-width="2"/></pattern>
-    <pattern id="ptile" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#e9dfcd" stroke="#cbbda3" stroke-width="2"/></pattern>
-    <pattern id="pred" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cf7d4f" stroke="#a95c36" stroke-width="2"/></pattern>
-    <pattern id="pgrass" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#6f9a52"/><path d="M5 25 l3 -8 M15 22 l2 -7 M24 27 l3 -9" stroke="#86b064" stroke-width="2"/></pattern>
-    <pattern id="pstone" width="36" height="24" patternUnits="userSpaceOnUse"><rect width="36" height="24" fill="#8f8270"/><ellipse cx="9" cy="6" rx="8" ry="5" fill="#a89a84"/><ellipse cx="27" cy="18" rx="8" ry="5" fill="#9a8c76"/></pattern>
+    <pattern id="${u}pparq" width="40" height="14" patternUnits="userSpaceOnUse"><rect width="40" height="14" fill="#d79a5a"/><path d="M0 14H40M20 0V14" stroke="#b97a3e" stroke-width="2"/></pattern>
+    <pattern id="${u}ptile" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#e9dfcd" stroke="#cbbda3" stroke-width="2"/></pattern>
+    <pattern id="${u}pred" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cf7d4f" stroke="#a95c36" stroke-width="2"/></pattern>
+    <pattern id="${u}pgrass" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#6f9a52"/><path d="M5 25 l3 -8 M15 22 l2 -7 M24 27 l3 -9" stroke="#86b064" stroke-width="2"/></pattern>
+    <pattern id="${u}pstone" width="36" height="24" patternUnits="userSpaceOnUse"><rect width="36" height="24" fill="#8f8270"/><ellipse cx="9" cy="6" rx="8" ry="5" fill="#a89a84"/><ellipse cx="27" cy="18" rx="8" ry="5" fill="#9a8c76"/></pattern>
   </defs>`;
   // murs de pedra de cada planta
-  s += `<rect x="0" y="50" width="420" height="560" fill="url(#pstone)"/><rect x="440" y="50" width="460" height="710" fill="url(#pstone)"/><rect x="920" y="50" width="430" height="640" fill="url(#pstone)"/>`;
+  s += `<rect x="0" y="50" width="420" height="560" fill="url(#${u}pstone)"/><rect x="440" y="50" width="460" height="710" fill="url(#${u}pstone)"/><rect x="920" y="50" width="430" height="640" fill="url(#${u}pstone)"/>`;
   s += FLOORS.map(([t, x]) => `<text x="${x}" y="30" text-anchor="middle" class="pl-n" font-size="34">${t}</text>`).join('');
   const lbl = (x, y, t, c = '#fff') => `<text x="${x}" y="${y}" text-anchor="middle" class="pl-n" fill="${c}" font-size="26">${t}</text>`;
-  const tileBox = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#ptile)" stroke="#2a1a10" stroke-width="8"/>`;
+  const tileBox = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${u}ptile)" stroke="#2a1a10" stroke-width="8"/>`;
   // espais que no són casella: escales, passadís, banys i jardí
   s += stairs(20, 600, 200, 60) + lbl(120, 640, '↑ escala');
-  s += `<rect x="20" y="670" width="200" height="70" fill="url(#pgrass)" stroke="#2a1a10" stroke-width="8"/>` + lbl(120, 712, '🍺 La Trapa →', '#fff');
+  s += `<rect x="20" y="670" width="200" height="70" fill="url(#${u}pgrass)" stroke="#2a1a10" stroke-width="8"/>` + lbl(120, 712, '🍺 La Trapa →', '#fff');
   s += stairs(CORRIDOR[0], CORRIDOR[1], CORRIDOR[2], CORRIDOR[3]) + lbl(CORRIDOR[0] + CORRIDOR[2] / 2, CORRIDOR[1] + 30, 'escales');
   s += tileBox(740, 480, 140, 160) + lbl(810, 568, '🛁 bany', '#5a4a3a');
   s += `<rect x="1112" y="60" width="56" height="620" fill="#7a6250"/>` + `<text x="1140" y="380" text-anchor="middle" fill="#e8dccb" font-size="22" transform="rotate(-90 1140 380)">passadís</text>`;
@@ -226,13 +226,13 @@ export function planSVG({ highlight = [], marks = {}, labels = true } = {}) {
   for (const [id, r] of Object.entries(PLAN)) s += floor(id, r);
 
   // fitxes
-  const put = (x, y, w, h, list) => list.slice(0, 9).map((html, i) => {
+  const put = (x, y, w, h, list, reserve = 104) => list.slice(0, 9).map((html, i) => {
     const n = Math.min(list.length, 9), cols = Math.min(n, 3), k = i % cols, r = Math.floor(i / cols);
-    const sz = Math.min(130, w / cols - 6, (h - 104) / Math.ceil(n / cols));
+    const sz = Math.max(16, Math.min(130, w / cols - 6, (h - reserve) / Math.ceil(n / cols)));
     return `<foreignObject x="${x + w / 2 - (cols * sz) / 2 + k * sz}" y="${y + h - sz - 8 - r * sz}" width="${sz}" height="${sz}"><div xmlns="http://www.w3.org/1999/xhtml" class="pm">${html}</div></foreignObject>`;
   }).join('');
   for (const [id, list] of Object.entries(marks)) {
-    if (id === 'passadis') s += put(CORRIDOR[0] + 10, CORRIDOR[1] + 30, CORRIDOR[2] - 20, CORRIDOR[3] - 30, list.slice(0, 6));
+    if (id === 'passadis') s += put(CORRIDOR[0] + 10, CORRIDOR[1] + 30, CORRIDOR[2] - 20, CORRIDOR[3] - 30, list.slice(0, 9), 0);
     else if (PLAN[id]) { const [x, y, w, h] = PLAN[id]; s += put(x, y, w, h, list); }
   }
   return s + '</svg>';

@@ -155,7 +155,7 @@ function renderIntro() {
 }
 // Instruccions abans de la primera partida
 const HOWTO_ART = [
-  () => `<div class="ht-plan">${planSVG({ labels: true })}</div>`,
+  () => `<div class="ht-plan">${planSVG({ labels: true, uid: 'h' })}</div>`,
   () => `<div class="ht-row">${['rosita', 'cuina', 'paella'].map((c) => cardHTML(c, { photos })).join('')}</div>`,
   () => `<div class="ht-row"><div class="ht-big">🎲</div><div class="ht-room">${roomSVG('sala')}</div></div>`,
   () => `<div class="ht-row"><div class="ht-big">🤫</div><div class="cardback big">?</div><div class="ht-big">📒</div></div>`,
@@ -255,7 +255,9 @@ function placePawns() {
     el.style.setProperty('--ps', size + 'px');
     if (n > 1) { const cols = Math.min(n, n <= 4 ? 2 : 3), rows = Math.ceil(n / cols); const col = k % cols, row = Math.floor(k / cols); dx = (col - (cols - 1) / 2) * size * 1.02; dy = (row - (rows - 1) / 2) * size * 0.9; }
     el.style.left = c.x + dx + 'px';
-    el.style.top = c.y + dy + c.h * (n > 4 ? 0.12 : 0.2) + 'px';
+    // a les estances el nom és a dalt (fitxa a baix); a les caselles normals el nom és a baix (fitxa sobre la icona)
+    const isRoom = S.board[pos].type === 'room';
+    el.style.top = c.y + dy + (isRoom ? c.h * (n > 4 ? 0.12 : 0.2) : -c.h * 0.08) + 'px';
     el.classList.toggle('cur', s.turn?.pid === p.id);
     el.style.opacity = p.out ? 0.45 : 1;
   }
@@ -440,7 +442,7 @@ function miniStage(M) {
   if (M.kind === 'number') {
     if (!M.done) return `${timer}<div class="kick">🔢 Més a prop · qui s'acosti més guanya 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="sub">Escriviu un número al mòbil</div>${chips()}`;
     return `<div class="kick">🔢 Més a prop</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="answer-big">${M.answer.toLocaleString('ca')} ${esc(M.unit)}</div>
-      <div class="rank">${(M.ranking || []).map((r) => `<div>${avatar(P(r.id), photos)} ${nm(r.id)} <b>${Number(r.v).toLocaleString('ca')}</b></div>`).join('')}</div>`;
+      <div class="rank ${(M.ranking || []).length > 5 ? 'many' : ''}">${(M.ranking || []).map((r) => `<div>${avatar(P(r.id), photos)} ${nm(r.id)} <b>${Number(r.v).toLocaleString('ca')}</b></div>`).join('')}</div>`;
   }
   if (M.kind === 'reflex') {
     if (M.done) return `<div class="kick">⚡ Reflexos</div>${M.winner ? `<div class="who">${avatar(P(M.winner), photos)}<div style="text-align:left"><h2>${nm(M.winner)}</h2><div class="sub">${M.time} mil·lisegons! Guanya 1 pista</div></div></div>` : "<h2>Ningú no ha premut a temps</h2>"}`;
@@ -514,6 +516,9 @@ function queueScene(b) {
 }
 const R = (a, b) => a + Math.random() * (b - a);
 function nextScene() {
+  // fora escenes velles, i res d'escenes en pausa o amb la partida acabada
+  if (S?.paused || S?.phase === 'over') sq.length = 0;
+  while (sq.length && Date.now() + clockOffset - (sq[0].ts || 0) > 15000) sq.shift();
   const b = sq.shift();
   const el = $('#scene');
   if (!b) { sceneOn = false; el.classList.add('out'); setTimeout(() => { if (!sceneOn) el.classList.add('hidden'); }, 380); return; }
@@ -601,7 +606,7 @@ function sceneExtras(kind, pid, b) {
   switch (kind) {
     case 'coco': return `<div class="runner">${avatar('coco', photos)}</div>`;
     // la Rita i els altres gossos: un per cada costat, que no es trobin mai!
-    case 'dog': return `<div class="runner">${avatar(b?.dog || 'rita', photos)}</div><div class="runner rev" style="animation-delay:.6s">${avatar(['coco', 'pluto', 'nupi', 'beti'].filter((d) => d !== b?.dog)[Math.floor(Math.random() * 3)], photos)}</div>`;
+    case 'dog': return `<div class="runner">${avatar(b?.dog || 'rita', photos)}</div><div class="runner rev" style="animation-delay:.6s">${avatar(b?.dog2 || ['coco', 'pluto', 'nupi', 'beti'].filter((d) => d !== b?.dog)[Math.floor(Math.random() * 3)], photos)}</div>`;
     case 'car': return `<div class="runner" style="font-size:12rem">🚗💨</div>`;
     case 'walk': return `<div class="runner rev">${me ? avatar(me, photos) : '🚶'}</div>`;
     case 'sleep': return [0, 1, 2].map((i) => `<div class="zz" style="left:${8 + i * 6}%;top:78%;animation-delay:${i * 0.8}s">Z</div>`).join('');
@@ -668,7 +673,7 @@ function renderOver() {
   $('#bAgain').onclick = () => net.act('restart');
   stopVoice();
   playOnce('sting');
-  setTimeout(() => { playOnce(w ? 'victory' : 'fail'); confetti(); }, 1800);
+  setTimeout(() => { playOnce(w ? 'victory' : 'fail'); if (w) confetti(); }, 1800);
   say(w ? N.win(w.char) : N.nowin, N.culprit, N.name(sol.suspect), N.room(sol.room), N.item(sol.item));
   setTimeout(() => { if (S.phase === 'over') playLoop('lobby'); }, 12000);
 }

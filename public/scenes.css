@@ -93,8 +93,8 @@
 @keyframes stamp { from { transform: rotate(-14deg) scale(3); opacity: 0; } }
 
 /* titular de torn */
-.lower { position: fixed; left: 8.5vw; bottom: 13vh; z-index: 30; display: flex; align-items: center; gap: 1.4rem; padding: 1.2rem 3rem 1.2rem 1.4rem; background: linear-gradient(90deg, #f5c451, #ffdf8a); color: #3a2600; border-radius: 6rem; box-shadow: 0 1rem 3rem #000a; transform: translateX(-140%); transition: transform .5s cubic-bezier(.2, 1.3, .4, 1); font-size: 2.6rem; font-weight: 700; }
-.lower.on { transform: none; }
+.lower { position: fixed; left: 8.5vw; top: 11vh; z-index: 30; display: flex; align-items: center; gap: 1.4rem; padding: 1.2rem 3rem 1.2rem 1.4rem; background: linear-gradient(90deg, #f5c451, #ffdf8a); color: #3a2600; border-radius: 6rem; box-shadow: 0 1rem 3rem #000a; opacity: 0; transform: translateY(-1.5rem) scale(.9); transition: transform .5s cubic-bezier(.2, 1.3, .4, 1), opacity .35s; font-size: 2.6rem; font-weight: 700; }
+.lower.on { transform: none; opacity: 1; }
 .lower .av { width: 6rem; height: 6rem; }
 .lower small { display: block; font-size: 1.3rem; font-weight: 500; opacity: .75; }
 

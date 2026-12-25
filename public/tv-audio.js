@@ -44,7 +44,7 @@ export function playOnce(name, { pauseLoop = 0 } = {}) {
   if (!prefs.music || !unlocked) return;
   const a = el(name);
   a.currentTime = 0;
-  a.volume = Math.min(1, a._base * (duck < 1 ? 0.45 : 1));
+  a.volume = Math.min(1, a._base * (duck < 1 ? (name === 'victory' ? 0.2 : 0.45) : 1));
   a.play().catch(() => {});
   if (pauseLoop) { hold = Date.now() + pauseLoop; }
 }
@@ -55,7 +55,7 @@ setInterval(() => {
   for (const [n, a] of Object.entries(els)) {
     if (!(n in LOOPS)) {
       // músiques curtes (victòria, sting, fallada): també baixen quan parla el narrador
-      if (!a.paused) { const want = a._base * (duck < 1 ? 0.45 : 1); a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.05))); }
+      if (!a.paused) { const want = a._base * (duck < 1 ? (n === 'victory' ? 0.2 : 0.45) : 1); a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.05))); }
       continue;
     }
     const on = prefs.music && a._target > 0 && now > hold;
@@ -97,7 +97,9 @@ export function say(...parts) {
   if (!speaking) next();
 }
 export function sayNow(...parts) { stopVoice(); say(...parts); }
+let gen = 0; // cada stopVoice invalida les frases que encara sonaven
 export function stopVoice() {
+  gen++;
   q.length = 0;
   if (voiceEl) { voiceEl.pause(); voiceEl = null; }
   try { speechSynthesis.cancel(); } catch {}
@@ -107,12 +109,14 @@ function next() {
   const item = q.shift();
   if (!item) { speaking = false; duck = 1; return; }
   speaking = true; duck = 0.35;
-  playParts(item, 0, () => setTimeout(next, 250));
+  const g = gen;
+  playParts(item, 0, () => { if (g === gen) setTimeout(next, 250); }, g);
 }
-function playParts(parts, i, done) {
+function playParts(parts, i, done, g = gen) {
+  if (g !== gen) return;
   if (i >= parts.length || !prefs.voice) return done();
   const t = parts[i], h = hashText(t);
-  const go = () => playParts(parts, i + 1, done);
+  const go = () => playParts(parts, i + 1, done, g);
   if (manifest && manifest.has(h)) {
     const a = new Audio(`/audio/voice/${h}.mp3`);
     voiceEl = a;

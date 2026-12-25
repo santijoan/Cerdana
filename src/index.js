@@ -15,11 +15,11 @@ export default {
         const r = await stub.fetch(`https://do/init?code=${code}`, { method: 'POST' });
         if (r.ok) return Response.json({ code });
       }
-      return Response.json({ error: 'No hay códigos libres' }, { status: 500 });
+      return Response.json({ error: 'No queden codis lliures' }, { status: 500 });
     }
     const m = url.pathname.match(/^\/ws\/([A-Z]{4})$/);
     if (m) {
-      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba WebSocket', { status: 426 });
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Calia un WebSocket', { status: 426 });
       const stub = env.GAME.get(env.GAME.idFromName(m[1]));
       return stub.fetch(req);
     }
@@ -42,14 +42,14 @@ export class GameRoom extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/init') {
-      if (this.st && Date.now() - (this.st.updatedAt || this.st.createdAt) < 1000 * 60 * 60 * 24 * 60) return new Response('ocupado', { status: 409 });
+      if (this.st && Date.now() - (this.st.updatedAt || this.st.createdAt) < 1000 * 60 * 60 * 24 * 60) return new Response('ocupat', { status: 409 });
       // limpia partidas antiguas
       await this.ctx.storage.deleteAll();
       this.st = newState(url.searchParams.get('code'));
       await this.save();
       return new Response('ok');
     }
-    if (!this.st) return new Response('La partida no existe', { status: 404 });
+    if (!this.st) return new Response('La partida no existeix', { status: 404 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);

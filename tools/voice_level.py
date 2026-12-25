@@ -16,15 +16,12 @@ def speech_db(path):
 def level(path):
     db, peak = speech_db(path)
     g = TARGET - db
-    if abs(g) < .7: return 0
     g = min(g, -20 * np.log10(max(peak, 1e-4)) - 1.2 + 6)  # amb limitador, fins a +6 dB per sobre del pic
     tmp = path + '.tmp.mp3'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-af', f'volume={g:.2f}dB,alimiter=limit=0.89:attack=2:release=40', '-ac', '1', '-b:a', '64k', tmp], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-af', f'silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.15,areverse,volume={g:.2f}dB,alimiter=limit=0.84:attack=2:release=40', '-ac', '1', '-b:a', '64k', tmp], check=True)
     os.replace(tmp, path); return g
 
 if __name__ == '__main__':
-    man = json.load(open(os.path.join(DIR, 'manifest.json')))
-    keep = set(v if isinstance(v, str) else v.get('f', '') for v in (man.values() if isinstance(man, dict) else man))
     n = 0
     for p in sorted(glob.glob(os.path.join(DIR, '*.mp3'))):
         if level(p): n += 1
