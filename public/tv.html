@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📺 Misteri a la Cerdanya</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/tv.css">
+<link rel="stylesheet" href="/scenes.css">
+</head>
+<body>
+<canvas id="snow"></canvas>
+<canvas id="confetti"></canvas>
+
+<div id="controls">
+  <button id="bSound" title="So">🔊</button>
+  <button id="bMusic" title="Música">🎵</button>
+  <button id="bVoice" title="Narrador">🗣️</button>
+  <button id="bFull" title="Pantalla completa">⛶</button>
+  <button id="bPause" title="Pausar / continuar la partida">⏸️</button>
+  <button id="bSkip" title="Saltar el torn (si algú s'ha quedat penjat)">⏭️</button>
+</div>
+<div id="conn" class="hidden">🔌 Reconnectant…</div>
+<div id="tapToStart" class="hidden"><div>🔊 Toca la pantalla per activar el so</div></div>
+
+<section id="s-start" class="screen">
+  <div class="center-col">
+    <div class="huge-emoji">📺</div>
+    <h1 class="title-font gold">Misteri a la Cerdanya</h1>
+    <p class="muted" style="font-size:1.4rem">Obre aquesta pàgina a l'ordinador connectat a la tele</p>
+    <button class="btn" id="bCreate">Crear una partida nova</button>
+  </div>
+</section>
+
+<!-- Sala d'espera -->
+<section id="s-lobby" class="screen hidden">
+  <div class="lobby">
+    <div class="lobby-left">
+      <div class="kicker">Un joc de detectius per a tota la família</div>
+      <h1 class="title-font gold logo-title">Misteri a<br>la Cerdanya</h1>
+      <div class="cases" id="cases"></div>
+      <div class="slots-h">Qui juga? <span>Toca un personatge per activar-lo o desactivar-lo</span></div>
+      <div class="slots" id="slots"></div>
+      <div class="lobby-actions">
+        <button class="btn big" id="bStart" disabled>Començar la investigació</button>
+        <div class="hint" id="lobbyHint">Calen almenys 2 jugadors</div>
+      </div>
+    </div>
+    <div class="lobby-right">
+      <div class="qr-card">
+        <div class="qr-title">📱 Escaneja amb el mòbil</div>
+        <div id="qr"></div>
+        <div class="qr-url" id="qrUrl"></div>
+        <div class="qr-code-label">o entra-hi i escriu el codi</div>
+        <div class="qr-code" id="qrCode">····</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Intro -->
+<section id="s-intro" class="screen hidden">
+  <div id="howto" class="howto-tv hidden"></div>
+  <div class="intro">
+    <div>
+      <div class="case-kicker" id="caseKicker"></div>
+      <div class="intro-text" id="introText"></div>
+    </div>
+    <div class="envelope-wrap">
+      <div class="case-emoji" id="caseEmoji"></div>
+      <div class="envelope">
+        <div class="env-back"></div>
+        <div class="env-card c1">❓<span>Qui?</span></div>
+        <div class="env-card c2">❓<span>On?</span></div>
+        <div class="env-card c3">❓<span>Amb què?</span></div>
+        <div class="env-front">🔒 TOP SECRET</div>
+      </div>
+    </div>
+    <button class="btn big" id="bIntro">A investigar! 🔍</button>
+  </div>
+</section>
+
+<!-- Partida -->
+<section id="s-game" class="screen hidden">
+  <div class="game">
+    <div class="board-wrap">
+      <div class="board" id="board">
+        <div class="stage" id="stageWrap"><div class="stage-bg" id="stageBg"></div><div class="stage-in" id="stage"></div><div class="walker" id="walker"></div></div>
+      </div>
+      <div class="pawns" id="pawns"></div>
+    </div>
+    <aside class="side">
+      <div class="side-title"><span class="title-font" id="caseTitle">Misteri</span><span class="code-chip" id="codeChip"></span></div>
+      <div class="minimap" id="minimap" title="La casa del poble"></div>
+      <div class="plist" id="plist"></div>
+      <div class="log-title">📜 Diari de la investigació</div>
+      <div class="log" id="log"></div>
+    </aside>
+  </div>
+  <div id="lower" class="lower"></div>
+</section>
+
+<!-- Final -->
+<section id="s-over" class="screen hidden">
+  <div class="over" id="over"></div>
+</section>
+
+<div id="scene" class="hidden"></div>
+<div id="pauseOv" class="hidden"><div><div style="font-size:9rem">⏸️</div><h1 class="title-font gold">Partida en pausa</h1><p>Tot queda guardat. Podeu apagar la tele i continuar un altre dia obrint la mateixa adreça.</p><button class="btn big" id="bResume">▶️ Continuar</button></div></div>
+
+<script src="/vendor/qrcode.js"></script>
+<script type="module" src="/tv.js"></script>
+</body>
+</html>

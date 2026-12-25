@@ -1,0 +1,132 @@
+// Música i narrador de la tele
+import { hashText, norm } from './shared/narration.js';
+
+const prefs = {
+  music: localStorage.tvMusic !== '0',
+  voice: localStorage.tvVoice !== '0',
+};
+export const audioPrefs = prefs;
+
+// ---------- Música ----------
+const LOOPS = { lobby: 0.42, ambient: 0.32, intrigue: 0.42 };
+const ONESHOT = { victory: 0.75, sting: 0.7, fail: 0.6 };
+const els = {};
+function el(name) {
+  if (!els[name]) {
+    const a = new Audio(`/audio/music/${name}.mp3`);
+    a.preload = 'auto';
+    a.loop = name in LOOPS;
+    a._base = LOOPS[name] ?? ONESHOT[name] ?? 0.5;
+    a._target = 0;
+    a.volume = 0;
+    els[name] = a;
+  }
+  return els[name];
+}
+let current = null;
+let duck = 1;
+let unlocked = false;
+export function unlockAudio() {
+  unlocked = true;
+  for (const n of [...Object.keys(LOOPS), ...Object.keys(ONESHOT)]) el(n).load();
+  if (current) playLoop(current, true);
+}
+export function playLoop(name, force = false) {
+  if (current === name && !force) return;
+  current = name;
+  for (const [n, a] of Object.entries(els)) if (n in LOOPS && n !== name) a._target = 0;
+  if (!name) return;
+  const a = el(name);
+  a._target = 1;
+  if (prefs.music && unlocked && a.paused) { if (a.ended || a.currentTime > a.duration - 1) a.currentTime = 0; a.play().catch(() => {}); }
+}
+export function playOnce(name, { pauseLoop = 0 } = {}) {
+  if (!prefs.music || !unlocked) return;
+  const a = el(name);
+  a.currentTime = 0;
+  a.volume = Math.min(1, a._base);
+  a.play().catch(() => {});
+  if (pauseLoop) { hold = Date.now() + pauseLoop; }
+}
+let hold = 0;
+// mescla suau (fade) cada 50 ms
+setInterval(() => {
+  const now = Date.now();
+  for (const [n, a] of Object.entries(els)) {
+    if (!(n in LOOPS)) continue;
+    const on = prefs.music && a._target > 0 && now > hold;
+    const want = on ? a._base * duck : 0;
+    const v = a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.03);
+    a.volume = Math.max(0, Math.min(1, v));
+    if (a.volume === 0 && !a.paused && !on) a.pause();
+    if (on && a.paused && unlocked) a.play().catch(() => {});
+  }
+}, 50);
+export function setMusic(on) {
+  prefs.music = on; localStorage.tvMusic = on ? '1' : '0';
+  if (!on) Object.values(els).forEach((a) => { if (!(a.loop)) a.pause(); });
+}
+
+// ---------- Narrador ----------
+let manifest = null;
+fetch('/audio/voice/manifest.json').then((r) => r.json()).then((m) => { manifest = new Set(m); }).catch(() => { manifest = new Set(); });
+const q = [];
+let speaking = false;
+let voiceEl = null;
+let caVoice = null;
+const pickVoice = () => {
+  if (caVoice !== null || !('speechSynthesis' in window)) return caVoice;
+  const vs = speechSynthesis.getVoices();
+  if (!vs.length) return null;
+  caVoice = vs.find((v) => v.lang?.toLowerCase().startsWith('ca')) || false;
+  return caVoice;
+};
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { caVoice = null; };
+
+// say('frase', 'frase2', ...) — cada tros es busca a l'àudio pregravat
+export function say(...parts) {
+  if (!prefs.voice) return;
+  const list = parts.flat().filter(Boolean).map(norm).filter(Boolean);
+  if (!list.length) return;
+  if (q.length > 6) q.splice(0, q.length - 3); // no acumular massa retard
+  q.push(list);
+  if (!speaking) next();
+}
+export function sayNow(...parts) { stopVoice(); say(...parts); }
+export function stopVoice() {
+  q.length = 0;
+  if (voiceEl) { voiceEl.pause(); voiceEl = null; }
+  try { speechSynthesis.cancel(); } catch {}
+  speaking = false; duck = 1;
+}
+function next() {
+  const item = q.shift();
+  if (!item) { speaking = false; duck = 1; return; }
+  speaking = true; duck = 0.35;
+  playParts(item, 0, () => setTimeout(next, 250));
+}
+function playParts(parts, i, done) {
+  if (i >= parts.length || !prefs.voice) return done();
+  const t = parts[i], h = hashText(t);
+  const go = () => playParts(parts, i + 1, done);
+  if (manifest && manifest.has(h)) {
+    const a = new Audio(`/audio/voice/${h}.mp3`);
+    voiceEl = a;
+    a.volume = 1;
+    let fin = false;
+    const end = () => { if (fin) return; fin = true; go(); };
+    a.onended = end; a.onerror = end;
+    a.play().catch(end);
+    setTimeout(end, 20000);
+  } else {
+    const v = pickVoice();
+    if (!v) return go();
+    try {
+      const u = new SpeechSynthesisUtterance(t);
+      u.voice = v; u.lang = v.lang; u.rate = 1.02;
+      u.onend = go; u.onerror = go;
+      speechSynthesis.speak(u);
+    } catch { go(); }
+  }
+}
+export function setVoice(on) { prefs.voice = on; localStorage.tvVoice = on ? '1' : '0'; if (!on) stopVoice(); }
