@@ -1,5 +1,6 @@
+import { SONG } from './shared/songs.js';
 import { SUSPECTS, ITEMS, ROOMS, CARD, PASSAGE_POS, PLAYABLE } from './shared/data.js';
-import { $, $$, esc, connect, avatar, cardHTML, spaceLabel, toast, keepAwake, sugText, SUS } from './shared/client.js';
+import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, sugText, SUS } from './shared/client.js';
 import { roomSVG } from './shared/rooms.js';
 
 const code = (location.pathname.match(/\/p\/([A-Za-z]{4})/) || [])[1]?.toUpperCase();
@@ -75,7 +76,9 @@ function render(prev) {
 
   let h;
   if (!m) h = s.phase === 'lobby' ? joinView() : reclaimView();
-  else if (s.paused && s.phase === 'turn') h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Quan la tele la torni a engegar, continuareu on éreu. Podeu tancar el mòbil tranquil·lament: tot queda guardat.</p></div>`;
+  else if (s.paused && ['turn', 'bingo', 'quiz'].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Quan la tele la torni a engegar, continuareu on éreu. Podeu tancar el mòbil tranquil·lament: tot queda guardat.</p></div>`;
+  else if (s.phase === 'bingo' || s.phase === 'bingoOver') h = bingoView();
+  else if (s.phase === 'quiz' || s.phase === 'quizOver') h = quizView();
   else if (s.phase === 'lobby') h = lobbyView();
   else if (s.phase === 'intro') h = introView();
   else if (s.phase === 'over') h = overView();
@@ -84,11 +87,12 @@ function render(prev) {
   if (h !== lastKey) {
     const focused = document.activeElement?.id;
     main.innerHTML = h; lastKey = h; bind();
-    if (focused === 'numIn') { const n = $('#numIn'); n?.focus(); }
+    if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus(); n.setSelectionRange?.(n.value.length, n.value.length); } }
   }
   if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; window.scrollTo(0, 0); }
   renderModal();
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  $('#tabs').classList.toggle('hidden', !me() || ['lobby', 'intro', 'bingo', 'bingoOver', 'quiz', 'quizOver'].includes(s.phase));
 }
 $$('#tabs button').forEach((b) => (b.onclick = () => { ui.tab = b.dataset.tab; b.classList.remove('dot'); render(S); window.scrollTo(0, 0); }));
 
@@ -125,7 +129,11 @@ function joinView() {
     ${ch ? `<div class="panel" style="margin-top:16px">
       <div class="me-av">${pendingPhoto ? `<span class="av" style="--c:${SUS[ch].color}"><img src="${pendingPhoto}"></span>` : avatar(ch, photos)}</div>
       <div class="stack"><button class="btn ghost" data-act="photo">📸 ${pendingPhoto ? 'Repetir la foto' : "Fes-te una foto (opcional)"}</button>
-      <button class="btn green" data-act="join">Entrar com a ${esc(SUS[ch].short)}!</button></div></div>` : ''}`;
+      <button class="btn green" data-act="join">Entrar com a ${esc(SUS[ch].short)}!</button></div></div>` : ''}
+    <div class="panel" style="margin-top:16px">${ui.guest ? `<h3 style="margin-top:0">👤 Entrar com a invitat</h3>
+      <div class="stack"><input id="gname" class="num-in" type="text" maxlength="14" autocomplete="off" placeholder="Com et dius?" value="${esc(ui.gname || '')}">
+      <button class="btn green" data-act="joinGuest">Entrar</button></div><p class="muted" style="margin-bottom:0">Els invitats juguen als bingos i al trivial.</p>`
+      : `<button class="btn ghost" data-act="guest">👤 No soc de la família: entrar com a invitat</button>`}</div>`;
 }
 
 // Partida començada i aquest mòbil no és de cap jugador: pot ocupar el lloc d'algú desconnectat
@@ -133,7 +141,59 @@ function reclaimView() {
   const off = S.players.filter((p) => !p.connected);
   return `<div class="center"><div class="big-emoji">🕵️</div><h1>La partida ja ha començat</h1>
     <p class="muted">${off.length ? 'Si ja jugaves amb un altre mòbil (o has canviat de mòbil), toca el teu personatge per continuar:' : 'Tots els jugadors estan connectats. Espera la propera partida!'}</p></div>
-    <div class="chars">${off.map((p) => `<button class="char" data-reclaim="${p.id}" style="--c:${SUS[p.char].color}">${avatar(p, photos)}<b>${esc(p.name)}</b><small>Sóc jo!</small></button>`).join('')}</div>`;
+    <div class="chars">${off.map((p) => `<button class="char" data-reclaim="${p.id}" style="--c:${colorOf(p)}">${avatar(p, photos)}<b>${esc(p.name)}</b><small>Sóc jo!</small></button>`).join('')}</div>`;
+}
+
+function quizView() {
+  const Z = S.quiz; if (!Z) return '';
+  const rank = [...S.players].sort((a, b) => (Z.scores[b.id] || 0) - (Z.scores[a.id] || 0));
+  const myPts = Z.scores[pid] || 0, pos = rank.findIndex((p) => p.id === pid) + 1;
+  if (S.phase === 'quizOver') return `<div class="center"><div class="big-emoji">${Z.winner === pid ? '🏆' : '❓'}</div><h1>${Z.winner === pid ? 'Has guanyat el trivial!' : `Ha guanyat ${esc(P(Z.winner)?.name || '')}!`}</h1><p class="muted">Has quedat ${pos}r/a amb ${myPts} punts</p></div>`;
+  const c = Z.cur;
+  const head = `<div class="panel center" style="padding:8px"><b>❓ Trivial</b> · ${myPts} punts · ${pos}r/a</div>`;
+  if (!c) return head + '<p class="center muted" style="margin-top:20vh">Mira la tele: aviat comença! 📺</p>';
+  const mine = S.myQuiz;
+  if (c.state === 'show') {
+    const g = c.gain?.[pid];
+    return head + `<div class="center" style="margin-top:12vh"><div class="big-emoji">${g ? '🎉' : mine === undefined ? '⏰' : '😅'}</div><h2>${g ? `+${g} punts!` : mine === undefined ? 'No has respost a temps' : c.kind === 'vote' ? 'Aquesta vegada no' : 'Resposta incorrecta'}</h2>${c.kind === 'trivia' ? `<p>Era: <b>${esc(c.answer)}</b></p>` : ''}</div>`;
+  }
+  if (mine !== undefined) return head + `<div class="center" style="margin-top:14vh"><div class="big-emoji">✅</div><h2>Resposta enviada</h2><p class="muted">Mira la tele 📺</p></div>`;
+  if (c.kind === 'trivia') return head + `<h2 class="center" style="font-size:19px">${esc(c.q)}</h2><div class="stack">${c.opts.map((o, i) => `<button class="btn qz-ans" data-q="${i}" style="--c:${['#e8505b', '#3d8bfd', '#f5a524', '#22b07d'][i]}"><span class="k">${'ABCD'[i]}</span>${esc(o)}</button>`).join('')}</div>`;
+  return head + `<h2 class="center" style="font-size:19px">🗳️ ${esc(c.q)}</h2><div class="chars">${SUSPECTS.map((x) => `<button class="char" data-qv="${x.id}" style="--c:${x.color}">${avatar(x.id, photos)}<b>${esc(x.short)}</b></button>`).join('')}</div>`;
+}
+
+function numView(B, my) {
+  const locked = my.lock > Date.now() + clockOffset;
+  if (locked) { clearTimeout(numView._t); numView._t = setTimeout(() => { lastKey = ''; render(S); }, my.lock - (Date.now() + clockOffset) + 150); }
+  const cur = B.cur;
+  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">🔢 El teu cartró</h2>
+      ${cur ? `<div class="num-now">Ha sortit el <b>${cur.id}</b></div>` : '<p class="muted">Mira la tele: aviat comença 🎱</p>'}
+      ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila sencera = LÍNIA · Tot = BINGO</div>'}</div>
+    ${locked ? '<p class="center" style="color:#ff8a7e"><b>🙈 Aquest número no ha sortit! Espera 5 segons…</b></p>' : ''}
+    <div class="num-card ${locked ? 'locked' : ''}">${my.card.map((n, i) => n === null ? '<span class="ncell blank"></span>' : `<button class="ncell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}">${n}</button>`).join('')}</div>
+    <p class="center muted" style="margin-top:10px">Últims: ${B.played.slice(-5).reverse().join(' · ') || '—'}</p>`;
+}
+
+// ---------------- BINGO MUSICAL ----------------
+function bingoView() {
+  const B = S.bingo, my = S.myBingo;
+  if (!B || !my) return `<div class="center" style="margin-top:20vh"><div class="big-emoji">🎵</div><h2>Bingo musical en marxa</h2><p class="muted">Espera la propera partida</p></div>`;
+  if (S.phase === 'bingoOver') {
+    const w = P(B.winner);
+    return `<div class="center"><div class="big-emoji">${B.winner === pid ? '🏆' : '🎶'}</div><h1>${B.winner === pid ? 'Has guanyat el bingo!' : w ? `Ha guanyat ${esc(w.name)}!` : 'Fi del bingo'}</h1>
+      <p class="muted">Has marcat ${my.marks.filter(Boolean).length} de ${B.num ? '15 números' : '12 cançons'}</p></div>`;
+  }
+  if (B.num) return numView(B, my);
+  const locked = my.lock > Date.now() + clockOffset;
+  if (locked) { clearTimeout(bingoView._t); bingoView._t = setTimeout(() => { lastKey = ''; render(S); }, my.lock - (Date.now() + clockOffset) + 150); }
+  const cur = B.cur;
+  const head = !cur ? '<p class="center muted">Mira la tele: aviat comença la primera cançó 🎵</p>'
+    : cur.id ? `<p class="center">Ha sonat: <b>${SONG[cur.id].emoji} ${esc(SONG[cur.id].title)}</b></p>`
+    : `<p class="center"><b>🎧 Sona la cançó ${cur.n}…</b> La tens al cartró?</p>`;
+  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">🎵 El teu cartró</h2>${head}
+      ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila o columna = LÍNIA · Totes = BINGO · Si no la marques, es marca sola</div>'}</div>
+    ${locked ? '<p class="center" style="color:#ff8a7e"><b>🙈 Aquesta encara no havia sonat! Espera 5 segons…</b></p>' : ''}
+    <div class="bingo-card ${locked ? 'locked' : ''}">${my.card.map((id, i) => `<button class="bcell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}"><span class="e">${SONG[id].emoji}</span><span class="t">${esc(SONG[id].title)}</span>${SONG[id].artist ? `<small class="ar">${esc(SONG[id].artist)}</small>` : ''}${my.marks[i] ? '<span class="stamp">✔</span>' : ''}</button>`).join('')}</div>`;
 }
 
 function lobbyView() {
@@ -359,6 +419,9 @@ function renderModal() {
 
 // ---------------- esdeveniments ----------------
 function bind() {
+  $$('[data-bmark]').forEach((b) => (b.onclick = () => { vib(30); act('bmark', { i: +b.dataset.bmark }); }));
+  $$('[data-q]').forEach((b) => (b.onclick = () => { vib(30); act('qanswer', { v: +b.dataset.q }); }));
+  $$('[data-qv]').forEach((b) => (b.onclick = () => { vib(30); act('qanswer', { v: b.dataset.qv }); }));
   $$('[data-char]').forEach((b) => (b.onclick = () => { ui.chosen = b.dataset.char; lastKey = ''; render(S); setTimeout(() => $('[data-act=join]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }));
   $$('[data-reclaim]').forEach((b) => (b.onclick = () => act('reclaim', { target: b.dataset.reclaim })));
   $$('[data-sel]').forEach((b) => (b.onclick = () => { ui.sel[b.dataset.sel] = b.dataset.v; lastKey = ''; render(S); }));
@@ -368,6 +431,8 @@ function bind() {
   $$('[data-swap]').forEach((b) => (b.onclick = () => act('pickPlayer', { target: b.dataset.swap })));
   $$('[data-vote]').forEach((b) => (b.onclick = () => { act('vote', { v: b.dataset.vote }); vib(30); }));
   $$('[data-trivia]').forEach((b) => (b.onclick = () => { act('trivia', { i: Number(b.dataset.trivia) }); vib(30); }));
+  const gn = $('#gname');
+  if (gn) { gn.oninput = () => (ui.gname = gn.value); gn.onkeydown = (e) => { if (e.key === 'Enter') $('[data-act="joinGuest"]')?.click(); }; }
   const ni = $('#numIn');
   if (ni) { ni.oninput = () => (ui.num = ni.value); ni.onkeydown = (e) => e.key === 'Enter' && sendNumber(); }
   $$('[data-mark]').forEach((b) => (b.onclick = () => {
@@ -386,6 +451,8 @@ function bind() {
         act('join', { char: ui.chosen });
         if (pendingPhoto) setTimeout(() => { net.send({ t: 'photo', data: pendingPhoto }); pendingPhoto = null; }, 500);
         return;
+      case 'guest': ui.guest = true; lastKey = ''; render(S); return setTimeout(() => $('#gname')?.focus(), 50);
+      case 'joinGuest': { const n = ($('#gname')?.value || '').trim(); if (!n) return toast('Escriu el teu nom'); return act('joinGuest', { name: n }); }
       case 'leave': ui.chosen = null; return act('leave');
       case 'pistaMode': ui.mode = 'pista'; lastKey = ''; return render(S);
       case 'cancelMode': ui.mode = null; lastKey = ''; return render(S);

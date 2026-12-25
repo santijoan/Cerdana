@@ -1,9 +1,11 @@
 import { SUSPECTS, CARD, CASES, PASSAGE_POS, PLAYABLE, BOARD_SIZE, spaceCoord, SPACE_INFO, solText } from './shared/data.js';
-import { $, $$, esc, connect, avatar, cardHTML, spaceLabel, toast, keepAwake, SUS } from './shared/client.js';
+import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, SUS } from './shared/client.js';
 import { faceSVG } from './shared/faces.js';
 import { roomSVG, planSVG } from './shared/rooms.js';
 import { N } from './shared/narration.js';
-import { say, sayNow, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs } from './tv-audio.js';
+import { renderBingo, stopBingoAudio } from './tv-bingo.js';
+import { renderQuiz } from './tv-quiz.js';
+import { say, sayNow, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from './tv-audio.js';
 
 const code = (location.pathname.match(/\/tv\/([A-Za-z]{4})/) || [])[1]?.toUpperCase();
 let S = null;
@@ -54,7 +56,7 @@ $('#bVoice').onclick = () => { setVoice(!audioPrefs.voice); setBtn(); };
 $('#bMusic').onclick = () => { setMusic(!audioPrefs.music); setBtn(); if (S) musicFor(); };
 $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
 $('#bSkip').onclick = () => { if (S?.phase === 'turn' && confirm("Vols saltar el torn actual? (només si algú s'ha quedat penjat)")) net.act('forceSkip'); };
-$('#bPause').onclick = () => { if (S?.phase === 'turn') net.act('pause'); };
+$('#bPause').onclick = () => { if (['turn', 'bingo', 'quiz'].includes(S?.phase)) net.act('pause'); };
 $('#bResume').onclick = () => { audio(); if (S?.paused) net.act('pause'); };
 setBtn();
 const show = (id) => $$('.screen').forEach((s) => s.classList.toggle('hidden', s.id !== id));
@@ -84,13 +86,16 @@ if (!code) {
 let overTimer = null;
 function render(prev, force = false) {
   const s = S;
-  $('#pauseOv').classList.toggle('hidden', !(s.paused && s.phase === 'turn'));
+  $('#pauseOv').classList.toggle('hidden', !(s.paused && (s.phase === 'turn' || s.phase === 'bingo' || s.phase === 'quiz')));
+  if (s.phase !== 'bingo' && s.phase !== 'bingoOver') stopBingoAudio();
   $('#bPause').textContent = s.paused ? '▶️' : '⏸️';
-  if (s.paused && !prev?.paused) stopVoice();
+  setPaused(s.paused);
   if (s.phase !== 'over') { clearTimeout(overTimer); overTimer = null; }
   if (s.phase === 'lobby') { show('s-lobby'); renderLobby(prev); }
   else if (s.phase === 'intro') { show('s-intro'); renderIntro(prev); }
   else if (s.phase === 'turn') { show('s-game'); renderGame(prev, force); }
+  else if (s.phase === 'bingo' || s.phase === 'bingoOver') { show('s-bingo'); renderBingo(s, BH); }
+  else if (s.phase === 'quiz' || s.phase === 'quizOver') { show('s-quiz'); renderQuiz(s, BH); }
   else if (s.phase === 'over') {
     if (prev && prev.phase === 'turn') {
       renderGame(prev, force);
@@ -104,6 +109,10 @@ function render(prev, force = false) {
 function musicFor() {
   const s = S;
   if (!s) return;
+  if (s.phase === 'quiz') return playLoop('ambient');
+  if (s.phase === 'quizOver') return playLoop('lobby');
+  if (s.phase === 'bingo') return playLoop(s.bingo?.num ? 'ambient' : null);
+  if (s.phase === 'bingoOver') return playLoop('lobby');
   if (s.phase === 'lobby') return playLoop('lobby');
   if (s.phase === 'intro' || s.paused) return playLoop('ambient');
   if (s.phase === 'over') return playLoop(null);
@@ -128,6 +137,11 @@ function renderLobby() {
     $('#qrCode').textContent = code;
     qrDone = true;
   }
+  $('#modes').innerHTML = [['misteri', '🕵️', 'Misteri a la Cerdanya'], ['bingo', '🎵', 'Bingo musical'], ['videos', '🎬', 'Bingo de videoclips'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar']].map(([id, e, t]) =>
+    `<button class="mode ${(s.mode || 'misteri') === id ? 'on' : ''}" data-mode="${id}"><span>${e}</span>${t}</button>`).join('');
+  $$('#modes [data-mode]').forEach((b) => (b.onclick = () => net.act('setMode', { mode: b.dataset.mode })));
+  $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'numeros', 'trivial'].includes(s.mode));
+  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Començar el bingo' : s.mode === 'numeros' ? '🔢 Començar el bingo' : s.mode === 'videos' ? '🎬 Començar el bingo' : s.mode === 'trivial' ? '❓ Començar el trivial' : 'Començar la investigació';
   $('#cases').innerHTML = [{ id: 'random', emoji: '🎲', title: 'A la sort' }, ...CASES].map((c) =>
     `<button class="case ${s.caseChoice === c.id ? 'on' : ''}" data-case="${c.id}"><span class="e">${c.emoji}</span>${esc(c.title)}</button>`).join('');
   $$('#cases [data-case]').forEach((b) => (b.onclick = () => net.act('setCase', { c: b.dataset.case })));
@@ -138,10 +152,15 @@ function renderLobby() {
     return `<div class="slot ${p ? 'in' : ''} ${!allowed ? 'disabled' : ''}" data-toggle="${c.id}" style="--c:${c.color}">
       ${avatar(p || c.id, photos)}<div><div class="nm">${esc(c.short)}</div><div class="st ${p && !p.connected ? 'off' : ''}">${st}</div></div></div>`;
   }).join('');
+  const guests = s.players.filter((p) => p.guest);
+  $('#slots').insertAdjacentHTML('beforeend', guests.map((p) => `<div class="slot in guest" style="--c:${colorOf(p)}">${avatar(p, photos)}<div><div class="nm">${esc(p.name)}</div><div class="st ${!p.connected ? 'off' : ''}">${p.connected ? 'Invitat · preparat!' : 'Desconnectat'}</div></div><button class="gx" data-kick="${p.id}" title="Treure">✕</button></div>`).join(''));
   $$('#slots [data-toggle]').forEach((b) => (b.onclick = () => net.act('toggleChar', { char: b.dataset.toggle })));
+  $$('#slots [data-kick]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); net.act('leave', { pid: b.dataset.kick }); }));
+  $('#lobbyGuest').textContent = guests.length && (s.mode || 'misteri') === 'misteri' ? '⚠️ Els invitats juguen als bingos i al trivial (no al Misteri)' : '';
   const n = s.players.length;
-  $('#bStart').disabled = n < 2;
-  $('#lobbyHint').textContent = n < 2 ? 'Calen almenys 2 jugadors' : `${n} jugadors preparats`;
+  $('#bStart').disabled = n < (['bingo', 'videos', 'numeros', 'trivial'].includes(s.mode) ? 1 : 2);
+  const minP = (s.mode || 'misteri') === 'misteri' ? 2 : 1;
+  $('#lobbyHint').textContent = n < minP ? (minP === 2 ? 'Calen almenys 2 jugadors' : 'Cal almenys 1 jugador') : `${n} jugador${n === 1 ? '' : 's'} preparat${n === 1 ? '' : 's'}`;
 }
 $('#bStart').onclick = () => { audio(); SFX.magic(); net.act('start'); };
 
@@ -317,7 +336,7 @@ function renderGame(prev, force) {
 function renderPlayers() {
   const s = S;
   const h = s.players.map((p) => `
-    <div class="pl ${s.turn?.pid === p.id ? 'cur' : ''} ${p.out ? 'out' : ''}" style="--c:${SUS[p.char].color}">
+    <div class="pl ${s.turn?.pid === p.id ? 'cur' : ''} ${p.out ? 'out' : ''}" style="--c:${colorOf(p)}">
       ${avatar(p, photos)}${p.connected ? '' : '<span class="offl" title="Desconnectat">📵</span>'}
       <div class="info"><div class="nm">${esc(p.name)} ${s.turn?.pid === p.id ? '🎲' : ''}</div>
       <div class="meta"><span>🔍 ${p.pistas} pist${p.pistas === 1 ? 'a' : 'es'}</span><span>🃏 ${p.handCount}</span></div></div>
@@ -679,6 +698,8 @@ function renderOver() {
 }
 
 // ================= CONFETI I NEU =================
+const BH = { $, esc, avatar, get photos() { return photos; }, get net() { return net; }, clockOffset: () => clockOffset, playOnce, confetti: () => confetti(), SFX, musicOn: () => audioPrefs.music };
+setInterval(() => { if (S && S.phase === 'bingo') renderBingo(S, BH); if (S && S.phase === 'quiz') renderQuiz(S, BH); }, 500);
 function confetti() {
   const cv = $('#confetti'), ctx = cv.getContext('2d');
   cv.width = innerWidth; cv.height = innerHeight;

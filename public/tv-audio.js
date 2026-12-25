@@ -9,7 +9,7 @@ export const audioPrefs = prefs;
 
 // ---------- Música ----------
 const LOOPS = { lobby: 0.42, ambient: 0.32, intrigue: 0.42 };
-const ONESHOT = { victory: 0.75, sting: 0.7, fail: 0.6 };
+const ONESHOT = { victory: 0.75, sting: 0.7, fail: 0.6, djin: 0.5 };
 const els = {};
 function el(name) {
   if (!els[name]) {
@@ -28,6 +28,7 @@ let duck = 1;
 let unlocked = false;
 export function unlockAudio() {
   unlocked = true;
+  audioGraph();
   for (const n of [...Object.keys(LOOPS), ...Object.keys(ONESHOT)]) el(n).load();
   if (current) playLoop(current, true);
 }
@@ -63,7 +64,7 @@ setInterval(() => {
     const v = a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.03);
     a.volume = Math.max(0, Math.min(1, v));
     if (a.volume === 0 && !a.paused && !on) a.pause();
-    if (on && a.paused && unlocked) a.play().catch(() => {});
+    if (on && a.paused && unlocked && !a._pending) { a._pending = true; a.play().catch(() => {}).finally(() => { a._pending = false; }); }
   }
 }, 50);
 export function setMusic(on) {
@@ -88,13 +89,35 @@ const pickVoice = () => {
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { caVoice = null; };
 
 // say('frase', 'frase2', ...) — cada tros es busca a l'àudio pregravat
+let pausedNow = false;
+export function setPaused(p) { pausedNow = !!p; if (p) stopVoice(); }
 export function say(...parts) {
-  if (!prefs.voice) return;
+  if (!prefs.voice || pausedNow) return;
   const list = parts.flat().filter(Boolean).map(norm).filter(Boolean);
   if (!list.length) return;
-  if (q.length > 6) q.splice(0, q.length - 3); // no acumular massa retard
+  // no acumular retard: es descarten les frases velles (>12 s esperant) i com a molt 2 en cua
+  const now = Date.now();
+  for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > 12000) q.splice(i, 1);
+  if (q.length > 2) q.splice(0, q.length - 2);
+  list.at = now;
   q.push(list);
   if (!speaking) next();
+}
+export const isSpeaking = () => speaking;
+let actx = null, analyser = null, levelBuf = null;
+function audioGraph() {
+  try {
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); analyser = actx.createAnalyser(); analyser.fftSize = 512; levelBuf = new Uint8Array(analyser.fftSize); analyser.connect(actx.destination); }
+    if (actx.state === 'suspended') actx.resume();
+    return actx.state === 'running';
+  } catch { return false; }
+}
+// 0..1: com de fort parla ara mateix el narrador (o -1 si no es pot mesurar)
+export function voiceLevel() {
+  if (!analyser || !speaking || !voiceEl?._routed) return speaking ? -1 : 0;
+  analyser.getByteTimeDomainData(levelBuf);
+  let sum = 0; for (let i = 0; i < levelBuf.length; i++) { const v = (levelBuf[i] - 128) / 128; sum += v * v; }
+  return Math.min(1, Math.sqrt(sum / levelBuf.length) * 6);
 }
 export function sayNow(...parts) { stopVoice(); say(...parts); }
 let gen = 0; // cada stopVoice invalida les frases que encara sonaven
@@ -116,16 +139,17 @@ function playParts(parts, i, done, g = gen) {
   if (g !== gen) return;
   if (i >= parts.length || !prefs.voice) return done();
   const t = parts[i], h = hashText(t);
-  const go = () => playParts(parts, i + 1, done, g);
+  const go = () => { if (g === gen) playParts(parts, i + 1, done, g); };
   if (manifest && manifest.has(h)) {
     const a = new Audio(`/audio/voice/${h}.mp3`);
     voiceEl = a;
+    if (audioGraph()) { try { actx.createMediaElementSource(a).connect(analyser); a._routed = true; } catch {} }
     a.volume = 1;
-    let fin = false;
-    const end = () => { if (fin) return; fin = true; go(); };
+    let fin = false, safety;
+    const end = () => { if (fin) return; fin = true; clearTimeout(safety); go(); };
     a.onended = end; a.onerror = end;
     a.play().catch(end);
-    setTimeout(end, 20000);
+    safety = setTimeout(end, 20000);
   } else {
     const v = pickVoice();
     if (!v) return go();

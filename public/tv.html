@@ -39,12 +39,13 @@
     <div class="lobby-left">
       <div class="kicker">Un joc de detectius per a tota la família</div>
       <h1 class="title-font gold logo-title">Misteri a<br>la Cerdanya</h1>
+      <div class="modes" id="modes"></div>
       <div class="cases" id="cases"></div>
       <div class="slots-h">Qui juga? <span>Toca un personatge per activar-lo o desactivar-lo</span></div>
       <div class="slots" id="slots"></div>
       <div class="lobby-actions">
         <button class="btn big" id="bStart" disabled>Començar la investigació</button>
-        <div class="hint" id="lobbyHint">Calen almenys 2 jugadors</div>
+        <div class="hint" id="lobbyHint">Calen almenys 2 jugadors</div><div class="hint" id="lobbyGuest" style="color:#ffcf6b"></div>
       </div>
     </div>
     <div class="lobby-right">
@@ -100,6 +101,9 @@
   </div>
   <div id="lower" class="lower"></div>
 </section>
+
+<section id="s-bingo" class="screen hidden"><div id="bingo"></div></section>
+<section id="s-quiz" class="screen hidden"><div id="quiz" style="height:100%"></div></section>
 
 <!-- Final -->
 <section id="s-over" class="screen hidden">

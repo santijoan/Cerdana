@@ -50,12 +50,16 @@ export function connect(code, role, pid, handlers) {
   return api;
 }
 
+export const colorOf = (p) => (typeof p === 'object' && p?.color) || SUS[typeof p === 'string' ? p : p?.char]?.color || '#555';
 export function avatar(p, photos, cls = '') {
   const charId = typeof p === 'string' ? p : p.char;
-  const s = SUS[charId] || { color: '#555' };
   const photo = typeof p === 'object' && photos?.[p.id];
-  const style = `--c:${s.color}`;
+  const style = `--c:${colorOf(p)}`;
   if (photo) return `<span class="av ${cls}" style="${style}"><img src="${photo}" alt=""></span>`;
+  if (typeof p === 'object' && p.guest) { // invitat: inicial del nom sobre el seu color
+    const ini = esc((p.name || '?').trim().charAt(0).toUpperCase());
+    return `<span class="av ${cls}" style="${style}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${colorOf(p)}"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="Fredoka, sans-serif" font-weight="700" font-size="52" fill="#fff">${ini}</text></svg></span>`;
+  }
   return `<span class="av ${cls}" style="${style}">${faceSVG(charId)}</span>`;
 }
 

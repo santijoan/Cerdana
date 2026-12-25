@@ -1,3 +1,5 @@
+import { VIDEOS, VIDEO_INTRO_MS, VIDEO_SONG_MS, VIDEO_REVEAL_MS, VIDEO_ROUND } from '../public/shared/videos.js';
+import { SONGS, BINGO_SONG_MS, BINGO_REVEAL_MS } from '../public/shared/songs.js';
 // Lògica del joc (pura, sense dependències de Cloudflare)
 import {
   SUSPECTS, ITEMS, ROOMS, CARD, BOARD_SIZE, PASSAGE_POS, START_POS, DEFAULT_ALLOWED, CASES, PLAYABLE,
@@ -16,6 +18,8 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rid = () => Math.random().toString(36).slice(2, 10);
 
 export const MAX_PLAYERS = 9;
+const MAX_WITH_GUESTS = 20; // família + invitats
+const GUEST_COLORS = ['#e8590c', '#1098ad', '#7048e8', '#2f9e44', '#d6336c', '#f59f00', '#1c7ed6', '#ae3ec9', '#0ca678', '#f03e3e'];
 const VOTE_MS = 30000;
 const TRIVIA_MS = 25000;
 const NUMBER_MS = 30000;
@@ -80,7 +84,7 @@ export function handle(st, from, msg, now = Date.now()) {
 
   // Pausa: només la tele la pot posar/treure; mentre dura, no es pot jugar
   if (a === 'pause') {
-    if (from.role !== 'tv' || st.phase !== 'turn') return err();
+    if (from.role !== 'tv' || !['turn', 'bingo', 'quiz'].includes(st.phase)) return err();
     if (!st.paused) {
       st.paused = { at: now, timer: st.timer };
       st.timer = null;
@@ -90,6 +94,8 @@ export function handle(st, from, msg, now = Date.now()) {
       const tm = st.paused.timer;
       if (T && T.mini) for (const k of ['endsAt', 'startAt', 'goAt']) if (T.mini[k]) T.mini[k] += d;
       if (T && T.refute && T.refute.endsAt) T.refute.endsAt += d;
+      if (st.quiz?.cur) for (const k of ['startAt', 'endsAt']) if (typeof st.quiz.cur[k] === 'number') st.quiz.cur[k] += d;
+      if (st.bingo?.cur) for (const k of ['startAt', 'musicAt', 'revealAt', 'nextAt']) if (typeof st.bingo.cur[k] === 'number') st.bingo.cur[k] += d;
       st.timer = tm ? { ...tm, at: tm.at + d } : null;
       st.paused = null;
       log(st, '▶️ Continua la partida', 'info');
@@ -108,13 +114,31 @@ export function handle(st, from, msg, now = Date.now()) {
       const taken = st.players.find((p) => p.char === ch.id && p.id !== from.pid);
       if (taken) return err(`${ch.short} ja està agafat`);
       if (st.phase !== 'lobby') return err('La partida ja ha començat');
-      if (me) { me.char = ch.id; me.name = ch.short; return ok(); }
-      if (st.players.length >= MAX_PLAYERS) return err('Ja sou massa jugadors');
+      if (me) { Object.assign(me, { char: ch.id, name: ch.short, guest: false, color: undefined }); return ok(); }
+      if (st.players.length >= MAX_WITH_GUESTS) return err('Ja sou massa jugadors');
       st.players.push({
         id: from.pid, char: ch.id, name: ch.short, pos: 0, hand: [], pistas: 0, out: false,
         skip: false, summoned: false, notes: {}, seen: {}, reveal: null, priv: [], photoV: 0,
       });
       log(st, `${ch.short} s'ha unit a la partida`, 'join');
+      return ok();
+    }
+    case 'joinGuest': {
+      // invitats: gent de fora de la família, amb el seu nom (només per als bingos i el trivial)
+      if (!from.pid) return err('Sense identificador');
+      if (st.phase !== 'lobby') return err('La partida ja ha començat');
+      let name = String(msg.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+      if (!name) return err('Escriu el teu nom');
+      const used = new Set(st.players.filter((p) => p.id !== from.pid).map((p) => p.name.toLowerCase()));
+      for (let k = 2; used.has(name.toLowerCase()); k++) name = name.replace(/ \d+$/, '') + ' ' + k;
+      if (me) { Object.assign(me, { char: 'guest', guest: true, name }); return ok(); }
+      if (st.players.length >= MAX_WITH_GUESTS) return err('Ja sou massa jugadors');
+      const color = GUEST_COLORS[st.players.filter((p) => p.guest).length % GUEST_COLORS.length];
+      st.players.push({
+        id: from.pid, char: 'guest', guest: true, color, name, pos: 0, hand: [], pistas: 0, out: false,
+        skip: false, summoned: false, notes: {}, seen: {}, reveal: null, priv: [], photoV: 0,
+      });
+      log(st, `${name} (invitat) s'ha unit a la partida`, 'join');
       return ok();
     }
     case 'leave': {
@@ -133,6 +157,41 @@ export function handle(st, from, msg, now = Date.now()) {
       } else st.allowed.push(id);
       return ok();
     }
+    case 'setMode': {
+      if (from.role !== 'tv' || st.phase !== 'lobby') return err();
+      st.mode = ['bingo', 'videos', 'numeros', 'trivial'].includes(msg.mode) ? msg.mode : 'misteri';
+      return ok();
+    }
+    case 'bmark': {
+      if (st.phase !== 'bingo' || !me) return err();
+      return bingoMark(st, me, msg.i | 0, now);
+    }
+    case 'bnext': {
+      if (from.role !== 'tv' || st.phase !== 'bingo') return err();
+      bingoNext(st, now);
+      return ok();
+    }
+    case 'qanswer': {
+      if (st.phase !== 'quiz' || !me) return err();
+      return quizAnswer(st, me, msg.v, now);
+    }
+    case 'qnext': {
+      if (from.role !== 'tv' || st.phase !== 'quiz') return err();
+      quizStep(st, now);
+      return ok();
+    }
+    case 'bspeed': {
+      if (from.role !== 'tv' || st.phase !== 'bingo' || !st.bingo.num) return err();
+      st.bingo.speed = Math.max(3500, Math.min(12000, st.bingo.speed + (msg.d > 0 ? -1500 : 1500)));
+      return ok();
+    }
+    case 'brepeat': {
+      if (from.role !== 'tv' || st.phase !== 'bingo' || !st.bingo.cur) return err();
+      if (st.bingo.num) { st.bingo.cur.rep = (st.bingo.cur.rep || 0) + 1; return ok(); }
+      const c = st.bingo.cur; c.rep = (c.rep || 0) + 1; c.startAt = now; c.musicAt = now; c.revealAt = now + (st.bingo.songMs || BINGO_SONG_MS); c.nextAt = c.revealAt + (st.bingo.revealMs || BINGO_REVEAL_MS);
+      st.timer = { at: c.revealAt, kind: 'bingoReveal' };
+      return ok();
+    }
     case 'setCase': {
       if (from.role !== 'tv' || st.phase !== 'lobby') return err();
       if (msg.c !== 'random' && !CASES.find((c) => c.id === msg.c)) return err();
@@ -141,7 +200,10 @@ export function handle(st, from, msg, now = Date.now()) {
     }
     case 'start': {
       if (st.phase !== 'lobby') return err('Ja ha començat');
-      if (st.players.length < 2) return err('Calen almenys 2 jugadors');
+      if (st.players.length < (st.mode === 'misteri' || !st.mode ? 2 : 1)) return err('Calen almenys 2 jugadors');
+      if ((st.mode === 'misteri' || !st.mode) && st.players.some((p) => p.guest)) return err("Els invitats juguen als bingos i al trivial. Al Misteri només hi juga la família: treu els invitats o tria un altre joc.");
+      if (st.mode === 'bingo' || st.mode === 'numeros' || st.mode === 'videos') { startBingo(st, now, st.mode === 'numeros', st.mode === 'videos'); return ok(); }
+      if (st.mode === 'trivial') { startQuiz(st, now); return ok(); }
       startGame(st);
       return ok();
     }
@@ -153,9 +215,9 @@ export function handle(st, from, msg, now = Date.now()) {
       return ok();
     }
     case 'restart': {
-      if (st.phase !== 'over') return err('La partida no ha acabat');
+      if (st.phase !== 'over' && st.phase !== 'bingoOver' && st.phase !== 'quizOver') return err('La partida no ha acabat');
       for (const p of st.players) Object.assign(p, { hand: [], pistas: 0, out: false, skip: false, summoned: false, notes: {}, seen: {}, reveal: null, priv: [], shown: [] });
-      Object.assign(st, { phase: 'lobby', paused: null, log: [], history: [], banner: null, banners: [], turn: null, turnNo: 0, solution: null, winner: null, timer: null, npcPos: {}, npcItems: {}, lastMove: null });
+      Object.assign(st, { phase: 'lobby', bingo: null, quiz: null, paused: null, log: [], history: [], banner: null, banners: [], turn: null, turnNo: 0, solution: null, winner: null, timer: null, npcPos: {}, npcItems: {}, lastMove: null });
       return ok();
     }
     case 'note': {
@@ -593,6 +655,9 @@ function miniInput(st, me, msg, now) {
 export function onTimer(st, now = Date.now()) {
   if (st.paused) return false;
   const t = st.timer;
+  if (t && t.kind === 'bingoReveal' && now >= t.at - 50) { st.bingo.cur.revealed = true; st.timer = { at: st.bingo.cur.nextAt, kind: 'bingoNext' }; autoMark(st, st.bingo.cur.id); return true; }
+  if (t && t.kind === 'bingoNext' && now >= t.at - 50) { bingoNext(st, now); return true; }
+  if (t && t.kind === 'quiz' && now >= t.at - 50) { quizStep(st, now); return true; }
   if (!t || now < t.at - 50) return false;
   st.timer = null;
   const T = st.turn;
@@ -646,7 +711,149 @@ function endMini(st, now) {
   T.step = 'end';
 }
 
+// ---------- BINGO MUSICAL ----------
+// cartró musical 4x3: línia = fila sencera (4) o columna sencera (3)
+const LINES = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]];
+// cartró de bingo de 90 boles: 3 files x 9 columnes, 5 números per fila (columna c: desenes)
+function ticket() {
+  const cells = Array(27).fill(null);
+  for (let r = 0; r < 3; r++) for (const c of shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 5)) cells[r * 9 + c] = -1;
+  for (let c = 0; c < 9; c++) {
+    const lo = c === 0 ? 1 : c * 10, hi = c === 8 ? 90 : c * 10 + 9;
+    const rows = [0, 1, 2].filter((r) => cells[r * 9 + c] === -1);
+    const pool = shuffle(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)).slice(0, rows.length).sort((a, b) => a - b);
+    rows.forEach((r, k) => (cells[r * 9 + c] = pool[k]));
+  }
+  return cells;
+}
+function startBingo(st, now, num = false, video = false) {
+  let ids = num ? Array.from({ length: 90 }, (_, i) => i + 1) : (video ? VIDEOS : SONGS).map((x) => x.id);
+  if (video) { // cada ronda, 30 cançons que encara no hagin sonat (quan s'acaben, es torna a començar)
+    let fresh = ids.filter((id) => !(st.vidUsed || []).includes(id));
+    if (fresh.length < VIDEO_ROUND) { st.vidUsed = []; fresh = ids; }
+    ids = shuffle(fresh).slice(0, VIDEO_ROUND);
+    st.vidUsed = [...(st.vidUsed || []), ...ids];
+  }
+  st.phase = 'bingo'; st.games = (st.games || 0) + 1;
+  st.bingo = { num, video, introMs: video ? VIDEO_INTRO_MS : 0, songMs: video ? VIDEO_SONG_MS : BINGO_SONG_MS, revealMs: video ? VIDEO_REVEAL_MS : BINGO_REVEAL_MS, speed: 7000, order: shuffle([...ids]), idx: -1, played: [], cur: null, cards: {}, marks: {}, lock: {}, line: null, winner: null, startAt: now + 9000 };
+  for (const p of st.players) {
+    st.bingo.cards[p.id] = num ? ticket() : shuffle([...ids]).slice(0, 12);
+    st.bingo.marks[p.id] = Array(num ? 27 : 12).fill(false);
+  }
+  st.log = []; log(st, '🎵 Comença el bingo musical!', 'info');
+  st.timer = { at: now + 9000, kind: 'bingoNext' }; // temps per llegir les instruccions
+  if (num) log(st, '🔢 Bingo de números!', 'info');
+}
+function bingoNext(st, now) {
+  const B = st.bingo;
+  if (B.cur && !B.cur.revealed) { B.cur.revealed = true; if (!B.num) { autoMark(st, B.cur.id); if (st.phase !== 'bingo') return; } }
+  B.idx++;
+  if (B.idx >= B.order.length) { // s'han acabat les cançons: guanya qui té més caselles
+    const best = [...st.players].sort((a, b) => B.marks[b.id].filter(Boolean).length - B.marks[a.id].filter(Boolean).length)[0];
+    B.winner = best?.id || null; B.byMarks = true; st.phase = 'bingoOver'; st.timer = null;
+    banner(st, { kind: 'bingo', pid: B.winner }); return;
+  }
+  const id = B.order[B.idx];
+  B.played.push(id);
+  if (B.num) { B.cur = { id, n: B.idx + 1, startAt: now, nextAt: now + B.speed, revealed: true, rep: 0 }; st.timer = { at: B.cur.nextAt, kind: 'bingoNext' }; return; }
+  const sm = B.songMs || BINGO_SONG_MS, rm = B.revealMs || BINGO_REVEAL_MS;
+  const im = B.introMs || 0;
+  const party = !!B.video && (B.idx + 1) % 5 === 0; // moment de ball: el videoclip s'allarga
+  B.cur = { id, n: B.idx + 1, party, startAt: now, musicAt: now + im, revealAt: now + im + sm, nextAt: now + im + sm + rm + (party ? 25000 : 0), revealed: false, rep: 0 };
+  st.timer = { at: B.cur.revealAt, kind: 'bingoReveal' };
+}
+function bingoMark(st, me, i, now) {
+  const B = st.bingo, card = B.cards[me.id], marks = B.marks[me.id];
+  if (!card || i < 0 || i >= card.length || card[i] === null) return err();
+  if (marks[i]) return ok({ silentFor: me.id });
+  if ((B.lock[me.id] || 0) > now) return err('Espera uns segons… 🙈');
+  if (!B.played.includes(card[i])) { B.lock[me.id] = now + 5000; log(st, `🙈 ${me.name} ha marcat una cançó que encara no ha sonat`, 'warn'); return ok(); }
+  marks[i] = true;
+  return checkBingo(st, [me]);
+}
+// marca automàticament una cançó que ja ha sonat a tots els cartrons
+function autoMark(st, id) {
+  const B = st.bingo; if (!B || B.num) return;
+  const hit = [];
+  for (const p of st.players) { const k = (B.cards[p.id] || []).indexOf(id); if (k >= 0 && !B.marks[p.id][k]) { B.marks[p.id][k] = true; hit.push(p); } }
+  if (hit.length) checkBingo(st, hit);
+}
+function checkBingo(st, who) {
+  const B = st.bingo;
+  const lineOf = (p) => { const card = B.cards[p.id], marks = B.marks[p.id]; const lines = B.num ? [0, 1, 2].map((r) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => r * 9 + c).filter((k) => card[k] !== null)) : LINES; return lines.some((L) => L.every((k) => marks[k])); };
+  const fullOf = (p) => B.cards[p.id].every((c, k) => c === null || B.marks[p.id][k]);
+  if (!B.line) { const l = who.filter(lineOf); if (l.length) { B.line = l[0].id; B.lines = l.map((p) => p.id); log(st, `🎉 LÍNIA per a ${l.map((p) => p.name).join(' i ')}!`, 'mini'); banner(st, { kind: 'bline', pid: l[0].id, pids: B.lines }); } }
+  const w = who.filter(fullOf);
+  if (w.length) { B.winner = w[0].id; B.winners = w.map((p) => p.id); st.phase = 'bingoOver'; st.timer = null; log(st, `🏆 BINGO! ${w.map((p) => p.name).join(' i ')}`, 'mini'); banner(st, { kind: 'bingo', pid: w[0].id }); }
+  return ok();
+}
+
+// ---------- TRIVIAL FAMILIAR ----------
+const Q_MS = 20000, Q_SHOW_MS = 8000;
+function startQuiz(st, now) {
+  const triv = shuffle([...TRIVIA]).slice(0, 12).map((t) => { const opts = shuffle(t.slice(1)); return { kind: 'trivia', q: t[0], opts, correct: opts.indexOf(t[1]), answer: t[1] }; });
+  const votes = shuffle([...QUESTIONS]).slice(0, 3).map((q) => ({ kind: 'vote', q }));
+  const qs = [...triv];
+  votes.forEach((v, k) => qs.splice(3 + k * 4, 0, v)); // una votació cada 4 preguntes
+  st.phase = 'quiz'; st.games = (st.games || 0) + 1; st.log = [];
+  st.quiz = { qs, idx: -1, cur: null, scores: Object.fromEntries(st.players.map((p) => [p.id, 0])), startAt: now + 9000 };
+  st.timer = { at: now + 9000, kind: 'quiz' };
+}
+function quizStep(st, now) {
+  const Z = st.quiz;
+  if (Z.cur && Z.cur.state === 'ask') return quizReveal(st, now);
+  Z.idx++;
+  if (Z.idx >= Z.qs.length) {
+    st.phase = 'quizOver'; st.timer = null; Z.cur = null;
+    const rank = [...st.players].sort((a, b) => Z.scores[b.id] - Z.scores[a.id]);
+    Z.winner = rank[0]?.id || null; banner(st, { kind: 'quizWin', pid: Z.winner }); return;
+  }
+  Z.cur = { n: Z.idx + 1, state: 'ask', startAt: now, endsAt: now + Q_MS, answers: {}, times: {} };
+  st.timer = { at: Z.cur.endsAt, kind: 'quiz' };
+}
+function quizReveal(st, now) {
+  const Z = st.quiz, c = Z.cur, q = Z.qs[Z.idx];
+  c.state = 'show'; c.gain = {};
+  if (q.kind === 'trivia') {
+    for (const [pid, v] of Object.entries(c.answers)) if (v === q.correct) c.gain[pid] = 100 + Math.round(50 * Math.max(0, 1 - c.times[pid] / Q_MS));
+  } else {
+    const counts = {};
+    for (const v of Object.values(c.answers)) counts[v] = (counts[v] || 0) + 1;
+    const max = Math.max(0, ...Object.values(counts));
+    c.counts = counts; c.top = Object.keys(counts).filter((k) => counts[k] === max && max > 0);
+    for (const [pid, v] of Object.entries(c.answers)) if (c.top.includes(v)) c.gain[pid] = 50;
+  }
+  for (const [pid, g] of Object.entries(c.gain)) Z.scores[pid] = (Z.scores[pid] || 0) + g;
+  st.timer = { at: now + Q_SHOW_MS, kind: 'quiz' };
+}
+function quizAnswer(st, me, v, now) {
+  const Z = st.quiz, c = Z.cur, q = c && Z.qs[Z.idx];
+  if (!c || c.state !== 'ask') return err('Ara no es pot respondre');
+  if (c.answers[me.id] !== undefined) return err('Ja has respost');
+  if (q.kind === 'trivia') { if (!Number.isInteger(v) || v < 0 || v >= q.opts.length) return err(); }
+  else if (!SUSPECTS.some((x) => x.id === v)) return err();
+  c.answers[me.id] = v; c.times[me.id] = now - c.startAt;
+  if (st.players.filter((p) => p.connected !== false).every((p) => c.answers[p.id] !== undefined)) quizReveal(st, now);
+  return ok();
+}
+function quizPublic(st) {
+  const Z = st.quiz; if (!Z) return null;
+  const c = Z.cur, q = c ? Z.qs[Z.idx] : null;
+  let cur = null;
+  if (c && q) {
+    cur = { n: c.n, state: c.state, startAt: c.startAt, endsAt: c.endsAt, kind: q.kind, q: q.q, opts: q.opts || null, answered: Object.keys(c.answers) };
+    if (c.state === 'show') Object.assign(cur, { correct: q.correct, answer: q.answer, answers: c.answers, gain: c.gain, counts: c.counts, top: c.top });
+  }
+  return { total: Z.qs.length, idx: Z.idx, cur, scores: Z.scores, startAt: Z.startAt, winner: Z.winner || null };
+}
+
 // ---------- vistes ----------
+function bingoPublic(st) {
+  const B = st.bingo; if (!B) return null;
+  const cur = B.cur ? { ...B.cur, id: B.cur.revealed ? B.cur.id : null, audio: B.cur.id } : null;
+  return { video: !!B.video, songMs: B.songMs || BINGO_SONG_MS, winners: B.winners || (B.winner ? [B.winner] : []), lines: B.lines || (B.line ? [B.line] : []), num: !!B.num, speed: B.speed, idx: B.idx, total: B.order.length, played: B.played.filter((id) => !B.cur || id !== B.cur.id || B.cur.revealed), cur, line: B.line, winner: B.winner, byMarks: !!B.byMarks, startAt: B.startAt,
+    counts: Object.fromEntries(Object.entries(B.marks).map(([k, v]) => [k, v.map((x) => (x ? 1 : 0))])) };
+}
 export function publicView(st) {
   const T = st.turn;
   let turn = null;
@@ -667,10 +874,10 @@ export function publicView(st) {
     }
   }
   return {
-    code: st.code, phase: st.phase, seq: st.seq, board: st.board, allowed: st.allowed, paused: !!st.paused,
+    code: st.code, phase: st.phase, seq: st.seq, board: st.board, allowed: st.allowed, paused: !!st.paused, mode: st.mode || 'misteri', bingo: bingoPublic(st), quiz: quizPublic(st),
     caseChoice: st.caseChoice, caseId: st.caseId, games: st.games,
     players: st.players.map((p) => ({
-      id: p.id, char: p.char, name: p.name, pos: p.pos, pistas: p.pistas, out: p.out, skip: p.skip,
+      id: p.id, char: p.char, guest: !!p.guest, color: p.color, name: p.name, pos: p.pos, pistas: p.pistas, out: p.out, skip: p.skip,
       summoned: p.summoned, handCount: p.hand.length, connected: !!p.connected, photoV: p.photoV,
     })),
     turn, history: st.history, log: st.log.slice(-40), banners: st.banners || [], npcPos: st.npcPos,
@@ -683,6 +890,8 @@ export function playerView(st, pid) {
   const v = publicView(st);
   const p = P(st, pid);
   if (p) {
+    if (st.quiz?.cur && st.quiz.cur.answers[p.id] !== undefined) v.myQuiz = st.quiz.cur.answers[p.id];
+    if (st.bingo && st.bingo.cards[p.id]) v.myBingo = { card: st.bingo.cards[p.id], marks: st.bingo.marks[p.id], lock: st.bingo.lock[p.id] || 0 };
     v.me = { id: p.id, hand: p.hand, notes: p.notes, seen: p.seen, reveal: p.reveal, priv: p.priv.slice(-40), shown: (p.shown || []).slice(-30) };
     const T = st.turn;
     if (T && T.step === 'refute' && T.refute.who === pid) v.turn.refute.matches = T.refute.matches;

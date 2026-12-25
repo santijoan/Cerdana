@@ -1,0 +1,385 @@
+// Bingo musical: pantalla de la tele
+import { SONG, BINGO_SONG_MS } from './shared/songs.js';
+import { N, hashText } from './shared/narration.js';
+import { say, sayNow, stopVoice, isSpeaking, voiceLevel } from './tv-audio.js';
+import { VIDEO, vTeaser, vCombo, TPL_N } from './shared/videos.js';
+
+// ---------- reproductor de YouTube (bingo de videoclips) ----------
+let ytSkip = '', ytDead = '', flashUntil = 0;
+let ytFails = 0, ytTry = 0, ytReady = '', ytStarted = '', ytStart = 0, ytMusicAt = 0;
+let yt = null, ytKey = '', ytAlt = false, ytSeek = null, ytNet = null, ytWant = false;
+function loadYT() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  return new Promise((res) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); res(); };
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); }
+  });
+}
+function ytBox() {
+  let w = document.getElementById('ytwrap');
+  if (!w) { w = document.createElement('div'); w.id = 'ytwrap'; w.innerHTML = '<div id="ytp"></div><div class="ytcap"></div>'; document.body.appendChild(w); }
+  return w;
+}
+async function ytPlay(v, key, offset) {
+  ytBox(); await loadYT();
+  const vid = ytAlt && v.alt ? v.alt : v.yt;
+  ytSeek = { key, offset };
+  if (!yt) {
+    yt = await new Promise((res) => {
+      const p = new window.YT.Player('ytp', { width: '100%', height: '100%', videoId: vid,
+        playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0 },
+        events: { onReady: () => res(p), onStateChange: ytState, onError: ytError } });
+    });
+    yt.mute(); yt.playVideo();
+  } else { yt.mute(); yt.loadVideoById({ videoId: vid, startSeconds: 0 }); }
+}
+function ytState(e) {
+  // quan el vídeo ja és carregat: salta al tros més conegut (cap a un quart de la cançó, normalment la tornada)
+  // i s'espera aturat i en silenci fins que el presentador acaba de parlar
+  if (e.data === 1 && ytSeek && ytSeek.key === ytKey) {
+    const d = yt.getDuration() || 180;
+    ytStart = Math.max(25, Math.min(d * 0.27, d - 45));
+    ytSeek = null; ytFails = 0; ytTry = 0; ytReady = ytKey;
+    if (Date.now() + ytClock() < ytMusicAt - 400) { yt.seekTo(ytStart, true); yt.pauseVideo(); }
+    else ytGo();
+  }
+}
+let ytClock = () => 0;
+function ytGo() {
+  if (!yt || ytStarted === ytKey) return;
+  ytStarted = ytKey;
+  const late = (Date.now() + ytClock() - ytMusicAt) / 1000;
+  const off = late > 4 ? late : 0; // si només s'ha esperat que acabés de parlar en Coco, comença pel principi de la tornada
+  yt.seekTo(ytStart + off, true); yt.unMute(); yt.setVolume(100); yt.playVideo();
+}
+function ytError(e) {
+  console.warn('YT error', e?.data, ytKey);
+  const v = VIDEO[ytKey.split('|')[0]], key = ytKey;
+  if (!v || !key) return;
+  ytTry = (ytTry || 0) + 1;
+  // 1r: torna-ho a provar · 2n: vídeo de recanvi · després: següent cançó
+  ytReady = ''; ytStarted = ''; // el reintent ha de tornar a arrencar el vídeo
+  if (ytTry === 1 && v.alt) { ytAlt = true; ytPlay(v, key, 0); return; }
+  if (ytTry <= 2) { setTimeout(() => { if (ytKey === key) ytPlay(v, key, 0); }, 1200); return; }
+  // només es salta la cançó si encara no havia de començar la música (com a molt 3 seguides)
+  if (Date.now() + ytClock() < ytMusicAt && (ytFails = (ytFails || 0) + 1) <= 3) ytSkip = key; // se salta quan en Coco acabi de parlar
+  else ytDead = key; // el vídeo no va: es mostra el disc i el títol en lloc del vídeo
+}
+// ---------- en Coco DJ, el presentador ----------
+const djWatch = {};
+let djRound = '', djUsed = {}, djSong = '', djSt = null;
+// decideix què diu i fa en Coco a cada moment (una sola vegada per cançó, sense repetir res a la ronda)
+function djControl(S, B, cur, now, mAt, H) {
+  if (djRound !== String(B.startAt)) { djRound = String(B.startAt); djUsed = {}; djSong = ''; }
+  if (S.phase !== 'bingo' || S.paused) { djShow(H, null); return; }
+  if (!cur) { // instruccions inicials
+    if (djSong !== 'intro') { djSong = 'intro'; djSt = { arrive: Date.now() + 1100, said: false, text: N.bingo.videoIntro, parts: [N.bingo.videoIntro] }; H.playOnce('djin'); }
+  } else {
+    const key = B.startAt + '|' + cur.n;
+    if (djSong !== key) {
+      djSong = key;
+      const v = VIDEO[cur.audio];
+      const ops = N.bingo.openers, op = ops[djPerm(B.startAt, ops.length)[(cur.n - 1) % ops.length]];
+      const combo = vCombo(v), used = (djUsed[combo] = djUsed[combo] || []);
+      let t = (cur.n + B.startAt) % TPL_N; for (let i = 0; i < TPL_N && used.includes(t); i++) t = (t + 1) % TPL_N;
+      used.push(t);
+      const tz = vTeaser(v, t);
+      const late = now >= mAt; // si la tele s'ha connectat tard, no parla per sobre de la música
+      stopVoice();
+      djSt = { arrive: Date.now() + 800, said: late, text: `${op} ${tz}`, parts: [op, tz], party: null };
+      for (const t of [op, tz]) { const a = new Audio(`/audio/voice/${hashText(t)}.mp3`); a.preload = 'auto'; } // es descarrega abans
+      if (!late && !document.getElementById('djbox')?.classList.contains('on')) H.playOnce('djin');
+    }
+    if (cur.party && cur.id && !djSt.party && now > cur.revealAt + 2500 && now < cur.revealAt + 9000 && Date.now() > flashUntil) {
+      const pp = djPerm(B.startAt + 7, N.bingo.party.length - 1).map((i) => i + 1); // la primera sempre és "Va, que no us veig ballar ni cantar!"
+      const nParty = Math.floor(cur.n / 5) - 1;
+      const pl = N.bingo.party[nParty === 0 ? 0 : pp[(nParty - 1) % pp.length]];
+      djSt.party = { text: pl, until: now + 7000 }; djSt.saidAt = Date.now();
+      sayNow(pl);
+    }
+  }
+  if (djSt && !djSt.said && Date.now() >= djSt.arrive && Date.now() > flashUntil) { djSt.said = true; djSt.saidAt = Date.now(); sayNow(...djSt.parts); }
+  const introOn = (!cur || now < mAt + (isSpeaking() ? 3000 : 0)) && (!djSt?.said || isSpeaking() || Date.now() < (djSt.saidAt || 0) + 1500);
+  const partyOn = djSt?.party && now < djSt.party.until;
+  djShow(H, introOn ? djSt : partyOn ? { text: djSt.party.text, said: true, partyMode: true } : null);
+}
+// en Coco de cos sencer: camina, mou la cua i les orelles, i la boca segueix la veu
+function djBodySVG() {
+  const curls = (pts) => pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#fur)"/>`).join('');
+  const leg = (x, y, h, front) => `<g class="dj-leg ${front}"><rect x="${x}" y="${y}" width="10" height="${h}" rx="5" fill="url(#legf)"/>${curls([[x + 5, y + 10, 9]])}${curls([[x + 5, y + h + 4, 12]])}</g>`;
+  return `<svg viewBox="0 0 220 200" class="dj-svg"><defs>
+      <radialGradient id="fur" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#8a6c60"/><stop offset=".45" stop-color="#3a2b25"/><stop offset="1" stop-color="#1a120f"/></radialGradient>
+      <linearGradient id="legf" x1="0" x2="1"><stop offset="0" stop-color="#3a2b25"/><stop offset="1" stop-color="#1a120f"/></linearGradient>
+      <radialGradient id="snout" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#6a544a"/><stop offset="1" stop-color="#231915"/></radialGradient>
+      <linearGradient id="band" x1="0" x2="1"><stop offset="0" stop-color="#e23b3b"/><stop offset="1" stop-color="#b01f1f"/></linearGradient>
+      <linearGradient id="glass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff7ac0"/><stop offset="1" stop-color="#7b2cff"/></linearGradient>
+    </defs>
+    <ellipse cx="110" cy="190" rx="72" ry="8" fill="#000" opacity=".4" class="dj-shadow"/>
+    ${leg(60, 128, 44, 'dj-leg-b')}${leg(140, 128, 44, 'dj-leg-a')}
+    <g class="dj-tail"><rect x="38" y="80" width="7" height="32" rx="3.5" fill="url(#legf)" transform="rotate(-25 42 110)"/>${curls([[32, 76, 13], [26, 70, 7], [38, 69, 7]])}</g>
+    <g class="dj-bodyg">${curls([[58, 112, 17], [66, 126, 14], [52, 124, 11]])}<rect x="70" y="106" width="64" height="22" rx="11" fill="url(#legf)"/>${curls([[142, 108, 20], [150, 124, 15], [132, 122, 14], [140, 94, 13]])}</g>
+    ${leg(76, 130, 46, 'dj-leg-a')}${leg(126, 130, 46, 'dj-leg-b')}
+    <g class="dj-head">
+      <g class="dj-ear dj-ear-l">${curls([[134, 70, 11], [131, 86, 12], [133, 102, 11], [136, 114, 8]])}</g>
+      <g class="dj-ear dj-ear-r">${curls([[188, 70, 11], [191, 86, 12], [189, 102, 11], [186, 114, 8]])}</g>
+      ${curls([[161, 38, 16], [145, 46, 13], [177, 46, 13], [149, 27, 11], [173, 27, 11], [161, 20, 12], [138, 58, 9], [184, 58, 9]])}
+      <ellipse cx="161" cy="72" rx="23" ry="26" fill="url(#fur)"/>
+      <g class="dj-shades"><rect x="143" y="33" width="15" height="9" rx="4" fill="url(#glass)"/><rect x="164" y="33" width="15" height="9" rx="4" fill="url(#glass)"/><rect x="157" y="36" width="8" height="2" fill="#222"/><rect x="146" y="34.5" width="5" height="2" rx="1" fill="#fff" opacity=".6"/></g>
+      <path d="M131 60 C133 6, 189 6, 191 60" stroke="#1c1c1c" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <rect x="123" y="54" width="15" height="24" rx="6" fill="#ff4fa3"/><rect x="184" y="54" width="15" height="24" rx="6" fill="#ff4fa3"/>
+      <rect x="125" y="57" width="4" height="17" rx="2" fill="#fff" opacity=".35"/>
+      <g class="dj-brows"><path d="M146 58 q6 -4 11 0" stroke="#a88a7c" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M165 58 q6 -4 11 0" stroke="#a88a7c" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>
+      <circle cx="152" cy="67" r="6" fill="#fff"/><circle cx="170" cy="67" r="6" fill="#fff"/>
+      <circle class="dj-pupil" cx="153" cy="68" r="3.8" fill="#120c0a"/><circle class="dj-pupil" cx="171" cy="68" r="3.8" fill="#120c0a"/>
+      <circle cx="154.4" cy="66.4" r="1.3" fill="#fff"/><circle cx="172.4" cy="66.4" r="1.3" fill="#fff"/>
+      <g class="dj-lids"><rect x="145" y="60" width="14" height="14" fill="#3a2b25"/><rect x="163" y="60" width="14" height="14" fill="#3a2b25"/></g>
+      <ellipse cx="161" cy="84" rx="13" ry="10" fill="url(#snout)"/>
+      <g class="dj-mouth"><ellipse class="dj-open" cx="161" cy="90" rx="7" ry="1.2" fill="#1a0508"/><ellipse class="dj-tongue" cx="161" cy="92" rx="4.5" ry="0" fill="#ff6b8a"/></g>
+      <path d="M153 87.5 q4 3 8 0 q4 3 8 0" stroke="#0b0706" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="161" cy="79" rx="5.2" ry="3.8" fill="#0b0706"/><ellipse cx="159.6" cy="77.8" rx="1.7" ry="1" fill="#fff" opacity=".55"/>
+      <path d="M140 99 L182 99 L161 118Z" fill="url(#band)"/><circle cx="161" cy="105" r="2" fill="#fff" opacity=".85"/><circle cx="153" cy="102" r="1.6" fill="#fff" opacity=".85"/><circle cx="169" cy="102" r="1.6" fill="#fff" opacity=".85"/>
+    </g>
+    <g class="dj-mic"><rect x="186" y="96" width="5" height="26" rx="2" fill="#555" transform="rotate(25 188 110)"/><circle cx="192" cy="94" r="7" fill="#aaa"/><path d="M186 92 h12 M186 95 h12" stroke="#777" stroke-width="1"/></g>
+  </svg>`;
+}
+// cara d'en Coco amb boca, ulls i celles que es mouen
+function djSVG() {
+  const fur = '#241a16';
+  const pts = [[50, 22, 13], [36, 28, 11], [64, 28, 11], [28, 42, 10], [72, 42, 10], [24, 58, 11], [76, 58, 11], [42, 18, 9], [58, 18, 9], [30, 74, 10], [70, 74, 10]];
+  const blobs = pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fur}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.35}" fill="#3d2e28"/>`).join('');
+  return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffe3b8"/>${blobs}
+    <ellipse cx="50" cy="52" rx="20" ry="22" fill="${fur}"/>
+    <g class="dj-brows"><path d="M34 36 q6 -4 12 0" stroke="#5a463c" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M54 36 q6 -4 12 0" stroke="#5a463c" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
+    <circle cx="42" cy="47" r="5" fill="#fff"/><circle cx="58" cy="47" r="5" fill="#fff"/>
+    <circle class="dj-pupil" cx="42.6" cy="47.6" r="3" fill="#120c0a"/><circle class="dj-pupil" cx="58.6" cy="47.6" r="3" fill="#120c0a"/>
+    <circle cx="43.6" cy="46.4" r="1" fill="#fff"/><circle cx="59.6" cy="46.4" r="1" fill="#fff"/>
+    <g class="dj-lids"><rect x="36" y="41" width="12" height="12" fill="${fur}"/><rect x="52" y="41" width="12" height="12" fill="${fur}"/></g>
+    <ellipse cx="50" cy="61" rx="11" ry="8.5" fill="#33261f"/>
+    <ellipse cx="50" cy="57" rx="4" ry="3" fill="#0b0706"/>
+    <g class="dj-mouth"><ellipse class="dj-open" cx="50" cy="65.5" rx="6.5" ry="1.2" fill="#3b0d12"/><ellipse class="dj-tongue" cx="50" cy="67" rx="4" ry="0" fill="#ff6b8a"/></g>
+    <path d="M43 64 q7 4 14 0" stroke="#0b0706" stroke-width="1.3" fill="none"/>
+    <path d="M26 78 L74 78 L50 97Z" fill="#d22f2f"/></svg>`;
+}
+let djT = 0;
+function djLoop() {
+  const el = document.getElementById('djbox');
+  if (el && el.classList.contains('on')) {
+    let lv = voiceLevel();
+    if (lv < 0) lv = 0.35 + 0.35 * Math.sin(performance.now() / 70) * Math.sin(performance.now() / 130); // sense mesura: boca "parlant"
+    djT = djT * 0.4 + lv * 0.6; // suavitzat
+    const open = el.querySelector('.dj-open'), tg = el.querySelector('.dj-tongue');
+    if (open) { open.setAttribute('ry', (1.2 + djT * 8).toFixed(2)); open.setAttribute('rx', (6.5 + djT * 1.5).toFixed(2)); }
+    if (tg) tg.setAttribute('ry', (djT > 0.25 ? djT * 3.5 : 0).toFixed(2));
+    el.style.setProperty('--lv', djT.toFixed(2));
+  }
+  requestAnimationFrame(djLoop);
+}
+const djText = {};
+// permutació "aleatòria" però fixa per a cada ronda (la llavor és l'hora d'inici)
+function djPerm(seed, n) {
+  const a = [...Array(n).keys()]; let x = seed % 2147483647 || 1;
+  for (let i = n - 1; i > 0; i--) { x = (x * 16807) % 2147483647; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function djShow(H, st) {
+  let el = document.getElementById('djbox');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'djbox';
+    el.innerHTML = `<div class="dj-walker">${djBodySVG()}</div><div class="dj-bubble"></div>`;
+    document.body.appendChild(el);
+    djLoop();
+  }
+  const on = !!st;
+  if (on && !el.classList.contains('on')) { el.classList.remove('out'); el.classList.add('on', 'walk'); clearTimeout(el._w); el._w = setTimeout(() => el.classList.remove('walk'), 1100); }
+  if (!on && el.classList.contains('on')) { el.classList.remove('on'); el.classList.add('out', 'walk'); clearTimeout(el._w); el._w = setTimeout(() => el.classList.remove('out', 'walk'), 1200); }
+  el.classList.toggle('party', !!st?.partyMode);
+  // la bafarada surt quan comença a parlar
+  const bubble = on && st.said && (isSpeaking() || st.partyMode || el.classList.contains('spoke'));
+  if (on && st.said && isSpeaking()) el.classList.add('spoke');
+  if (!on) el.classList.remove('spoke');
+  el.classList.toggle('bubble', !!bubble);
+  el.classList.toggle('talk', on && isSpeaking());
+  if (on && el._t !== st.text) { el._t = st.text; el.classList.remove('spoke'); el.querySelector('.dj-bubble').textContent = st.text; }
+}
+export function stopVideo() { document.getElementById('djbox')?.classList.remove('on', 'walk', 'bubble'); ytKey = ''; ytReady = ''; ytStarted = ''; ytWant = false; try { yt?.pauseVideo(); } catch {} document.getElementById('ytwrap')?.classList.remove('on', 'show'); }
+const said = new Set(); // frases ja dites (per no repetir-les)
+const once = (k, ...parts) => { if (said.has(k)) return; said.add(k); say(...parts); };
+
+let audioEl = null, playingKey = '', lastBanner = new Set(), overDone = '';
+export function stopBingoAudio() { if (audioEl) { audioEl.pause(); audioEl = null; } playingKey = ''; stopVideo(); }
+
+export function renderBingo(S, H) {
+  const { $, esc, avatar, photos, net, clockOffset, playOnce, confetti, SFX, musicOn } = H;
+  const B = S.bingo; if (!B) return;
+  const now = Date.now() + clockOffset();
+  const P = (id) => S.players.find((p) => p.id === id);
+  const root = $('#bingo');
+
+  // àudio de la cançó actual
+  const cur = B.cur;
+  const key = cur && !B.num && !B.video && S.phase === 'bingo' && !S.paused ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
+  if (key !== playingKey) {
+    if (audioEl) { audioEl.pause(); audioEl = null; }
+    playingKey = key;
+    if (key && musicOn()) {
+      audioEl = new Audio(`/audio/bingo/${cur.audio}.mp3`);
+      audioEl.volume = 0.9;
+      const off = Math.max(0, (now - cur.startAt) / 1000);
+      audioEl.addEventListener('loadedmetadata', () => { if (off > 0.5 && off < audioEl.duration) audioEl.currentTime = off; }, { once: true });
+      audioEl.play().catch(() => {});
+    }
+  }
+  if (S.paused && audioEl) { audioEl.pause(); audioEl = null; playingKey = ''; }
+  if (audioEl) audioEl.volume = isSpeaking() ? 0.3 : 0.9; // la cançó baixa quan parla el narrador
+  if (B.video) {
+    ytNet = net;
+    const mAt = cur ? (cur.musicAt || cur.startAt) : 0;
+    ytClock = clockOffset; ytMusicAt = mAt;
+    const vk = cur && S.phase === 'bingo' && !S.paused && musicOn() ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
+    if (vk !== ytKey) {
+      ytKey = vk; ytAlt = false; ytTry = 0; ytReady = ''; ytStarted = ''; ytDead = ''; ytSkip = '';
+      if (vk) { ytWant = true; ytBox().classList.add('on'); ytPlay(VIDEO[cur.audio], vk, 0); }
+      else { try { yt?.pauseVideo(); } catch {} ytBox().classList.remove('on', 'show'); }
+    }
+    const box = ytBox();
+    box.classList.toggle('show', !!(cur && cur.id && S.phase === 'bingo' && ytDead !== vk));
+    if (ytDead && ytDead === vk) box.classList.remove('on');
+    if (cur?.id) box.querySelector('.ytcap').innerHTML = `🎬 ${esc(VIDEO[cur.id].title)} · ${esc(VIDEO[cur.id].artist)} (${VIDEO[cur.id].year})${VIDEO[cur.id].fact ? `<small>💡 ${esc(VIDEO[cur.id].fact)}</small>` : ''}`;
+    // quan el presentador acaba (o arriba l'hora), comença la música
+    if (ytSkip && ytSkip === vk && !isSpeaking()) { ytSkip = ''; net.act('bnext'); }
+    if (vk && ytReady === vk && ytStarted !== vk && now >= mAt - 200 && (!isSpeaking() || now > mAt + 3000)) { try { ytGo(); } catch {} }
+    // vigilant: si el vídeo no és a punt quan toca, prova el de recanvi
+    if (vk && ytStarted !== vk && now > mAt + 2500 && !ytAlt && VIDEO[cur.audio]?.alt && !djWatch[vk]) { djWatch[vk] = 1; ytAlt = true; ytReady = ''; ytPlay(VIDEO[cur.audio], vk, 0); }
+    // fos al final: els últims 3,5 s el volum baixa a poc a poc i la imatge s'esvaeix
+    const fadeLeft = cur ? cur.nextAt - now : 99999;
+    const vol = fadeLeft < 3500 ? Math.max(0, Math.round(100 * fadeLeft / 3500)) : 100;
+    try { if (ytStarted === vk) yt?.setVolume(isSpeaking() ? Math.min(25, vol) : vol); } catch {}
+    box.classList.toggle('fade', fadeLeft < 1200);
+    // presentador (en Coco DJ): surt mentre presenta la cançó i als moments de ball
+    djControl(S, B, cur, now, mAt, H);
+  }
+
+  // celebracions
+  for (const b of S.banners || []) {
+    if (lastBanner.has(b.id)) continue;
+    lastBanner.add(b.id);
+    if (now - b.ts > 15000) continue;
+    if (b.kind === 'bline') { SFX.magic?.(); flash(root, `🎉 LÍNIA!`, P(b.pid), H); say(N.bingo.line); flashUntil = Date.now() + 4600; }
+    if (b.kind === 'bingo') say(N.bingo.win);
+  }
+
+  if (S.phase === 'bingoOver') {
+    const k = S.games + '|' + B.winner;
+    if (overDone !== k) {
+      stopBingoAudio();
+      const w = P(B.winner);
+      root.innerHTML = `<div class="bg-over">
+        <div class="bg-big">🏆</div>
+        <div class="kick">${B.byMarks ? (B.num ? "S'han acabat les boles" : "S'han acabat les cançons") : 'BINGO!'}</div>
+        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">${esc((B.winners || [B.winner]).map((id) => P(id)?.name).filter(Boolean).join(' i '))} ${(B.winners || []).length > 1 ? 'guanyen' : 'guanya'} el bingo!</h1>` : '<h1 class="title-font gold">Fi del bingo</h1>'}
+        ${B.line ? `<p class="bg-sub">🎉 Línia: ${esc(P(B.line)?.name || '')}</p>` : ''}
+        <div class="bg-played">${B.played.map((id) => B.num ? `<span class="chip">${id}</span>` : `<span class="chip">${SONG[id]?.emoji || '🎵'} ${esc(SONG[id]?.title || '')}</span>`).join('')}</div>
+        <button class="btn big" id="bgAgain">🔁 Tornar al menú</button></div>`;
+      $('#bgAgain').onclick = () => net.act('restart');
+      overDone = k; // només quan s'ha pogut dibuixar
+      playOnce('victory'); confetti();
+    }
+    return;
+  }
+  overDone = '';
+
+  // narrador
+  if (S.phase === 'bingo' && B.num) {
+    if (!cur) once('intro' + B.startAt, N.bingo.numIntro);
+    else { once('num' + cur.n + '|' + (cur.rep || 0), N.num(cur.id)); }
+  } else if (S.phase === 'bingo' && B.video) {
+    if (false) {
+    } else if (false) {
+      const k = cur.n + '|' + cur.startAt, v = VIDEO[cur.audio];
+      // (el presentador el controla djControl)
+    }
+  } else if (S.phase === 'bingo') {
+    if (!cur) once('intro' + B.startAt, N.bingo.intro);
+    else {
+      const k = cur.n + '|' + cur.startAt;
+      once('listen' + k, N.bingo.listen);
+      if (!cur.id && (now - cur.startAt) / BINGO_SONG_MS > 0.45) once('hint' + k, N.bingo.hint, SONG[cur.audio]?.hint);
+      if (cur.id) once('was' + k, N.bingo.was, SONG[cur.id].title);
+    }
+  }
+  if (B.num) return renderNum(S, H, root, now, P);
+  const started = !!cur;
+  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
+  const introPh = !!(B.video && cur && !cur.id && now < (cur.musicAt || 0));
+  const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || BINGO_SONG_MS))) : 0;
+  const song = cur?.id ? SONG[cur.id] : null;
+  const main = !started
+    ? `<div class="bg-howto"><div class="bg-big">${B.video ? '🎬' : '🎵'}</div><h1 class="title-font gold">${B.video ? 'Bingo de videoclips!' : 'Bingo musical!'}</h1>
+        ${B.video ? '<p class="bg-vsub">🎧 En Coco DJ us presenta cada cançó · 📱 marqueu-la al mòbil · 🎉 línia i bingo!</p>' : `<ol><li>Cadascú té un cartró amb 12 cançons al mòbil.</li><li>Escolteu la tele: si la reconeixeu, toqueu-la al mòbil. Si no, es marca sola quan surt el títol.</li>
+        <li>Si marqueu una cançó que no ha sonat, quedeu bloquejats 5 segons 🙈</li><li>Fila o columna sencera = <b>LÍNIA</b>. Totes 12 = <b>BINGO!</b></li></ol>`}
+        <div class="bg-count">Comença en ${left}…</div></div>`
+    : introPh ? `<div class="bg-stage dj-stage"><div class="bg-num">Cançó ${cur.n} de ${B.total}</div><div class="dj-spot"></div><div class="dj-onair">🎙️ EN DIRECTE · COCO DJ</div></div>`
+    : `<div class="bg-stage ${song ? 'revealed' : 'playing'}">
+        <div class="bg-num">Cançó ${cur.n} de ${B.total}</div>
+        <div class="vinyl ${song ? '' : 'spin'}"><div class="lbl">${song ? song.emoji : '🎵'}</div></div>
+        ${song ? `<div class="bg-title"><small>Era…</small>${song.emoji} ${esc(song.title)}</div>`
+               : `<div class="eq">${Array.from({ length: 14 }, (_, i) => `<span style="animation-delay:${(i * 0.13) % 0.9}s"></span>`).join('')}</div><div class="bg-q">Quina cançó és? 🤔 <b>${left}</b></div><div class="bg-hint" style="visibility:${prog > 0.45 ? 'visible' : 'hidden'}">💡 Pista: ${esc(SONG[cur.audio]?.hint || '')}</div>`}
+        <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
+        <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Tornar-la a sonar</button><button class="btn ghost" id="bgNext">⏭️ Següent cançó</button></div>
+      </div>`;
+  const side = `<div class="bg-side"><h3>Jugadors ${B.line ? `<span class="chip">🎉 Línia: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+      ${S.players.map((p) => { const m = B.counts[p.id] || []; const n = m.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
+        <div class="mini9">${m.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</div><span class="n">${n}/12</span></div>`; }).join('')}
+      <h3>Ja han sonat</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${SONG[id].emoji} ${esc(SONG[id].title)}</span>`).join('') || '<span class="muted">Cap encara</span>'}</div></div>`;
+  const html = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
+  // redibuixa sense perdre l'animació del disc si només canvia el comptador
+  const sig = [S.phase, cur?.n, cur?.rep, !!song, B.played.length, JSON.stringify(B.counts), B.line, started, introPh].join('|');
+  if (root._sig !== sig) {
+    root._sig = sig; root.innerHTML = html;
+    $('#bgRep')?.addEventListener('click', () => net.act('brepeat'));
+    $('#bgNext')?.addEventListener('click', () => net.act('bnext'));
+    if (song) SFX.ding?.();
+  } else {
+    const q = root.querySelector('.bg-q b'); if (q) q.textContent = left;
+    const hn = root.querySelector('.bg-hint'); if (hn) hn.style.visibility = prog > 0.45 ? 'visible' : 'hidden';
+    const c = root.querySelector('.bg-count'); if (c) c.textContent = `Comença en ${left}…`;
+    const bar = root.querySelector('.bg-bar i'); if (bar) bar.style.width = prog * 100 + '%';
+  }
+}
+
+function renderNum(S, H, root, now, P) {
+  const { esc, avatar, photos, net } = H;
+  const B = S.bingo, cur = B.cur;
+  const left = Math.max(0, Math.ceil((B.startAt - now) / 1000));
+  const called = new Set(B.played);
+  const main = !cur
+    ? `<div class="bg-howto"><div class="bg-big">🔢</div><h1 class="title-font gold">Bingo!</h1>
+        <ol><li>Cadascú té un cartró amb 15 números al mòbil.</li><li>El narrador va dient números: si el teniu, toqueu-lo!</li>
+        <li>Si marqueu un número que no ha sortit, quedeu bloquejats 5 segons 🙈</li><li>Una fila sencera = <b>LÍNIA</b>. Tot el cartró = <b>BINGO!</b></li></ol>
+        <div class="bg-count">Comença en ${left}…</div></div>`
+    : `<div class="bn-stage"><div class="bg-num">Bola ${cur.n} de 90</div>
+        <div class="bn-ball" style="--h:${(cur.id * 37) % 360}"><span>${cur.id}</span></div>
+        <div class="bn-last">${B.played.slice(-6, -1).reverse().map((n) => `<span>${n}</span>`).join('')}</div>
+        <div class="bn-board">${Array.from({ length: 90 }, (_, i) => `<i class="${called.has(i + 1) ? 'on' : ''} ${cur.id === i + 1 ? 'cur' : ''}">${i + 1}</i>`).join('')}</div>
+        <div class="bg-ctl"><button class="btn ghost" id="bnSlow">🐢 Més lent</button><button class="btn ghost" id="bgRep">🔁 Repetir</button><button class="btn ghost" id="bnFast">🐇 Més ràpid</button><span class="muted">cada ${(B.speed / 1000).toFixed(1)} s</span></div></div>`;
+  const side = `<div class="bg-side"><h3>Jugadors ${B.line ? `<span class="chip">🎉 Línia: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+      ${S.players.map((p) => { const n = (B.counts[p.id] || []).filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b><div class="bn-prog"><i style="width:${n / 15 * 100}%"></i></div><span class="n">${n}/15</span></div>`; }).join('')}</div>`;
+  const sig = ['num', cur?.n, B.speed, JSON.stringify(B.counts), B.line, !!cur].join('|');
+  if (root._sig !== sig) {
+    root._sig = sig; root.innerHTML = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
+    root.querySelector('#bgRep')?.addEventListener('click', () => net.act('brepeat'));
+    root.querySelector('#bnSlow')?.addEventListener('click', () => net.act('bspeed', { d: -1 }));
+    root.querySelector('#bnFast')?.addEventListener('click', () => net.act('bspeed', { d: 1 }));
+    if (cur) H.SFX.ding?.();
+  } else { const c = root.querySelector('.bg-count'); if (c) c.textContent = `Comença en ${left}…`; }
+}
+
+function flash(root, txt, p, H) {
+  const el = document.createElement('div');
+  el.className = 'bg-flash';
+  el.innerHTML = `<div>${txt}</div>${p ? H.avatar(p, H.photos) + `<b>${H.esc(p.name)}</b>` : ''}`;
+  document.body.appendChild(el);
+  H.playOnce('sting'); H.confetti();
+  setTimeout(() => el.remove(), 4200);
+}

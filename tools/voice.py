@@ -36,16 +36,20 @@ if force:
     for f in os.listdir(out):
         if f.endswith('.mp3'): os.remove(os.path.join(out, f))
 NORMAL = 'highpass=f=60,acompressor=threshold=-20dB:ratio=2.5:attack=5:release=80,loudnorm=I=-16:TP=-1.5,apad=pad_dur=0.12'
+HYPE = 'asetrate=22050*1.03,aresample=22050,highpass=f=80,equalizer=f=3000:t=q:w=1:g=2.5,acompressor=threshold=-22dB:ratio=3'
 DARK = 'asetrate=22050*0.97,aresample=22050,aecho=0.8:0.5:60:0.08,highpass=f=50,acompressor=threshold=-20dB:ratio=2.5,loudnorm=I=-16:TP=-1.5,apad=pad_dur=0.2'
 done = 0
 for h, o in texts.items():
     mp3 = f'{out}/{h}.mp3'
     if os.path.exists(mp3): continue
     t = normnum(o['t'])
-    a = synth(t, SPK, temp=0.5, rate=1.08 if o['dark'] else 1.0)
+    if o.get('hype'):  # en Coco DJ: una altra veu, més viva i ràpida
+        a = synth(t, 12, temp=0.6, rate=0.92)
+    else:
+        a = synth(t, SPK, temp=0.5, rate=1.08 if o['dark'] else 1.0)
     a = np.concatenate([np.zeros(3000), a])  # silenci inicial: evita que es mengi la primera síl·laba
     pcm = (np.clip(a, -1, 1) * 32767).astype('<i2').tobytes()
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', '22050', '-ac', '1', '-i', 'pipe:0', '-af', DARK if o['dark'] else NORMAL, '-ac', '1', '-b:a', '64k', mp3], input=pcm, check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', '22050', '-ac', '1', '-i', 'pipe:0', '-af', DARK if o['dark'] else (HYPE if o.get('hype') else NORMAL), '-ac', '1', '-b:a', '64k', mp3], input=pcm, check=True)
     level(mp3)  # iguala el volum de la parla entre clips
     done += 1
     if done % 20 == 0: print(done, flush=True)
