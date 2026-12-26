@@ -1,6 +1,7 @@
-// Karaoke a la tele: escenari amb focus, vídeo oficial de YouTube gran, votacions amb estrelles i marcador
-import { VIDEO } from '../shared/videos.js';
-import { LANGS, LANG_TAG, fmt, starsHTML } from './karaoke-data.js';
+// Karaoke a la tele: escenari amb focus, vídeo de KARAOKE de YouTube a pantalla completa (música sense veu + lletra),
+// votacions amb estrelles i marcador
+import { KSONG } from './karaoke-songs.js';
+import { LANGS, LANG_TAG, fmt, starsHTML, songSub } from './karaoke-data.js';
 
 export const tick = true;
 let built = '', mainKey = '', sideKey = '', lastStep = '', lastSec = -1, lastClaps = 0, revealT = [];
@@ -9,7 +10,7 @@ let built = '', mainKey = '', sideKey = '', lastStep = '', lastSec = -1, lastCla
 const YT_API_MS = 9000;   // si l'API de YouTube no arriba en 9 s, es canta sense vídeo
 const YT_LOAD_MS = 10000; // si el vídeo no comença a carregar en 10 s, es prova el de recanvi
 let yt = null, ytKey = '', ytAlt = false, ytDead = false, ytReady = false, ytStarted = false, ytEnded = false;
-let ytStartSec = 25, ytAttemptAt = 0, ytPaused = false, ytSaidDead = '', ytApi = null;
+let ytAttemptAt = 0, ytPaused = false, ytSaidDead = '', ytNoVid = '', ytApi = null;
 let cur = { s: null, ctx: null }; // últim estat, per als callbacks del reproductor
 
 function loadYT() {
@@ -50,29 +51,30 @@ async function ytLoad(key, vid) {
   try {
     yt = new window.YT.Player(div, {
       width: '100%', height: '100%', videoId: vid,
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0 },
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0 },
       events: {
-        onReady: (e) => { if (key !== ytKey) return; try { e.target.mute(); e.target.playVideo(); } catch {} },
+        onReady: (e) => { if (key !== ytKey) return; try { e.target.mute(); e.target.playVideo(); } catch {} noCaptions(); },
         onStateChange: (e) => ytState(e, key),
         onError: (e) => { console.warn('karaoke YT error', e?.data); ytFail(key); },
       },
     });
   } catch (e) { ytFail(key); }
 }
+// sense subtítols automàtics de YouTube (YouTube els activa sol quan el vídeo comença sense so): taparien la lletra del karaoke
+function noCaptions() { try { yt?.unloadModule?.('captions'); yt?.unloadModule?.('cc'); } catch {} }
 function ytState(e, key) {
   if (key !== ytKey || !yt) return;
+  if (e.data === 1) noCaptions();
   if (e.data === 1 && !ytReady) {
-    // primer cop que es reprodueix: ja sabem quant dura → triem on començar (saltant la intro, sense passar-nos del final)
-    const d = yt.getDuration?.() || 0;
-    ytStartSec = d > 0 ? Math.max(0, Math.min(25, d - 80)) : 25;
+    // primer cop que es reprodueix: es deixa preparat al principi (els karaokes tenen compte enrere) fins que toqui cantar
     ytReady = true;
     const S = step();
-    if (S.k !== 'sing' || nowMs() < S.startAt) { try { yt.seekTo(ytStartSec, true); yt.pauseVideo(); } catch {} }
+    if (S.k !== 'sing' || nowMs() < S.startAt) { try { yt.seekTo(0, true); yt.pauseVideo(); } catch {} }
     else ytGo();
     paint();
   }
   if (e.data === 0 && ytStarted && !ytEnded) {
-    // el vídeo s'ha acabat abans dels 75 s: la tele ho diu al servidor (si ho accepta) i es mostra l'escenari
+    // el vídeo de karaoke s'ha acabat: la tele ho diu al servidor i es passa a votar
     ytEnded = true;
     const S = step();
     if (S.k === 'sing') cur.ctx?.act('ended', { id: S.id });
@@ -82,14 +84,18 @@ function ytState(e, key) {
 function ytGo() {
   const S = step();
   if (!yt || !ytReady || ytStarted || S.k !== 'sing' || cur.s?.paused) return;
-  const late = (nowMs() - S.startAt) / 1000;
-  try { yt.seekTo(ytStartSec + (late > 2 ? late : 0), true); yt.unMute(); yt.setVolume(100); yt.playVideo(); } catch {}
+  // sempre des del principi: el vídeo de karaoke porta el compte enrere i la lletra sincronitzada
+  try { yt.seekTo(0, true); yt.unMute(); yt.setVolume(100); yt.playVideo(); } catch {}
+  noCaptions(); setTimeout(noCaptions, 1500);
   ytStarted = true; ytPaused = false;
+  // es canta fins que s'acaba el vídeo (el servidor ho limita a 4 minuts)
+  const d = yt.getDuration?.() || 0;
+  if (d > 5) cur.ctx?.act('left', { id: S.id, ms: Math.round(d * 1000) });
   paint();
 }
 function ytFail(key) {
   if (key !== ytKey || ytDead) return;
-  const v = VIDEO[step().song];
+  const v = KSONG[step().song];
   if (!ytAlt && v?.alt) { ytAlt = true; ytLoad(key, v.alt); return; }
   ytDead = true; ytDestroy(); paint();
 }
@@ -107,14 +113,16 @@ function paint() {
     if (nv.textContent !== t) nv.textContent = t;
   }
   if (S.k === 'sing' && ytDead && ytSaidDead !== ytKey) { ytSaidDead = ytKey; cur.ctx?.say('Cantem sense vídeo!'); }
+  // sense vídeo no cal esperar 4 minuts: el servidor escurça el temps
+  if (S.k === 'sing' && ytDead && ytNoVid !== S.id && !cur.s?.paused) { ytNoVid = S.id; cur.ctx?.act('novid', { id: S.id }); }
 }
 function ytControl(s) {
   const G = s.party, S = G.step;
-  const want = (S.k === 'ready' || S.k === 'sing') && VIDEO[S.song] ? `${s.games}|${S.n}|${S.song}` : '';
+  const want = (S.k === 'ready' || S.k === 'sing') && KSONG[S.song] ? `${s.games}|${S.n}|${S.song}` : '';
   if (want !== ytKey) {
     ytKey = want; ytAlt = false; ytDead = false; ytReady = false; ytStarted = false; ytEnded = false;
     ytDestroy();
-    if (want) ytLoad(want, VIDEO[S.song].yt);
+    if (want) ytLoad(want, KSONG[S.song].yt);
   }
   if (!want) return paint();
   // vigilant: si no arrenca, vídeo de recanvi i després sense vídeo
@@ -144,7 +152,7 @@ function shell() {
     </div>
     <aside class="kk-side" id="kkSide"></aside></div>`;
 }
-const songHTML = (ctx, id, cls = '') => { const v = VIDEO[id]; return v ? `<div class="kk-song ${cls} ${v.title.length > 24 ? 'long2' : v.title.length > 14 ? 'long' : ''}"><div class="kk-ti title-font">${ctx.esc(v.title)}</div><div class="kk-ar">${ctx.esc(v.artist)} · ${v.year}</div></div>` : ''; };
+const songHTML = (ctx, id, cls = '') => { const v = KSONG[id]; return v ? `<div class="kk-song ${cls} ${v.title.length > 24 ? 'long2' : v.title.length > 14 ? 'long' : ''}"><div class="kk-ti title-font">${ctx.esc(v.title)}</div><div class="kk-ar">${ctx.esc(songSub(v))}</div></div>` : ''; };
 const cd = (end) => `<span class="kk-cd" data-end="${end}"></span>`;
 const skipBtn = '<button class="kk-skip" data-kkskip>⏭️ Saltar</button>';
 
@@ -158,19 +166,19 @@ function sideHTML(s, ctx) {
 }
 
 function mainHTML(s, ctx) {
-  const G = s.party, S = G.step, t = ctx.team(S.team), v = VIDEO[S.song];
+  const G = s.party, S = G.step, t = ctx.team(S.team), v = KSONG[S.song];
   switch (S.k) {
     case 'intro': {
       const first = G.queue.filter((q) => q.round === 1).map((q) => ctx.team(q.team));
       return `<div class="kk-pane kk-intro"><div class="kk-mic">🎤</div><h1 class="title-font gold">Karaoke!</h1>
-        <ul class="kk-rules"><li>🎶 Cada ${G.teamMode === 'parelles' ? 'parella' : 'jugador'} tria un videoclip al mòbil i el canta amb la tele.</li>
+        <ul class="kk-rules"><li>🎶 Cada ${G.teamMode === 'parelles' ? 'parella' : 'jugador'} tria una cançó al mòbil.</li><li>📺 A la tele surt el karaoke: música sense veu i la lletra. A cantar!</li>
           ${G.teams.length > 1 ? `<li>⭐ Els altres puntuen l'actuació d'1 a 5 estrelles des del mòbil.</li>
           <li>🏆 Guanya qui sumi més estrelles${G.rounds > 1 ? ` en ${G.rounds} rondes` : ''}.</li>` : `<li>👏 Després de cada cançó, la sala aplaudeix: piqueu 👏 al mòbil!</li><li>🎤 ${G.rounds} cançons per escalfar la veu.</li>`}</ul>
         <div class="kk-order"><small>Ordre</small>${first.map((x, i) => `<span class="kk-ord">${i + 1}. ${ctx.teamChip(x)}</span>`).join('')}</div></div>`;
     }
     case 'choose':
       return `<div class="kk-pane">${skipBtn}<div class="kk-kick">Torn de</div>${ctx.teamChip(t)}<h2 class="kk-h">està triant la cançó al mòbil… ${cd(S.endsAt)}</h2>
-        <div class="kk-opts">${S.opts.map((id) => { const o = VIDEO[id]; return `<div class="kk-opt"><span class="kk-tag ${o.lang}">${LANG_TAG[o.lang] || ''}</span><b>${ctx.esc(o.title)}</b><small>${ctx.esc(o.artist)} · ${o.year}</small></div>`; }).join('')}</div>
+        <div class="kk-opts">${S.opts.map((id) => { const o = KSONG[id]; return o ? `<div class="kk-opt"><span class="kk-tag ${o.lang}">${LANG_TAG[o.lang] || ''}</span><b>${ctx.esc(o.title)}</b><small>${ctx.esc(songSub(o))}</small></div>` : ''; }).join('')}</div>
         ${S.rerolled ? '<p class="kk-note">🔀 Han demanat unes altres cançons!</p>' : ''}</div>`;
     case 'ready':
       return `<div class="kk-pane kk-ready">${skipBtn}<div class="kk-kick">${S.auto ? '🎲 Cançó a l\'atzar per a' : 'Prepareu-vos'}</div>${ctx.teamChip(t)}
@@ -254,12 +262,13 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
     if (sk !== sideKey) { sideKey = sk; root.querySelector('#kkSide').innerHTML = sk; }
     if (S.id !== lastStep) { const first = !lastStep; lastStep = S.id; if (!first || S.k !== 'reveal' || now < S.endsAt - KK_REV_LATE) onStep(s, ctx, S); }
     // vídeo: títol i rètol de qui canta
-    const t = ctx.team(S.team), v = VIDEO[S.song];
+    const t = ctx.team(S.team), v = KSONG[S.song];
     if (S.k === 'ready' || S.k === 'sing') {
       const ns = root.querySelector('#kkNoVidSong'), ov = root.querySelector('#kkOv');
-      const nsh = v ? `<div class="title-font ${v.title.length > 24 ? 'long2' : v.title.length > 14 ? 'long' : ''}">${ctx.esc(v.title)}</div><small>${ctx.esc(v.artist)} · ${v.year}</small>` : '';
+      const nsh = v ? `<div class="title-font ${v.title.length > 24 ? 'long2' : v.title.length > 14 ? 'long' : ''}">${ctx.esc(v.title)}</div><small>${ctx.esc(songSub(v))}</small>` : '';
       if (ns._k !== nsh) { ns._k = nsh; ns.innerHTML = nsh; }
-      const ovh = `${ctx.teamChip(t)}<span class="kk-canta">🎤 Canta!</span><span class="kk-ovs">${v ? `${ctx.esc(v.title)} · ${ctx.esc(v.artist)}` : ''}</span><span class="kk-ovt"><span class="kk-cd" data-end="${S.endsAt}"></span> s</span><div class="kk-bar"><i id="kkBar"></i></div>`;
+      // rètol petit a dalt a l'esquerra: la lletra del karaoke sol anar al mig i a baix
+      const ovh = `<div class="kk-ovr">${ctx.teamChip(t)}<span class="kk-canta">🎤</span><span class="kk-ovt" id="kkLeft"></span></div><div class="kk-bar"><i id="kkBar"></i></div>`;
       if (ov._k !== ovh) { ov._k = ovh; ov.innerHTML = ovh; }
       const sb = root.querySelector('#kkSkipV');
       sb.onclick = () => { ctx.SFX.blip(); ctx.act('skip', { id: step().id }); };
@@ -278,6 +287,8 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
   if (S.k === 'sing') {
     const b = root.querySelector('#kkBar');
     if (b) b.style.width = Math.min(100, Math.max(0, ((now - S.startAt) / (S.endsAt - S.startAt)) * 100)).toFixed(1) + '%';
+    const l = root.querySelector('#kkLeft');
+    if (l) { const sec = Math.max(0, Math.ceil((S.endsAt - now) / 1000)), txt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; if (l.textContent !== txt) l.textContent = txt; }
   }
   if (S.k === 'applause') {
     const pct = Math.min(100, 35 + (S.claps || 0) * 3);
@@ -303,5 +314,5 @@ export function overBody(s, ctx) {
   const G = s.party;
   const rank = [...G.teams].sort((a, b) => G.score[b.id] - G.score[a.id]);
   const solo = G.perfs.every((p) => p.applause != null);
-  return `<div class="pt-rank kk-final">${rank.map((t, i) => `<div style="--tc:${t.color}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}<small>${G.perfs.filter((p) => p.team === t.id).map((p) => `🎵 ${ctx.esc(VIDEO[p.song]?.title || '')} ${p.applause != null ? `👏 ${p.applause}%` : `⭐ ${fmt(p.avg)}`}`).join(' · ')}</small></b><em>${solo ? '👏' : `${fmt(G.score[t.id])} ⭐`}</em></div>`).join('')}</div>`;
+  return `<div class="pt-rank kk-final">${rank.map((t, i) => `<div style="--tc:${t.color}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}<small>${G.perfs.filter((p) => p.team === t.id).map((p) => `🎵 ${ctx.esc(KSONG[p.song]?.title || '')} ${p.applause != null ? `👏 ${p.applause}%` : `⭐ ${fmt(p.avg)}`}`).join(' · ')}</small></b><em>${solo ? '👏' : `${fmt(G.score[t.id])} ⭐`}</em></div>`).join('')}</div>`;
 }

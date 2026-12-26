@@ -4,9 +4,10 @@ import * as parchis from './parchis-tv.js';
 import * as oca from './oca-tv.js';
 import * as karaoke from './karaoke-tv.js';
 import * as dibuix from './dibuix-tv.js';
+import * as mimica from './mimica-tv.js';
 
 export { PARTY_INFO };
-const MODS = { parchis, oca, karaoke, dibuix };
+const MODS = { parchis, oca, karaoke, dibuix, mimica };
 let lastKind = null;
 
 // ctx: tot el que necessita un joc a la tele

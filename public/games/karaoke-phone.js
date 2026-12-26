@@ -1,10 +1,10 @@
 // Karaoke al mòbil: triar cançó, "estàs cantant", votar amb estrelles i aplaudir
-import { VIDEO } from '../shared/videos.js';
-import { LANG_TAG, fmt, starsHTML } from './karaoke-data.js';
+import { KSONG } from './karaoke-songs.js';
+import { LANG_TAG, fmt, starsHTML, songSub } from './karaoke-data.js';
 
 let clapN = 0, clapT = null;
 const cd = (end) => `<b class="cd" data-end="${end}"></b>`;
-const song = (ctx, id) => { const v = VIDEO[id]; return v ? `<div class="kkp-song"><b>${ctx.esc(v.title)}</b><small>${ctx.esc(v.artist)} · ${v.year}</small></div>` : ''; };
+const song = (ctx, id) => { const v = KSONG[id]; return v ? `<div class="kkp-song"><b>${ctx.esc(v.title)}</b><small>${ctx.esc(songSub(v))}</small></div>` : ''; };
 
 export function view(S, ctx) {
   const G = S.party, St = G.step, me = ctx.myTeam;
@@ -21,14 +21,14 @@ export function view(S, ctx) {
     case 'choose':
       if (!mine) return wait(`<b>${ctx.esc(t?.name || '')}</b> està triant la cançó… 🎶`, 'Després us tocarà votar ⭐');
       return `${head}<div class="kkp-title">${plural ? 'Trieu la vostra cançó' : 'Tria la teva cançó'} 🎶</div><p class="center muted">${plural ? 'Teniu' : 'Tens'} ${cd(St.endsAt)} s · si no, en triem una a l'atzar</p>
-        ${St.opts.map((id) => { const v = VIDEO[id]; return `<button class="btn kkp-opt" data-kk="pick" data-song="${id}"><span class="kkp-tag ${v.lang}">${LANG_TAG[v.lang] || ''}</span><b>${ctx.esc(v.title)}</b><small>${ctx.esc(v.artist)} · ${v.year}</small></button>`; }).join('')}
+        ${St.opts.map((id) => { const v = KSONG[id]; return v ? `<button class="btn kkp-opt" data-kk="pick" data-song="${id}"><span class="kkp-tag ${v.lang}">${LANG_TAG[v.lang] || ''}</span><b>${ctx.esc(v.title)}</b><small>${ctx.esc(songSub(v))}</small></button>` : ''; }).join('')}
         ${St.rerolled ? '' : '<button class="btn ghost kkp-re" data-kk="reroll">🔀 Unes altres</button>'}`;
     case 'ready':
       if (!mine) return wait(`Ara canta <b>${ctx.esc(t?.name || '')}</b> 🎤`, 'Escolta bé: després votaràs ⭐');
-      return `${head}<div class="panel center kkp-sing"><div class="kkp-emo">🎙️</div><h2>${plural ? 'Prepareu-vos!' : 'Prepara\'t!'}</h2>${song(ctx, St.song)}<p class="muted">${plural ? 'Mireu la tele i canteu' : 'Mira la tele i canta'} amb el vídeo!</p></div>`;
+      return `${head}<div class="panel center kkp-sing"><div class="kkp-emo">🎙️</div><h2>${plural ? 'Prepareu-vos!' : 'Prepara\'t!'}</h2>${song(ctx, St.song)}<p class="muted">A la tele sortirà la lletra i la música sense veu. ${plural ? 'Mireu' : 'Mira'} el compte enrere!</p></div>`;
     case 'sing':
       if (!mine) return wait(`Està cantant <b>${ctx.esc(t?.name || '')}</b> 🎤`, 'Escolta bé i prepara les estrelles ⭐');
-      return `${head}<div class="panel center kkp-sing on"><div class="kkp-emo kkp-bounce">🎤</div><h2>${plural ? 'Esteu' : 'Estàs'} cantant!</h2>${song(ctx, St.song)}<p class="muted">${plural ? 'Canteu' : 'Canta'} amb la tele · ${cd(St.endsAt)} s</p></div>
+      return `${head}<div class="panel center kkp-sing on"><div class="kkp-emo kkp-bounce">🎤</div><h2>${plural ? 'Esteu' : 'Estàs'} cantant!</h2>${song(ctx, St.song)}<p class="muted">${plural ? 'Llegiu' : 'Llegeix'} la lletra a la tele 📺</p></div>
         <button class="btn green big-btn" data-kk="done">✋ ${plural ? 'Ja hem acabat' : 'Ja he acabat'}</button>`;
     case 'vote': {
       if (mine) return wait(plural ? 'Els altres us estan votant… 🤞' : "Els altres t'estan votant… 🤞", `Falten ${cd(St.endsAt)} s`);

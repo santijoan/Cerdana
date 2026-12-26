@@ -1,11 +1,12 @@
-// Karaoke (servidor). Cada equip (jugador o parella) tria un videoclip, el canta i els altres el puntuen d'1 a 5 estrelles.
+// Karaoke (servidor). Cada equip (jugador o parella) tria una cançó, la canta amb un vídeo de karaoke (música sense veu + lletra)
+// i els altres el puntuen d'1 a 5 estrelles.
 // Els vots es guarden amb clau pid+'#' perquè cap clau acabi en "At" (el despausat mou els camps …At).
 // Fases (G.step.k): intro → choose → ready → sing → vote | applause → reveal → (següent equip) … → partyOver
-import { VIDEOS } from '../../public/shared/videos.js';
+import { KSONGS } from '../../public/games/karaoke-songs.js';
 import { ok, err } from '../party.js';
 
 export const LIMITS = { min: 1, max: 12 };
-export const KK = { INTRO_MS: 7000, CHOOSE_MS: 20000, CHOOSE_OFF_MS: 5000, READY_MS: 5000, SING_MS: 75000, VOTE_MS: 15000, APPLAUSE_MS: 10000, REVEAL_MS: 7500, EARLY_MS: 1500 };
+export const KK = { INTRO_MS: 7000, CHOOSE_MS: 20000, CHOOSE_OFF_MS: 5000, READY_MS: 5000, SING_MS: 240000, NOVID_MS: 90000, VOTE_MS: 15000, APPLAUSE_MS: 10000, REVEAL_MS: 7500, EARLY_MS: 1500 };
 
 const rid = () => Math.random().toString(36).slice(2, 9);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -15,10 +16,11 @@ const teamOn = (st, t) => t.pids.some((id) => isOn(st, id));
 const T = (G, id) => G.teams.find((t) => t.id === id);
 
 // 4 cançons que encara no s'han cantat, barrejant idiomes (català, castellà, anglès…)
+// SING_MS = màxim 4 minuts; la tele avisa quan sap quant dura el vídeo (op 'left') o quan s'acaba ('ended')
 function options(G, avoid = []) {
-  let pool = VIDEOS.filter((v) => !G.used.includes(v.id) && !avoid.includes(v.id));
-  if (pool.length < 4) pool = VIDEOS.filter((v) => !G.used.includes(v.id));
-  if (pool.length < 4) pool = [...VIDEOS];
+  let pool = KSONGS.filter((v) => !G.used.includes(v.id) && !avoid.includes(v.id));
+  if (pool.length < 4) pool = KSONGS.filter((v) => !G.used.includes(v.id));
+  if (pool.length < 4) pool = [...KSONGS];
   const out = [];
   for (const lang of shuffle(['ca', 'es', 'en'])) {
     const l = pool.filter((v) => v.lang === lang && !out.includes(v.id));
@@ -182,6 +184,22 @@ export function tvAct(st, msg, now) {
   const G = st.party, S = G.step;
   if (st.phase !== 'party') return err();
   if (msg.op === 'ended') { if (S.k === 'sing' && msg.id === S.id) endSing(st, now); return ok(); }
+  // la tele ja sap quant falta perquè s'acabi el vídeo de karaoke: es canta fins al final (màxim 4 min des de l'inici)
+  if (msg.op === 'left') {
+    if (S.k !== 'sing' || msg.id !== S.id) return ok();
+    const left = Number(msg.ms);
+    if (!(left > 0 && left < 3600000)) return err('Durada no vàlida');
+    S.endsAt = Math.round(Math.min(S.startAt + KK.SING_MS, Math.max(now + 3000, now + left + 1500)));
+    st.timer = { at: S.endsAt, kind: 'party' };
+    return ok();
+  }
+  // no hi ha vídeo (YouTube no carrega): es canta sense vídeo una estona més curta
+  if (msg.op === 'novid') {
+    if (S.k !== 'sing' || msg.id !== S.id) return ok();
+    const end = Math.max(now + 15000, S.startAt + KK.NOVID_MS);
+    if (end < S.endsAt) { S.endsAt = end; st.timer = { at: S.endsAt, kind: 'party' }; }
+    return ok();
+  }
   if (msg.op === 'skip') { if (msg.id && msg.id !== S.id) return ok(); advance(st, now); return ok(); }
   return err();
 }

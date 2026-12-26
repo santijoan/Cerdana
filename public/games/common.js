@@ -4,7 +4,8 @@ import { avatar, esc, colorOf } from '../shared/client.js';
 export const PARTY_INFO = {
   parchis: { emoji: '🎲', name: 'Parxís', min: 2, max: 4, desc: 'De 2 a 4 jugadors o parelles. Cada parella comparteix color i fitxes.' },
   oca: { emoji: '🪿', name: "L'oca", min: 1, max: 8, desc: "D'oca a oca i tiro perquè em toca! Fins a 8 jugadors o parelles." },
-  karaoke: { emoji: '🎤', name: 'Karaoke', min: 1, max: 12, desc: 'Cada jugador o parella canta un videoclip i els altres el puntuen des del mòbil.' },
+  karaoke: { emoji: '🎤', name: 'Karaoke', min: 1, max: 12, desc: 'Cada jugador o parella tria una cançó i la canta amb el karaoke (lletra a la tele i música sense veu); els altres el puntuen des del mòbil.' },
+  mimica: { emoji: '🤫', name: 'Mímica', min: 2, max: 12, desc: 'Un fa mímica sense parlar i els altres endevinen. Individual o per parelles!' },
   dibuix: { emoji: '✏️', name: 'Dibuixa i endevina', min: 2, max: 12, desc: "Com el telèfon: cadascú escriu una cosa, l'altre la dibuixa, el següent l'endevina… i al final es veu la cadena!" },
 };
 

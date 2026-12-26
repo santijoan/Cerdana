@@ -46,15 +46,17 @@
 @keyframes kkPop { 0% { transform: scale(1.8); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: .85; } }
 .kk-skip { position: absolute; top: 1.6rem; right: 1.6rem; z-index: 4; font: 600 1.6rem 'Fredoka', sans-serif; padding: .6rem 1.4rem; border-radius: 99rem; border: .15rem solid #ffffff55; background: #00000066; color: #fff; cursor: pointer; opacity: .75; }
 .kk-skip:hover { opacity: 1; }
+.kk-vid .kk-skip { top: 1rem; right: 1rem; font-size: 1.3rem; padding: .4rem 1rem; opacity: .5; }
 /* vídeo */
-.kk-vid { position: absolute; left: 2rem; top: 2rem; bottom: 2rem; right: 42rem; z-index: 2; border-radius: 2.4rem; overflow: hidden; background: #000; box-shadow: 0 0 0 .4rem var(--gold), 0 2rem 6rem #000c; visibility: hidden; opacity: 0; transition: opacity .6s; }
+/* a pantalla completa (16:9 a 1080p) perquè la lletra del karaoke es llegeixi bé des del sofà */
+.kk-vid { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #000; visibility: hidden; opacity: 0; transition: opacity .6s; }
 .kk-vid.on { visibility: visible; opacity: 1; }
 /* mentre es prepara el vídeo (com al bingo): visible però transparent, perquè el navegador el deixi carregar */
 .kk-vid.load:not(.on) { visibility: visible; pointer-events: none; }
 .kk-ytbox { position: absolute; inset: 0; opacity: 0; transition: opacity .8s; }
 .kk-ytbox iframe, .kk-ytbox > div { width: 100%; height: 100%; border: 0; }
 .kk-vid.playing .kk-ytbox { opacity: 1; }
-.kk-novid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; background: radial-gradient(circle at 50% 40%, #6a1b9a, #1a0b3d 70%); padding: 2rem 2rem 12rem; }
+.kk-novid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; background: radial-gradient(circle at 50% 40%, #6a1b9a, #1a0b3d 70%); padding: 8rem 4rem 4rem; }
 .kk-nvt .title-font { font-size: 7rem; line-height: 1.05; text-shadow: 0 .3rem 1.6rem #ff3d9a; }
 .kk-nvt .title-font.long { font-size: 5.6rem; }
 .kk-nvt .title-font.long2 { font-size: 4.4rem; }
@@ -63,13 +65,14 @@
 .kk-eq { display: flex; align-items: flex-end; gap: .7rem; height: 9rem; }
 .kk-eq i { width: 1.8rem; height: var(--h); border-radius: .5rem .5rem .2rem .2rem; background: linear-gradient(0deg, #ff3d9a, #ffd166); animation: kkEq .9s ease-in-out infinite alternate; animation-delay: calc(var(--d) * -1); }
 @keyframes kkEq { 0% { height: 15%; } 100% { height: 100%; } }
-.kk-ov { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.6rem; padding: 4rem 2.4rem 1.6rem; background: linear-gradient(transparent, #000c 45%); font-size: 2rem; }
-.kk-ov .tchip { font-size: 2rem; background: #000a; }
-.kk-canta { font-size: 2.6rem; font-weight: 800; color: var(--gold); animation: kkPulse 1.2s ease-in-out infinite; }
+/* rètol petit a dalt a l'esquerra (la lletra dels karaokes va al mig i a baix) */
+.kk-ov { position: absolute; left: 1rem; top: 1rem; z-index: 3; display: flex; flex-direction: column; gap: .4rem; padding: .5rem .8rem .6rem; max-width: 34rem; border-radius: 1.2rem; background: #000000a6; font-size: 1.5rem; }
+.kk-ovr { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.kk-ov .tchip { font-size: 1.4rem; min-width: 0; overflow: hidden; }
+.kk-canta { font-size: 1.6rem; animation: kkPulse 1.2s ease-in-out infinite; }
 @keyframes kkPulse { 50% { transform: scale(1.08); } }
-.kk-ovs { flex: 1; font-size: 2rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 10rem; }
-.kk-ovt { font-size: 2.2rem; }
-.kk-bar { width: 100%; height: .9rem; border-radius: 99rem; background: #ffffff30; overflow: hidden; }
+.kk-ovt { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--gold); margin-left: auto; }
+.kk-bar { width: 100%; height: .4rem; border-radius: 99rem; background: #ffffff30; overflow: hidden; }
 .kk-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd166, #ff3d9a); transition: width .5s linear; }
 /* votació i resultat */
 .kk-st { color: #ffffff30; display: inline-block; }

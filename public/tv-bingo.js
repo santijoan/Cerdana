@@ -9,7 +9,7 @@ let pelis = false;
 const MEDIA = (id) => (pelis ? MOVIE[id] : VIDEO[id]);
 
 // ---------- reproductor de YouTube (bingo de videoclips) ----------
-let ytSkip = '', ytDead = '', flashUntil = 0;
+let ytSkip = '', ytDead = '', flashUntil = 0, ytStartedAt = 0;
 let ytFails = 0, ytTry = 0, ytTryAt = 0, ytReady = '', ytStarted = '', ytStart = 0, ytMusicAt = 0;
 let yt = null, ytKey = '', ytAlt = false, ytSeek = null, ytNet = null, ytWant = false;
 function loadYT() {
@@ -54,7 +54,7 @@ let ytClock = () => 0;
 function ytGo() {
   if (!yt || ytStarted === ytKey) return;
   if (ytDead && ytDead === ytKey) { try { yt.pauseVideo(); } catch {} return; } // ja s'ha passat a la pista: no ha de sonar d'amagat
-  ytStarted = ytKey;
+  ytStarted = ytKey; ytStartedAt = Date.now();
   const late = (Date.now() + ytClock() - ytMusicAt) / 1000;
   const off = late > 4 ? late : 0; // si només s'ha esperat que acabés de parlar en Coco, comença pel principi de la tornada
   yt.seekTo(ytStart + off, true); yt.unMute(); yt.setVolume(100); yt.playVideo();
@@ -251,7 +251,7 @@ export function renderBingo(S, H) {
       else { try { yt?.pauseVideo(); } catch {} ytBox().classList.remove('on', 'show'); }
     }
     const box = ytBox();
-    box.classList.toggle('show', !!(cur && (cur.id || (pelis && ytStarted === vk)) && S.phase === 'bingo' && ytDead !== vk));
+    box.classList.toggle('show', !!(cur && (cur.id || (pelis && ytStarted === vk && Date.now() - ytStartedAt > 2600)) && S.phase === 'bingo' && ytDead !== vk));
     box.classList.toggle('pelis', pelis); box.classList.toggle('guess', pelis && !cur?.id);
     if (ytDead && ytDead === vk) box.classList.remove('on');
     if (cur?.id && pelis) box.querySelector('.ytcap').innerHTML = `🎬 ${esc(MOVIE[cur.id].title)} (${MOVIE[cur.id].year})${MOVIE[cur.id].orig ? `<small>${esc(MOVIE[cur.id].orig)}</small>` : ''}`;

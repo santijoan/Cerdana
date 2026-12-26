@@ -511,3 +511,5 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 .pl-y { font-size: .6em; opacity: .8; }
 .pl-orig { font-size: 1.6rem; opacity: .75; font-style: italic; }
 #ytwrap.pelis.guess .ytcap { display: none; }
+/* pel·lícules: el reproductor s'amplia una mica perquè no es vegi la barra del títol de YouTube ni el logotip */
+#ytwrap.pelis #ytp, #ytwrap.pelis iframe { transform: scale(1.22); transform-origin: 50% 50%; }

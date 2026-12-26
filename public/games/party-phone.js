@@ -4,8 +4,9 @@ import * as parchis from './parchis-phone.js';
 import * as oca from './oca-phone.js';
 import * as karaoke from './karaoke-phone.js';
 import * as dibuix from './dibuix-phone.js';
+import * as mimica from './mimica-phone.js';
 
-const MODS = { parchis, oca, karaoke, dibuix };
+const MODS = { parchis, oca, karaoke, dibuix, mimica };
 
 function ctxFor(S, PH) {
   const pid = PH.pid;
