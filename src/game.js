@@ -1,5 +1,6 @@
 import { VIDEOS, VIDEO_INTRO_MS, VIDEO_SONG_MS, VIDEO_REVEAL_MS, VIDEO_ROUND } from '../public/shared/videos.js';
 import { SONGS, BINGO_SONG_MS, BINGO_REVEAL_MS } from '../public/shared/songs.js';
+import { MOVIES, MOVIE_INTRO_MS, MOVIE_CLIP_MS, MOVIE_REVEAL_MS, MOVIE_ROUND } from '../public/shared/movies.js';
 import { TRIVIA_GEN } from '../public/shared/trivia-extra.js';
 import { isParty, startParty, partyAct, partyTvAct, partyTimer, shiftParty, partyPublic, partyPrivate } from './party.js';
 // Lògica del joc (pura, sense dependències de Cloudflare)
@@ -162,7 +163,7 @@ export function handle(st, from, msg, now = Date.now()) {
     }
     case 'setMode': {
       if (from.role !== 'tv' || st.phase !== 'lobby') return err();
-      st.mode = ['bingo', 'videos', 'numeros', 'trivial'].includes(msg.mode) || isParty(msg.mode) ? msg.mode : 'misteri';
+      st.mode = ['bingo', 'videos', 'pelis', 'numeros', 'trivial'].includes(msg.mode) || isParty(msg.mode) ? msg.mode : 'misteri';
       return ok();
     }
     case 'setTeams': {
@@ -214,6 +215,7 @@ export function handle(st, from, msg, now = Date.now()) {
       if (st.phase !== 'lobby') return err('Ja ha començat');
       if (st.players.length < (st.mode === 'misteri' || !st.mode ? 2 : 1)) return err('Calen almenys 2 jugadors');
       if ((st.mode === 'misteri' || !st.mode) && st.players.some((p) => p.guest)) return err("Els invitats juguen a tots els jocs menys al Misteri, on només hi juga la família: treu els invitats o tria un altre joc.");
+      if (st.mode === 'pelis') { startBingo(st, now, false, true, Array.isArray(msg.seen) ? msg.seen.slice(-200) : []); return ok(); } // (des del mòbil no arriba la memòria de la tele: llavors, només la de la sala)
       if (st.mode === 'bingo' || st.mode === 'numeros' || st.mode === 'videos') { startBingo(st, now, st.mode === 'numeros', st.mode === 'videos'); return ok(); }
       if (st.mode === 'trivial') { startQuiz(st, now, msg.seen); return ok(); }
       if (isParty(st.mode)) return startParty(st, now);
@@ -740,16 +742,23 @@ function ticket() {
   }
   return cells;
 }
-function startBingo(st, now, num = false, video = false) {
-  let ids = num ? Array.from({ length: 90 }, (_, i) => i + 1) : (video ? VIDEOS : SONGS).map((x) => x.id);
-  if (video) { // cada ronda, 30 cançons que encara no hagin sonat (quan s'acaben, es torna a començar)
+function startBingo(st, now, num = false, video = false, pelisSeen = null) {
+  const pelis = Array.isArray(pelisSeen);
+  let ids = num ? Array.from({ length: 90 }, (_, i) => i + 1) : (pelis ? MOVIES : video ? VIDEOS : SONGS).map((x) => x.id);
+  if (pelis) { // 30 pel·lícules que no hagin sortit (memòria de la tele + de la sala); quan s'acaben, primer les més antigues
+    const seen = [...new Set([...pelisSeen.map(String).filter((id) => ids.includes(id)), ...(st.pelUsed || [])])];
+    const fresh = shuffle(ids.filter((id) => !seen.includes(id)));
+    const pick = [...fresh, ...seen.filter((id) => ids.includes(id))].slice(0, MOVIE_ROUND);
+    st.pelUsed = [...seen.filter((id) => !pick.includes(id)), ...pick].slice(-ids.length + 1);
+    ids = pick;
+  } else if (video) { // cada ronda, 30 cançons que encara no hagin sonat (quan s'acaben, es torna a començar)
     let fresh = ids.filter((id) => !(st.vidUsed || []).includes(id));
     if (fresh.length < VIDEO_ROUND) { st.vidUsed = []; fresh = ids; }
     ids = shuffle(fresh).slice(0, VIDEO_ROUND);
     st.vidUsed = [...(st.vidUsed || []), ...ids];
   }
   st.phase = 'bingo'; st.games = (st.games || 0) + 1;
-  st.bingo = { num, video, introMs: video ? VIDEO_INTRO_MS : 0, songMs: video ? VIDEO_SONG_MS : BINGO_SONG_MS, revealMs: video ? VIDEO_REVEAL_MS : BINGO_REVEAL_MS, speed: 7000, order: shuffle([...ids]), idx: -1, played: [], cur: null, cards: {}, marks: {}, lock: {}, line: null, winner: null, startAt: now + 9000 };
+  st.bingo = { num, video, pelis, introMs: pelis ? MOVIE_INTRO_MS : video ? VIDEO_INTRO_MS : 0, songMs: pelis ? MOVIE_CLIP_MS : video ? VIDEO_SONG_MS : BINGO_SONG_MS, revealMs: pelis ? MOVIE_REVEAL_MS : video ? VIDEO_REVEAL_MS : BINGO_REVEAL_MS, speed: 7000, order: shuffle([...ids]), idx: -1, played: [], cur: null, cards: {}, marks: {}, lock: {}, line: null, winner: null, startAt: now + 9000 };
   for (const p of st.players) {
     st.bingo.cards[p.id] = num ? ticket() : shuffle([...ids]).slice(0, 12);
     st.bingo.marks[p.id] = Array(num ? 27 : 12).fill(false);
@@ -772,7 +781,7 @@ function bingoNext(st, now) {
   if (B.num) { B.cur = { id, n: B.idx + 1, startAt: now, nextAt: now + B.speed, revealed: true, rep: 0 }; st.timer = { at: B.cur.nextAt, kind: 'bingoNext' }; return; }
   const sm = B.songMs || BINGO_SONG_MS, rm = B.revealMs || BINGO_REVEAL_MS;
   const im = B.introMs || 0;
-  const party = !!B.video && (B.idx + 1) % 5 === 0; // moment de ball: el videoclip s'allarga
+  const party = !!B.video && !B.pelis && (B.idx + 1) % 5 === 0; // moment de ball: el videoclip s'allarga
   B.cur = { id, n: B.idx + 1, party, startAt: now, musicAt: now + im, revealAt: now + im + sm, nextAt: now + im + sm + rm + (party ? 25000 : 0), revealed: false, rep: 0 };
   st.timer = { at: B.cur.revealAt, kind: 'bingoReveal' };
 }
@@ -884,7 +893,7 @@ function quizPublic(st) {
 function bingoPublic(st) {
   const B = st.bingo; if (!B) return null;
   const cur = B.cur ? { ...B.cur, id: B.cur.revealed ? B.cur.id : null, audio: B.cur.id } : null;
-  return { video: !!B.video, songMs: B.songMs || BINGO_SONG_MS, winners: B.winners || (B.winner ? [B.winner] : []), lines: B.lines || (B.line ? [B.line] : []), num: !!B.num, speed: B.speed, idx: B.idx, total: B.order.length, played: B.played.filter((id) => !B.cur || id !== B.cur.id || B.cur.revealed), cur, line: B.line, winner: B.winner, byMarks: !!B.byMarks, startAt: B.startAt,
+  return { video: !!B.video, pelis: !!B.pelis, pelUsed: B.pelis ? st.pelUsed || [] : undefined, songMs: B.songMs || BINGO_SONG_MS, winners: B.winners || (B.winner ? [B.winner] : []), lines: B.lines || (B.line ? [B.line] : []), num: !!B.num, speed: B.speed, idx: B.idx, total: B.order.length, played: B.played.filter((id) => !B.cur || id !== B.cur.id || B.cur.revealed), cur, line: B.line, winner: B.winner, byMarks: !!B.byMarks, startAt: B.startAt,
     counts: Object.fromEntries(Object.entries(B.marks).map(([k, v]) => [k, v.map((x) => (x ? 1 : 0))])) };
 }
 export function publicView(st) {

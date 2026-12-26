@@ -185,19 +185,20 @@ function bingoView() {
   if (S.phase === 'bingoOver') {
     const w = P(B.winner);
     return `<div class="center"><div class="big-emoji">${B.winner === pid ? '🏆' : '🎶'}</div><h1>${B.winner === pid ? 'Has guanyat el bingo!' : w ? `Ha guanyat ${esc(w.name)}!` : 'Fi del bingo'}</h1>
-      <p class="muted">Has marcat ${my.marks.filter(Boolean).length} de ${B.num ? '15 números' : '12 cançons'}</p></div>`;
+      <p class="muted">Has marcat ${my.marks.filter(Boolean).length} de ${B.num ? '15 números' : B.pelis ? '12 pel·lícules' : '12 cançons'}</p></div>`;
   }
   if (B.num) return numView(B, my);
   const locked = my.lock > Date.now() + clockOffset;
   if (locked) { clearTimeout(bingoView._t); bingoView._t = setTimeout(() => { lastKey = ''; render(S); }, my.lock - (Date.now() + clockOffset) + 150); }
   const cur = B.cur;
-  const head = !cur ? '<p class="center muted">Mira la tele: aviat comença la primera cançó 🎵</p>'
-    : cur.id ? `<p class="center">Ha sonat: <b>${SONG[cur.id].emoji} ${esc(SONG[cur.id].title)}</b></p>`
+  const head = !cur ? (B.pelis ? '<p class="center muted">Mira la tele: aviat comença la primera pel·lícula 🍿</p>' : '<p class="center muted">Mira la tele: aviat comença la primera cançó 🎵</p>')
+    : cur.id ? `<p class="center">${B.pelis ? 'Era' : 'Ha sonat'}: <b>${SONG[cur.id].emoji} ${esc(SONG[cur.id].title)}</b></p>`
+    : B.pelis ? `<p class="center"><b>🍿 Pel·lícula ${cur.n}…</b> La tens al cartró?</p>`
     : `<p class="center"><b>🎧 Sona la cançó ${cur.n}…</b> La tens al cartró?</p>`;
-  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">🎵 El teu cartró</h2>${head}
+  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">${B.pelis ? '🍿' : '🎵'} El teu cartró</h2>${head}
       ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila o columna = LÍNIA · Totes = BINGO · Si no la marques, es marca sola</div>'}</div>
-    ${locked ? '<p class="center" style="color:#ff8a7e"><b>🙈 Aquesta encara no havia sonat! Espera 5 segons…</b></p>' : ''}
-    <div class="bingo-card ${locked ? 'locked' : ''}">${my.card.map((id, i) => `<button class="bcell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}"><span class="e">${SONG[id].emoji}</span><span class="t">${esc(SONG[id].title)}</span>${SONG[id].artist ? `<small class="ar">${esc(SONG[id].artist)}</small>` : ''}${my.marks[i] ? '<span class="stamp">✔</span>' : ''}</button>`).join('')}</div>`;
+    ${locked ? `<p class="center" style="color:#ff8a7e"><b>🙈 Aquesta encara no ${B.pelis ? 'havia sortit' : 'havia sonat'}! Espera 5 segons…</b></p>` : ''}
+    <div class="bingo-card ${locked ? 'locked' : ''}">${my.card.map((id, i) => `<button class="bcell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}"><span class="e">${SONG[id].emoji}</span><span class="t${/[^\s(]{11,}/.test(SONG[id].title) ? ' lw' : ''}">${esc(SONG[id].title)}</span>${SONG[id].artist ? `<small class="ar">${esc(SONG[id].artist)}</small>` : ''}${my.marks[i] ? '<span class="stamp">✔</span>' : ''}</button>`).join('')}</div>`;
 }
 
 function lobbyView() {

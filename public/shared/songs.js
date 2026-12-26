@@ -1,3 +1,4 @@
+import { MOVIES, firstEmoji } from './movies.js';
 import { VIDEOS, vHintText } from './videos.js';
 // Cançons del bingo musical (àudio a /audio/bingo/<id>.mp3)
 export const SONGS = [
@@ -52,5 +53,5 @@ export const SONGS = [
   { id: 'venceslau', hint: 'Un bon rei que surt a la neu 👑', title: 'Good King Wenceslas', emoji: '👑' },
   { id: 'pessebre', hint: 'Un nen petit dormint en una menjadora', title: 'Away in a Manger', emoji: '🐑' },
 ];
-export const SONG = Object.fromEntries([...SONGS.map((s) => [s.id, s]), ...VIDEOS.map((v) => [v.id, { id: v.id, title: v.title, artist: v.artist, emoji: { es: '💃', ca: '💛', en: '🎸', ko: '🕺' }[v.lang] || '🎤', hint: vHintText(v) }])]);
+export const SONG = Object.fromEntries([...MOVIES.map((m) => [m.id, { id: m.id, title: m.title, artist: String(m.year), emoji: firstEmoji(m.emoji), hint: m.scene, movie: true }]), ...SONGS.map((s) => [s.id, s]), ...VIDEOS.map((v) => [v.id, { id: v.id, title: v.title, artist: v.artist, emoji: { es: '💃', ca: '💛', en: '🎸', ko: '🕺' }[v.lang] || '🎤', hint: vHintText(v) }])]);
 export const BINGO_SONG_MS = 18000, BINGO_REVEAL_MS = 5000;

@@ -98,7 +98,7 @@ function render(prev, force = false) {
   if (s.phase === 'lobby') { show('s-lobby'); renderLobby(prev); }
   else if (s.phase === 'intro') { show('s-intro'); renderIntro(prev); }
   else if (s.phase === 'turn') { show('s-game'); renderGame(prev, force); }
-  else if (s.phase === 'bingo' || s.phase === 'bingoOver') { show('s-bingo'); renderBingo(s, BH); }
+  else if (s.phase === 'bingo' || s.phase === 'bingoOver') { show('s-bingo'); renderBingo(s, BH); if (s.bingo?.pelUsed?.length) try { localStorage.pelisSeen = JSON.stringify(s.bingo.pelUsed); } catch {} }
   else if (s.phase === 'quiz' || s.phase === 'quizOver') { show('s-quiz'); renderQuiz(s, BH); if (s.quiz?.seen?.length) try { localStorage.quizSeen = JSON.stringify(s.quiz.seen); } catch {} }
   else if (s.phase === 'party' || s.phase === 'partyOver') { show('s-party'); renderParty(s, prev, BH); prevParty = s; }
   else if (s.phase === 'over') {
@@ -143,15 +143,15 @@ function renderLobby() {
     $('#qrCode').textContent = code;
     qrDone = true;
   }
-  $('#modes').innerHTML = [['misteri', '🕵️', 'Misteri a la Cerdanya'], ['bingo', '🎵', 'Bingo musical'], ['videos', '🎬', 'Bingo de videoclips'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar'], ...Object.entries(PARTY_INFO).map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) =>
+  $('#modes').innerHTML = [['misteri', '🕵️', 'Misteri a la Cerdanya'], ['bingo', '🎵', 'Bingo musical'], ['videos', '🎬', 'Bingo de videoclips'], ['pelis', '🍿', 'Bingo de pel·lícules'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar'], ...Object.entries(PARTY_INFO).map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) =>
     `<button class="mode ${(s.mode || 'misteri') === id ? 'on' : ''}" data-mode="${id}"><span>${e}</span>${t}</button>`).join('');
   $$('#modes [data-mode]').forEach((b) => (b.onclick = () => net.act('setMode', { mode: b.dataset.mode })));
   const party = PARTY_INFO[s.mode];
   $('#teams').classList.toggle('hidden', !party);
   $('#teams').innerHTML = party ? `<span>Com jugueu?</span>${[['solo', '🙋 Individual'], ['parelles', '👫 Per parelles']].map(([v, t]) => `<button class="tm ${(s.teamMode || 'solo') === v ? 'on' : ''}" data-tm="${v}">${t}</button>`).join('')}<small>${esc(party.desc)}</small>` : '';
   $$('#teams [data-tm]').forEach((b) => (b.onclick = () => net.act('setTeams', { v: b.dataset.tm })));
-  $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'numeros', 'trivial'].includes(s.mode) || !!PARTY_INFO[s.mode]);
-  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Començar el bingo' : s.mode === 'numeros' ? '🔢 Començar el bingo' : s.mode === 'videos' ? '🎬 Començar el bingo' : s.mode === 'trivial' ? '❓ Començar el trivial' : PARTY_INFO[s.mode] ? `${PARTY_INFO[s.mode].emoji} Començar: ${PARTY_INFO[s.mode].name}` : 'Començar la investigació';
+  $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'pelis', 'numeros', 'trivial'].includes(s.mode) || !!PARTY_INFO[s.mode]);
+  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Començar el bingo' : s.mode === 'numeros' ? '🔢 Començar el bingo' : s.mode === 'videos' ? '🎬 Començar el bingo' : s.mode === 'pelis' ? '🍿 Començar el bingo' : s.mode === 'trivial' ? '❓ Començar el trivial' : PARTY_INFO[s.mode] ? `${PARTY_INFO[s.mode].emoji} Començar: ${PARTY_INFO[s.mode].name}` : 'Començar la investigació';
   $('#cases').innerHTML = [{ id: 'random', emoji: '🎲', title: 'A la sort' }, ...CASES].map((c) =>
     `<button class="case ${s.caseChoice === c.id ? 'on' : ''}" data-case="${c.id}"><span class="e">${c.emoji}</span>${esc(c.title)}</button>`).join('');
   $$('#cases [data-case]').forEach((b) => (b.onclick = () => net.act('setCase', { c: b.dataset.case })));
@@ -173,7 +173,7 @@ function renderLobby() {
   $('#bStart').disabled = n < minP;
   $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Cal almenys 1 jugador' : `Calen almenys ${minP} jugadors`) : `${n} jugador${n === 1 ? '' : 's'} preparat${n === 1 ? '' : 's'}`;
 }
-$('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : {}); };
+$('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} let pel = []; try { pel = JSON.parse(localStorage.pelisSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : S?.mode === 'pelis' ? { seen: pel } : {}); };
 
 // ---------- INTRO ----------
 let howtoTimers = [];

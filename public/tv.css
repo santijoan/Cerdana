@@ -501,3 +501,13 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 .slot.guest > div { min-width: 0; }
 .slot.guest .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slots.many .slot.guest .gx { width: 1.9rem; height: 1.9rem; font-size: .95rem; top: 50%; transform: translateY(-50%); right: .4rem; }
+/* ===== Bingo de pel·lícules ===== */
+.pl-stage { gap: 1rem; }
+.pl-clap { font-size: 7rem; line-height: 1; }
+.pl-clap.spin { animation: plspin 2.4s ease-in-out infinite; }
+@keyframes plspin { 50% { transform: rotate(-12deg) scale(1.08); } }
+.pl-emo { font-size: 6rem; letter-spacing: .4rem; line-height: 1.1; animation: pop .5s; }
+.pl-scene { max-width: 52rem; font-size: 1.7rem; line-height: 1.35; text-align: center; }
+.pl-y { font-size: .6em; opacity: .8; }
+.pl-orig { font-size: 1.6rem; opacity: .75; font-style: italic; }
+#ytwrap.pelis.guess .ytcap { display: none; }

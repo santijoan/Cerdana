@@ -3,10 +3,14 @@ import { SONG, BINGO_SONG_MS } from './shared/songs.js';
 import { N, hashText } from './shared/narration.js';
 import { say, sayNow, stopVoice, isSpeaking, voiceLevel } from './tv-audio.js';
 import { VIDEO, vTeaser, vCombo, TPL_N } from './shared/videos.js';
+import { MOVIE, firstEmoji } from './shared/movies.js';
+// bingo de pel·lícules: mateix reproductor, però amb fragments de pel·lícules i sense presentador
+let pelis = false;
+const MEDIA = (id) => (pelis ? MOVIE[id] : VIDEO[id]);
 
 // ---------- reproductor de YouTube (bingo de videoclips) ----------
 let ytSkip = '', ytDead = '', flashUntil = 0;
-let ytFails = 0, ytTry = 0, ytReady = '', ytStarted = '', ytStart = 0, ytMusicAt = 0;
+let ytFails = 0, ytTry = 0, ytTryAt = 0, ytReady = '', ytStarted = '', ytStart = 0, ytMusicAt = 0;
 let yt = null, ytKey = '', ytAlt = false, ytSeek = null, ytNet = null, ytWant = false;
 function loadYT() {
   if (window.YT && window.YT.Player) return Promise.resolve();
@@ -39,7 +43,8 @@ function ytState(e) {
   // i s'espera aturat i en silenci fins que el presentador acaba de parlar
   if (e.data === 1 && ytSeek && ytSeek.key === ytKey) {
     const d = yt.getDuration() || 180;
-    ytStart = Math.max(25, Math.min(d * 0.27, d - 45));
+    const mv = pelis ? MOVIE[ytKey.split('|')[0]] : null;
+    ytStart = mv ? Math.max(0, Math.min(Number(mv.start) || (/^(granfamilia|mrmarshall|marcelino|mortadelo)$/.test(mv.id) ? 0 : 8), d - 30)) : Math.max(25, Math.min(d * 0.27, d - 45));
     ytSeek = null; ytFails = 0; ytTry = 0; ytReady = ytKey;
     if (Date.now() + ytClock() < ytMusicAt - 400) { yt.seekTo(ytStart, true); yt.pauseVideo(); }
     else ytGo();
@@ -48,6 +53,7 @@ function ytState(e) {
 let ytClock = () => 0;
 function ytGo() {
   if (!yt || ytStarted === ytKey) return;
+  if (ytDead && ytDead === ytKey) { try { yt.pauseVideo(); } catch {} return; } // ja s'ha passat a la pista: no ha de sonar d'amagat
   ytStarted = ytKey;
   const late = (Date.now() + ytClock() - ytMusicAt) / 1000;
   const off = late > 4 ? late : 0; // si només s'ha esperat que acabés de parlar en Coco, comença pel principi de la tornada
@@ -55,7 +61,7 @@ function ytGo() {
 }
 function ytError(e) {
   console.warn('YT error', e?.data, ytKey);
-  const v = VIDEO[ytKey.split('|')[0]], key = ytKey;
+  const v = MEDIA(ytKey.split('|')[0]), key = ytKey;
   if (!v || !key) return;
   ytTry = (ytTry || 0) + 1;
   // 1r: torna-ho a provar · 2n: vídeo de recanvi · després: següent cançó
@@ -63,7 +69,7 @@ function ytError(e) {
   if (ytTry === 1 && v.alt) { ytAlt = true; ytPlay(v, key, 0); return; }
   if (ytTry <= 2) { setTimeout(() => { if (ytKey === key) ytPlay(v, key, 0); }, 1200); return; }
   // només es salta la cançó si encara no havia de començar la música (com a molt 3 seguides)
-  if (Date.now() + ytClock() < ytMusicAt && (ytFails = (ytFails || 0) + 1) <= 3) ytSkip = key; // se salta quan en Coco acabi de parlar
+  if (!pelis && Date.now() + ytClock() < ytMusicAt && (ytFails = (ytFails || 0) + 1) <= 3) ytSkip = key; // (pel·lícules: mai se salta, es mostra la pista) // se salta quan en Coco acabi de parlar
   else ytDead = key; // el vídeo no va: es mostra el disc i el títol en lloc del vídeo
 }
 // ---------- en Coco DJ, el presentador ----------
@@ -232,32 +238,39 @@ export function renderBingo(S, H) {
   }
   if (S.paused && audioEl) { audioEl.pause(); audioEl = null; playingKey = ''; }
   if (audioEl) audioEl.volume = isSpeaking() ? 0.3 : 0.9; // la cançó baixa quan parla el narrador
+  pelis = !!B.pelis;
   if (B.video) {
     ytNet = net;
     const mAt = cur ? (cur.musicAt || cur.startAt) : 0;
     ytClock = clockOffset; ytMusicAt = mAt;
     const vk = cur && S.phase === 'bingo' && !S.paused && musicOn() ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
     if (vk !== ytKey) {
-      ytKey = vk; ytAlt = false; ytTry = 0; ytReady = ''; ytStarted = ''; ytDead = ''; ytSkip = '';
-      if (vk) { ytWant = true; ytBox().classList.add('on'); ytPlay(VIDEO[cur.audio], vk, 0); }
+      ytKey = vk; ytTryAt = Date.now(); ytAlt = false; ytTry = 0; ytReady = ''; ytStarted = ''; ytDead = ''; ytSkip = '';
+      if (vk && pelis && !MOVIE[cur.audio]?.yt) ytDead = vk; // sense vídeo: directament la pista d'emojis
+      else if (vk) { ytWant = true; ytBox().classList.add('on'); ytPlay(MEDIA(cur.audio), vk, 0); }
       else { try { yt?.pauseVideo(); } catch {} ytBox().classList.remove('on', 'show'); }
     }
     const box = ytBox();
-    box.classList.toggle('show', !!(cur && cur.id && S.phase === 'bingo' && ytDead !== vk));
+    box.classList.toggle('show', !!(cur && (cur.id || (pelis && ytStarted === vk)) && S.phase === 'bingo' && ytDead !== vk));
+    box.classList.toggle('pelis', pelis); box.classList.toggle('guess', pelis && !cur?.id);
     if (ytDead && ytDead === vk) box.classList.remove('on');
-    if (cur?.id) box.querySelector('.ytcap').innerHTML = `🎬 ${esc(VIDEO[cur.id].title)} · ${esc(VIDEO[cur.id].artist)} (${VIDEO[cur.id].year})${VIDEO[cur.id].fact ? `<small>💡 ${esc(VIDEO[cur.id].fact)}</small>` : ''}`;
+    if (cur?.id && pelis) box.querySelector('.ytcap').innerHTML = `🎬 ${esc(MOVIE[cur.id].title)} (${MOVIE[cur.id].year})${MOVIE[cur.id].orig ? `<small>${esc(MOVIE[cur.id].orig)}</small>` : ''}`;
+    else if (cur?.id) box.querySelector('.ytcap').innerHTML = `🎬 ${esc(VIDEO[cur.id].title)} · ${esc(VIDEO[cur.id].artist)} (${VIDEO[cur.id].year})${VIDEO[cur.id].fact ? `<small>💡 ${esc(VIDEO[cur.id].fact)}</small>` : ''}`;
+    else if (pelis) box.querySelector('.ytcap').innerHTML = '';
     // quan el presentador acaba (o arriba l'hora), comença la música
     if (ytSkip && ytSkip === vk && !isSpeaking()) { ytSkip = ''; net.act('bnext'); }
     if (vk && ytReady === vk && ytStarted !== vk && now >= mAt - 200 && (!isSpeaking() || now > mAt + 3000)) { try { ytGo(); } catch {} }
     // vigilant: si el vídeo no és a punt quan toca, prova el de recanvi
-    if (vk && ytStarted !== vk && now > mAt + 2500 && !ytAlt && VIDEO[cur.audio]?.alt && !djWatch[vk]) { djWatch[vk] = 1; ytAlt = true; ytReady = ''; ytPlay(VIDEO[cur.audio], vk, 0); }
+    if (vk && ytStarted !== vk && now > mAt + 2500 && !ytAlt && MEDIA(cur.audio)?.alt && !djWatch[vk]) { djWatch[vk] = 1; ytAlt = true; ytReady = ''; ytPlay(MEDIA(cur.audio), vk, 0); }
+    // pel·lícules: si als 6 s el vídeo encara no ha començat (també després d'una pausa o de recarregar la tele), es mostra la pista i el joc continua
+    if (pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + 6000 && Date.now() > ytTryAt + 6000) { ytDead = vk; try { yt?.pauseVideo(); } catch {} box.classList.remove('on'); }
     // fos al final: els últims 3,5 s el volum baixa a poc a poc i la imatge s'esvaeix
     const fadeLeft = cur ? cur.nextAt - now : 99999;
     const vol = fadeLeft < 3500 ? Math.max(0, Math.round(100 * fadeLeft / 3500)) : 100;
     try { if (ytStarted === vk) yt?.setVolume(isSpeaking() ? Math.min(25, vol) : vol); } catch {}
     box.classList.toggle('fade', fadeLeft < 1200);
     // presentador (en Coco DJ): surt mentre presenta la cançó i als moments de ball
-    djControl(S, B, cur, now, mAt, H);
+    if (!pelis) djControl(S, B, cur, now, mAt, H); else djShow(H, null);
   }
 
   // celebracions
@@ -276,7 +289,7 @@ export function renderBingo(S, H) {
       const w = P(B.winner);
       root.innerHTML = `<div class="bg-over">
         <div class="bg-big">🏆</div>
-        <div class="kick">${B.byMarks ? (B.num ? "S'han acabat les boles" : "S'han acabat les cançons") : 'BINGO!'}</div>
+        <div class="kick">${B.byMarks ? (B.num ? "S'han acabat les boles" : B.pelis ? "S'han acabat les pel·lícules" : "S'han acabat les cançons") : 'BINGO!'}</div>
         ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">${esc((B.winners || [B.winner]).map((id) => P(id)?.name).filter(Boolean).join(' i '))} ${(B.winners || []).length > 1 ? 'guanyen' : 'guanya'} el bingo!</h1>` : '<h1 class="title-font gold">Fi del bingo</h1>'}
         ${B.line ? `<p class="bg-sub">🎉 Línia: ${esc(P(B.line)?.name || '')}</p>` : ''}
         <div class="bg-played">${B.played.map((id) => B.num ? `<span class="chip">${id}</span>` : `<span class="chip">${SONG[id]?.emoji || '🎵'} ${esc(SONG[id]?.title || '')}</span>`).join('')}</div>
@@ -309,6 +322,7 @@ export function renderBingo(S, H) {
     }
   }
   if (B.num) return renderNum(S, H, root, now, P);
+  if (B.pelis) return renderPelis(S, H, root, now, P, cur);
   const started = !!cur;
   const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
   const introPh = !!(B.video && cur && !cur.id && now < (cur.musicAt || 0));
@@ -382,4 +396,44 @@ function flash(root, txt, p, H) {
   document.body.appendChild(el);
   H.playOnce('sting'); H.confetti();
   setTimeout(() => el.remove(), 4200);
+}
+
+// ---------- bingo de pel·lícules (sense presentador) ----------
+function renderPelis(S, H, root, now, P, cur) {
+  const { esc, avatar, photos, net, SFX } = H;
+  const B = S.bingo;
+  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
+  const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || 25000))) : 0;
+  const m = cur ? MOVIE[cur.audio] : null, shown = cur?.id ? MOVIE[cur.id] : null;
+  const vk = cur ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
+  const clue = !!cur && (ytDead === vk || !m?.yt || !H.musicOn());
+  const main = !cur
+    ? `<div class="bg-howto"><div class="bg-big">🎬</div><h1 class="title-font gold">Bingo de pel·lícules!</h1>
+        <ol><li>Cadascú té un cartró amb 12 pel·lícules al mòbil.</li><li>A la tele surt un tros d'una pel·lícula: si la reconeixeu, toqueu-la al mòbil. Si no, es marca sola quan surt el títol.</li>
+        <li>Si marqueu una pel·lícula que encara no ha sortit, quedeu bloquejats 5 segons 🙈</li><li>Fila o columna sencera = <b>LÍNIA</b>. Totes 12 = <b>BINGO!</b></li></ol>
+        <div class="bg-count">Comença en ${left}…</div></div>`
+    : `<div class="bg-stage pl-stage ${shown ? 'revealed' : 'playing'}">
+        <div class="bg-num">Pel·lícula ${cur.n} de ${B.total}</div>
+        ${shown ? `<div class="pl-emo">${esc(shown.emoji)}</div><div class="bg-title"><small>Era…</small>${esc(shown.title)} <span class="pl-y">(${shown.year})</span></div>${shown.orig ? `<div class="pl-orig">${esc(shown.orig)}</div>` : ''}`
+          : clue ? `<div class="pl-clap">🎬</div><div class="pl-emo">${esc(m.emoji)}</div><div class="bg-q">Quina pel·lícula és? 🤔 <b>${left}</b></div><div class="bg-hint pl-scene" style="visibility:${prog > 0.35 ? 'visible' : 'hidden'}">💡 ${esc(m.scene)}</div>`
+          : `<div class="pl-clap spin">🎞️</div><div class="bg-q">Quina pel·lícula és? 🤔 <b>${left}</b></div>`}
+        <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
+        <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Tornar-la a posar</button><button class="btn ghost" id="bgNext">⏭️ Següent pel·lícula</button></div>
+      </div>`;
+  const side = `<div class="bg-side"><h3>Jugadors ${B.line ? `<span class="chip">🎉 Línia: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+      ${S.players.map((p) => { const c = B.counts[p.id] || []; const n = c.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
+        <div class="mini9">${c.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</div><span class="n">${n}/12</span></div>`; }).join('')}
+      <h3>Ja han sortit</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${esc(firstEmoji(MOVIE[id]?.emoji))} ${esc(MOVIE[id]?.title || '')}</span>`).join('') || '<span class="muted">Cap encara</span>'}</div></div>`;
+  const sig = ['pelis', S.phase, cur?.n, cur?.rep, !!shown, clue, B.played.length, JSON.stringify(B.counts), B.line].join('|');
+  if (root._sig !== sig) {
+    root._sig = sig; root.innerHTML = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
+    root.querySelector('#bgRep')?.addEventListener('click', () => net.act('brepeat'));
+    root.querySelector('#bgNext')?.addEventListener('click', () => net.act('bnext'));
+    if (shown) SFX.ding?.();
+  } else {
+    const q = root.querySelector('.bg-q b'); if (q) q.textContent = left;
+    const hn = root.querySelector('.pl-scene'); if (hn) hn.style.visibility = prog > 0.35 ? 'visible' : 'hidden';
+    const c = root.querySelector('.bg-count'); if (c) c.textContent = `Comença en ${left}…`;
+    const bar = root.querySelector('.bg-bar i'); if (bar) bar.style.width = prog * 100 + '%';
+  }
 }
