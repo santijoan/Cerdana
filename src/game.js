@@ -670,7 +670,7 @@ function miniInput(st, me, msg, now) {
 export function onTimer(st, now = Date.now()) {
   if (st.paused) return false;
   const t = st.timer;
-  if (t && t.kind === 'bingoReveal' && now >= t.at - 50) { st.bingo.cur.revealed = true; st.timer = { at: st.bingo.cur.nextAt, kind: 'bingoNext' }; autoMark(st, st.bingo.cur.id); return true; }
+  if (t && t.kind === 'bingoReveal' && now >= t.at - 50) { st.bingo.cur.revealed = true; st.timer = { at: st.bingo.cur.nextAt, kind: 'bingoNext' }; return true; } // res es marca sol: cadascú ha de tocar el seu cartró
   if (t && t.kind === 'bingoNext' && now >= t.at - 50) { bingoNext(st, now); return true; }
   if (t && t.kind === 'quiz' && now >= t.at - 50) { quizStep(st, now); return true; }
   if (t && t.kind === 'party' && now >= t.at - 50) { st.timer = null; return partyTimer(st, now) || true; }
@@ -769,11 +769,11 @@ function startBingo(st, now, num = false, video = false, pelisSeen = null) {
 }
 function bingoNext(st, now) {
   const B = st.bingo;
-  if (B.cur && !B.cur.revealed) { B.cur.revealed = true; if (!B.num) { autoMark(st, B.cur.id); if (st.phase !== 'bingo') return; } }
+  if (B.cur && !B.cur.revealed) B.cur.revealed = true;
   B.idx++;
   if (B.idx >= B.order.length) { // s'han acabat les cançons: guanya qui té més caselles
     const best = [...st.players].sort((a, b) => B.marks[b.id].filter(Boolean).length - B.marks[a.id].filter(Boolean).length)[0];
-    B.winner = best?.id || null; B.byMarks = true; st.phase = 'bingoOver'; st.timer = null;
+    B.winner = best && B.marks[best.id].some(Boolean) ? best.id : null; B.byMarks = true; // si ningú no ha marcat res, no guanya ningú st.phase = 'bingoOver'; st.timer = null;
     banner(st, { kind: 'bingo', pid: B.winner }); return;
   }
   const id = B.order[B.idx];
@@ -793,13 +793,6 @@ function bingoMark(st, me, i, now) {
   if (!B.played.includes(card[i])) { B.lock[me.id] = now + 5000; log(st, `🙈 ${me.name} ha marcat una cançó que encara no ha sonat`, 'warn'); return ok(); }
   marks[i] = true;
   return checkBingo(st, [me]);
-}
-// marca automàticament una cançó que ja ha sonat a tots els cartrons
-function autoMark(st, id) {
-  const B = st.bingo; if (!B || B.num) return;
-  const hit = [];
-  for (const p of st.players) { const k = (B.cards[p.id] || []).indexOf(id); if (k >= 0 && !B.marks[p.id][k]) { B.marks[p.id][k] = true; hit.push(p); } }
-  if (hit.length) checkBingo(st, hit);
 }
 function checkBingo(st, who) {
   const B = st.bingo;

@@ -196,7 +196,7 @@ function bingoView() {
     : B.pelis ? `<p class="center"><b>🍿 Pel·lícula ${cur.n}…</b> La tens al cartró?</p>`
     : `<p class="center"><b>🎧 Sona la cançó ${cur.n}…</b> La tens al cartró?</p>`;
   return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">${B.pelis ? '🍿' : '🎵'} El teu cartró</h2>${head}
-      ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila o columna = LÍNIA · Totes = BINGO · Si no la marques, es marca sola</div>'}</div>
+      ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila o columna = LÍNIA · Totes = BINGO · Marca-les tu: no es marquen soles!</div>'}</div>
     ${locked ? `<p class="center" style="color:#ff8a7e"><b>🙈 Aquesta encara no ${B.pelis ? 'havia sortit' : 'havia sonat'}! Espera 5 segons…</b></p>` : ''}
     <div class="bingo-card ${locked ? 'locked' : ''}">${my.card.map((id, i) => `<button class="bcell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}"><span class="e">${SONG[id].emoji}</span><span class="t${/[^\s(]{11,}/.test(SONG[id].title) ? ' lw' : ''}">${esc(SONG[id].title)}</span>${SONG[id].artist ? `<small class="ar">${esc(SONG[id].artist)}</small>` : ''}${my.marks[i] ? '<span class="stamp">✔</span>' : ''}</button>`).join('')}</div>`;
 }

@@ -330,7 +330,7 @@ export function renderBingo(S, H) {
   const song = cur?.id ? SONG[cur.id] : null;
   const main = !started
     ? `<div class="bg-howto"><div class="bg-big">${B.video ? '🎬' : '🎵'}</div><h1 class="title-font gold">${B.video ? 'Bingo de videoclips!' : 'Bingo musical!'}</h1>
-        ${B.video ? '<p class="bg-vsub">🎧 En Coco DJ us presenta cada cançó · 📱 marqueu-la al mòbil · 🎉 línia i bingo!</p>' : `<ol><li>Cadascú té un cartró amb 12 cançons al mòbil.</li><li>Escolteu la tele: si la reconeixeu, toqueu-la al mòbil. Si no, es marca sola quan surt el títol.</li>
+        ${B.video ? '<p class="bg-vsub">🎧 En Coco DJ us presenta cada cançó · 📱 marqueu-la al mòbil · 🎉 línia i bingo!</p>' : `<ol><li>Cadascú té un cartró amb 12 cançons al mòbil.</li><li>Escolteu la tele: si la reconeixeu, toqueu-la al mòbil. Si no la marqueu vosaltres, no es marca: estigueu atents! Les que ja han sortit les podeu marcar més tard.</li>
         <li>Si marqueu una cançó que no ha sonat, quedeu bloquejats 5 segons 🙈</li><li>Fila o columna sencera = <b>LÍNIA</b>. Totes 12 = <b>BINGO!</b></li></ol>`}
         <div class="bg-count">Comença en ${left}…</div></div>`
     : introPh ? `<div class="bg-stage dj-stage"><div class="bg-num">Cançó ${cur.n} de ${B.total}</div><div class="dj-spot"></div><div class="dj-onair">🎙️ EN DIRECTE · COCO DJ</div></div>`
@@ -409,7 +409,7 @@ function renderPelis(S, H, root, now, P, cur) {
   const clue = !!cur && (ytDead === vk || !m?.yt || !H.musicOn());
   const main = !cur
     ? `<div class="bg-howto"><div class="bg-big">🎬</div><h1 class="title-font gold">Bingo de pel·lícules!</h1>
-        <ol><li>Cadascú té un cartró amb 12 pel·lícules al mòbil.</li><li>A la tele surt un tros d'una pel·lícula: si la reconeixeu, toqueu-la al mòbil. Si no, es marca sola quan surt el títol.</li>
+        <ol><li>Cadascú té un cartró amb 12 pel·lícules al mòbil.</li><li>A la tele surt un tros d'una pel·lícula: si la reconeixeu, toqueu-la al mòbil. Si no la marqueu vosaltres, no es marca: estigueu atents! Les que ja han sortit les podeu marcar més tard.</li>
         <li>Si marqueu una pel·lícula que encara no ha sortit, quedeu bloquejats 5 segons 🙈</li><li>Fila o columna sencera = <b>LÍNIA</b>. Totes 12 = <b>BINGO!</b></li></ol>
         <div class="bg-count">Comença en ${left}…</div></div>`
     : `<div class="bg-stage pl-stage ${shown ? 'revealed' : 'playing'}">
