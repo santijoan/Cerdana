@@ -1,0 +1,72 @@
+// Trivial familiar: pantalla de la tele
+import { SUSPECTS, CARD } from './shared/data.js';
+import { N } from './shared/narration.js';
+import { say } from './tv-audio.js';
+
+const said = new Set();
+const once = (k, ...parts) => { if (said.has(k)) return; said.add(k); say(...parts); };
+const COLORS = ['#e8505b', '#3d8bfd', '#f5a524', '#22b07d'];
+let overDone = '';
+
+export function renderQuiz(S, H) {
+  const { $, esc, avatar, photos, net, clockOffset, playOnce, confetti, SFX } = H;
+  const Z = S.quiz; if (!Z) return;
+  const root = $('#quiz');
+  const now = Date.now() + clockOffset();
+  const P = (id) => S.players.find((p) => p.id === id);
+  const rank = [...S.players].sort((a, b) => (Z.scores[b.id] || 0) - (Z.scores[a.id] || 0));
+
+  if (S.phase === 'quizOver') {
+    const k = S.games + '|' + Z.winner;
+    if (overDone !== k) {
+      overDone = k;
+      const w = P(Z.winner);
+      root.innerHTML = `<div class="bg-over"><div class="bg-big">🏆</div><div class="kick">Fi del trivial</div>
+        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">${esc(w.name)} guanya el trivial!</h1>` : ''}
+        <div class="qz-rank big">${rank.map((p, i) => `<div class="qz-row">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0} punts</span></div>`).join('')}</div>
+        <button class="btn big" id="qzAgain">🔁 Tornar al menú</button></div>`;
+      $('#qzAgain').onclick = () => net.act('restart');
+      playOnce('victory'); confetti();
+      if (w) say(N.quizWin);
+    }
+    return;
+  }
+  overDone = '';
+  const c = Z.cur;
+  // narrador
+  if (!c) once('qintro' + Z.startAt, N.quizIntro);
+  else if (c.state === 'ask') once('q' + c.n + c.startAt, c.kind === 'vote' ? N.mini.vote : '', c.q);
+  else once('a' + c.n + c.startAt, c.kind === 'trivia' ? [N.answerWas, c.answer] : '');
+
+  const left = c ? Math.max(0, Math.ceil(((c.state === 'ask' ? c.endsAt : 0) - now) / 1000)) : Math.max(0, Math.ceil((Z.startAt - now) / 1000));
+  let main;
+  if (!c) {
+    main = `<div class="bg-howto"><div class="bg-big">❓</div><h1 class="title-font gold">Trivial familiar!</h1>
+      <ol><li>${Z.total} preguntes: de cultura general i votacions sobre la família.</li><li>Responeu al mòbil abans que s'acabi el temps.</li>
+      <li>Resposta correcta: 100 punts, i fins a 50 més si sou ràpids ⚡</li><li>A les votacions guanyen punts els que voten el més votat.</li></ol>
+      <div class="bg-count">Comença en ${left}…</div></div>`;
+  } else if (c.kind === 'trivia') {
+    main = `<div class="qz-stage"><div class="bg-num">Pregunta ${c.n} de ${Z.total}</div><h2 class="qz-q">${esc(c.q)}</h2>
+      <div class="qz-opts">${c.opts.map((o, i) => `<div class="qz-opt ${c.state === 'show' ? (i === c.correct ? 'ok' : 'no') : ''}" style="--c:${COLORS[i]}"><span>${'ABCD'[i]}</span>${esc(o)}
+        ${c.state === 'show' ? `<em>${Object.entries(c.answers).filter(([, v]) => v === i).map(([pid]) => P(pid) ? avatar(P(pid), photos) : '').join('')}</em>` : ''}</div>`).join('')}</div>
+      ${c.state === 'ask' ? `<div class="qz-timer"><b>${left}</b> · Han respost: ${c.answered.map((pid) => P(pid) ? avatar(P(pid), photos) : '').join('')}</div>` : `<div class="qz-timer">✅ ${esc(c.answer)}</div>`}</div>`;
+  } else {
+    const opts = SUSPECTS.map((s) => s.id);
+    main = `<div class="qz-stage"><div class="bg-num">🗳️ Votació familiar · ${c.n} de ${Z.total}</div><h2 class="qz-q">${esc(c.q)}</h2>
+      ${c.state === 'ask' ? `<div class="qz-cands">${opts.map((id) => `<div class="qz-cand">${avatar(id, photos)}<small>${esc(CARD[id].short)}</small></div>`).join('')}</div>
+        <div class="qz-timer"><b>${left}</b> · Han votat: ${c.answered.map((pid) => P(pid) ? avatar(P(pid), photos) : '').join('')}</div>`
+      : `<div class="qz-cands">${opts.filter((id) => c.counts?.[id]).sort((a, b) => c.counts[b] - c.counts[a]).map((id) => `<div class="qz-cand ${c.top?.includes(id) ? 'top' : ''}">${avatar(id, photos)}<small>${esc(CARD[id].short)} · ${c.counts[id]} vot${c.counts[id] > 1 ? 's' : ''}</small></div>`).join('') || '<p>Ningú no ha votat</p>'}</div>`}</div>`;
+  }
+  const side = `<div class="bg-side"><h3>Classificació</h3><div class="qz-rank">${rank.map((p, i) => `<div class="qz-row">${i + 1}. ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0}${c?.state === 'show' && c.gain?.[p.id] ? ` <i>+${c.gain[p.id]}</i>` : ''}</span></div>`).join('')}</div></div>`;
+  const sig = [c?.n, c?.state, c?.answered?.length, !!c].join('|');
+  if (root._sig !== sig) {
+    root._sig = sig;
+    root.innerHTML = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
+    const sk = root.querySelector('.bg-main');
+    if (c) { const b = document.createElement('button'); b.className = 'btn ghost qz-skip'; b.textContent = c.state === 'ask' ? '⏭️ Mostrar resposta' : '⏭️ Següent pregunta'; b.onclick = () => net.act('qnext'); sk.appendChild(b); }
+    if (c?.state === 'show') SFX.ding?.();
+  } else {
+    const t = root.querySelector('.qz-timer b'); if (t) t.textContent = left;
+    const cc = root.querySelector('.bg-count'); if (cc) cc.textContent = `Comença en ${left}…`;
+  }
+}

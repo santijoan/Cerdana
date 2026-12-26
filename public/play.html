@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1230">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>🕵️ Misteri a la Cerdanya</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕵️</text></svg>">
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/play.css">
+<link rel="stylesheet" href="/games/party.css">
+<link rel="stylesheet" href="/games/oca.css">
+<link rel="stylesheet" href="/games/parchis.css">
+<link rel="stylesheet" href="/games/karaoke.css">
+<link rel="stylesheet" href="/games/dibuix.css">
+<link rel="stylesheet" href="/games/mimica.css">
+</head>
+<body>
+<div id="conn" class="hidden">🔌 Reconnectant…</div>
+<header id="hdr" class="hidden"></header>
+<main id="main"></main>
+<nav id="tabs" class="hidden">
+  <button data-tab="joc" class="on"><span>🎯</span>Joc</button>
+  <button data-tab="cartes"><span>🃏</span>Cartes</button>
+  <button data-tab="llibreta"><span>📒</span>Llibreta</button>
+  <button data-tab="historial"><span>📜</span>Historial</button>
+</nav>
+<div id="modal" class="hidden"><div class="modal-box" id="modalBox"></div></div>
+<input type="file" id="photoInput" accept="image/*" capture="user" hidden>
+<script type="module" src="/play.js"></script>
+</body>
+</html>

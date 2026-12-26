@@ -1,0 +1,237 @@
+import { DurableObject } from 'cloudflare:workers';
+import { newState, handle, onTimer, publicView, playerView } from './game.js';
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname === '/api/new' && req.method === 'POST') {
+      // busca un código libre
+      for (let k = 0; k < 10; k++) {
+        let code = '';
+        for (let i = 0; i < 4; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+        const stub = env.GAME.get(env.GAME.idFromName(code));
+        const r = await stub.fetch(`https://do/init?code=${code}`, { method: 'POST' });
+        if (r.ok) return Response.json({ code });
+      }
+      return Response.json({ error: 'No queden codis lliures' }, { status: 500 });
+    }
+    const m = url.pathname.match(/^\/ws\/([A-Z]{4})$/);
+    if (m) {
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Calia un WebSocket', { status: 426 });
+      const stub = env.GAME.get(env.GAME.idFromName(m[1]));
+      return stub.fetch(req);
+    }
+    // /p/ABCD → página del móvil ; /tv/ABCD → página de la tele
+    if (/^\/p(\/[A-Za-z]{4})?\/?$/.test(url.pathname)) return serveStatic(env, req, '/play');
+    if (/^\/tv(\/[A-Za-z]{4})?\/?$/.test(url.pathname)) return serveStatic(env, req, '/tv');
+    return serveStatic(env, req, url.pathname);
+  },
+};
+
+// Fitxers estàtics: en local (wrangler dev) des de ./public; publicat, des del bucket R2 "misteri-cerdanya"
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', mp3: 'audio/mpeg', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', ico: 'image/x-icon', webmanifest: 'application/manifest+json', mp4: 'video/mp4' };
+async function serveStatic(env, req, path) {
+  if (env.ASSETS) return env.ASSETS.fetch(new Request(new URL(path, req.url), req));
+  let key = decodeURIComponent(path).replace(/^\/+/, '');
+  if (key === '' || key.endsWith('/')) key += 'index.html';
+  if (!key.includes('.')) key += '.html';
+  if (key.includes('..')) return new Response('No trobat', { status: 404 });
+  const obj = await env.FILES.get(key);
+  if (!obj) return new Response('No trobat', { status: 404 });
+  const ext = key.split('.').pop();
+  const long = /^(audio|shared\/fonts)\//.test(key);
+  return new Response(obj.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache', etag: obj.httpEtag } });
+}
+
+export class GameRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.st = null;
+    ctx.blockConcurrencyWhile(async () => {
+      this.st = (await ctx.storage.get('state')) || null;
+    });
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/init') {
+      if (this.st && Date.now() - (this.st.updatedAt || this.st.createdAt) < 1000 * 60 * 60 * 24 * 60) return new Response('ocupat', { status: 409 });
+      // limpia partidas antiguas
+      await this.ctx.storage.deleteAll();
+      this.st = newState(url.searchParams.get('code'));
+      await this.save();
+      return new Response('ok');
+    }
+    if (!this.st) return new Response('La partida no existeix', { status: 404 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ role: null, pid: null });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async save() {
+    this.st.seq++;
+    this.st.updatedAt = Date.now();
+    await this.ctx.storage.put('state', this.st);
+    if (this.st.timer) await this.ctx.storage.setAlarm(this.st.timer.at);
+    else await this.ctx.storage.deleteAlarm();
+  }
+
+  send(ws, obj) {
+    try { ws.send(JSON.stringify(obj)); } catch {}
+  }
+
+  viewFor(att) {
+    return att.role === 'player' ? playerView(this.st, att.pid) : publicView(this.st);
+  }
+
+  broadcast(exceptPid) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() || {};
+      if (!att.role) continue;
+      this.send(ws, { t: 'state', s: this.viewFor(att) });
+    }
+  }
+
+  refreshConnected(exclude) {
+    const online = new Set();
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === exclude) continue;
+      const att = ws.deserializeAttachment() || {};
+      if (att.role === 'player') online.add(att.pid);
+    }
+    let changed = false;
+    for (const p of this.st.players) {
+      const c = online.has(p.id);
+      if (!!p.connected !== c) { p.connected = c; changed = true; }
+    }
+    return changed;
+  }
+
+  async photosFor(ids) {
+    const out = {};
+    const keys = ids.map((id) => 'photo:' + id);
+    const got = await this.ctx.storage.get(keys);
+    for (const [k, v] of got) out[k.slice(6)] = v;
+    return out;
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (!this.st) return;
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    const att = ws.deserializeAttachment() || {};
+
+    if (msg.t === 'hello') {
+      const role = msg.role === 'tv' ? 'tv' : 'player';
+      const dev = role === 'player' ? String(msg.pid || '').slice(0, 40) : null;
+      // un mòbil nou pot haver ocupat el lloc d'un jugador (alias dispositiu -> jugador)
+      const pid = dev ? (this.st.alias?.[dev] || dev) : null;
+      ws.serializeAttachment({ role, pid, dev });
+      this.refreshConnected();
+      this.send(ws, { t: 'photos', photos: await this.photosFor(this.st.players.map((p) => p.id)) });
+      await this.save();
+      this.broadcast();
+      return;
+    }
+    if (msg.t === 'ping') return this.send(ws, { t: 'pong' });
+    if (!att.role) return;
+
+    // Dibuixos del joc "dibuixa i endevina": es guarden a part (no viatgen amb l'estat) i es demanen quan calen
+    if (msg.t === 'getDraw') {
+      const keys = (Array.isArray(msg.keys) ? msg.keys : []).filter((k) => typeof k === 'string' && k.startsWith('draw:')).slice(0, 60);
+      if (!keys.length) return;
+      const got = await this.ctx.storage.get(keys);
+      const draws = {};
+      for (const [k, v] of got) draws[k] = v;
+      return this.send(ws, { t: 'draws', draws });
+    }
+    if (msg.t === 'act' && msg.a === 'g' && msg.img !== undefined) {
+      if (att.role !== 'player' || typeof msg.img !== 'string' || msg.img.length > 250000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.img)) return this.send(ws, { t: 'error', error: 'El dibuix no s\'ha pogut enviar' });
+      if (this.st.phase !== 'party' || this.st.party?.stage !== 'draw' || this.st.paused) return this.send(ws, { t: 'error', error: this.st.paused ? 'La partida està en pausa' : 'Ja hem passat a una altra cosa' });
+      const tm = this.st.party.teams.find((t) => t.pids.includes(att.pid));
+      if (!tm || this.st.party.done?.[tm.id]) return; // ja l'havien enviat (doble toc): no cal desar-lo
+      const key = 'draw:' + (this.st.games || 0) + ':' + Math.random().toString(36).slice(2, 10);
+      await this.ctx.storage.put(key, msg.img);
+      msg.img = key;
+    }
+
+    if (msg.t === 'photo' && att.role === 'player') {
+      const p = this.st.players.find((x) => x.id === att.pid);
+      if (!p || typeof msg.data !== 'string' || msg.data.length > 200000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.data)) return;
+      await this.ctx.storage.put('photo:' + p.id, msg.data);
+      p.photoV = (p.photoV || 0) + 1;
+      for (const s of this.ctx.getWebSockets()) this.send(s, { t: 'photos', photos: { [p.id]: msg.data } });
+      await this.save();
+      this.broadcast();
+      return;
+    }
+
+    if (msg.t === 'act' && msg.a === 'reclaim' && att.role === 'player') {
+      // Continuar des d'un altre mòbil: ocupar un jugador que no està connectat
+      const target = this.st.players.find((p) => p.id === msg.target);
+      const mine = this.st.players.find((p) => p.id === att.pid);
+      const busy = target && this.ctx.getWebSockets().some((s) => s !== ws && (s.deserializeAttachment() || {}).pid === target.id);
+      if (!target || mine || busy) return this.send(ws, { t: 'error', error: busy ? 'Aquest jugador està connectat en un altre mòbil' : 'No es pot' });
+      this.st.alias = { ...(this.st.alias || {}), [att.dev || att.pid]: target.id };
+      ws.serializeAttachment({ ...att, pid: target.id });
+      this.refreshConnected();
+      this.send(ws, { t: 'photos', photos: await this.photosFor(this.st.players.map((p) => p.id)) });
+      await this.save();
+      this.broadcast();
+      return;
+    }
+    if (msg.t === 'act') {
+      let res;
+      try { res = handle(this.st, att, msg, Date.now()); } catch (e) {
+        console.error('handle', e);
+        this.st = (await this.ctx.storage.get('state')) || this.st; // torna a l'últim estat bo
+        return this.send(ws, { t: 'error', error: 'Error inesperat' });
+      }
+      if (!res.ok) {
+        this.send(ws, { t: 'error', error: res.error });
+        return;
+      }
+      this.refreshConnected();
+      if (msg.a === 'leave' && att.role === 'tv') await this.ctx.storage.delete('photo:' + msg.pid);
+      if (msg.a === 'start' || msg.a === 'restart') { // esborra els dibuixos de partides anteriors
+        const old = [...(await this.ctx.storage.list({ prefix: 'draw:' })).keys()].filter((k) => !k.startsWith('draw:' + (this.st.games || 0) + ':') || msg.a === 'restart');
+        for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+      }
+      await this.save();
+      if (res.silentFor) {
+        // sólo cambia algo privado de este jugador
+        for (const s of this.ctx.getWebSockets()) {
+          const a = s.deserializeAttachment() || {};
+          if (a.role === 'player' && a.pid === res.silentFor) this.send(s, { t: 'state', s: this.viewFor(a) });
+        }
+      } else this.broadcast();
+    }
+  }
+
+  async alarm() {
+    if (!this.st) return;
+    if (onTimer(this.st, Date.now())) {
+      await this.save();
+      this.broadcast();
+    } else if (this.st.timer) {
+      await this.ctx.storage.setAlarm(this.st.timer.at);
+    }
+  }
+
+  async webSocketClose(ws) {
+    try { ws.close(); } catch {}
+    if (!this.st) return;
+    if (this.refreshConnected(ws)) {
+      await this.save();
+      this.broadcast();
+    }
+  }
+
+  async webSocketError(ws) {
+    return this.webSocketClose(ws);
+  }
+}

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Tràiler · Misteri a la Cerdanya</title>
+<link rel="stylesheet" href="../public/shared/base.css">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #05060f; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: Fredoka, sans-serif; color: #fff; }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .sky { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #1c2350 0%, #0a0d24 55%, #04050d 100%); }
+  .stars i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+  .snow i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .8; }
+  .title { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; color: #f5c451; text-shadow: 0 0 40px #f5c45166, 0 6px 0 #0006; text-align: center; }
+  .sub { font-size: 44px; text-align: center; color: #fff; text-shadow: 0 3px 12px #000; }
+  .cap { position: absolute; left: 90px; bottom: 90px; font-family: 'Playfair Display', serif; font-weight: 900; font-size: 76px; line-height: 1.05; color: #fff; text-shadow: 0 4px 24px #000, 0 2px 0 #000; }
+  .face { position: absolute; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 8px var(--c, #fff), 0 20px 40px #0008; }
+  .face svg { width: 100%; height: 100%; display: block; }
+  .name { position: absolute; transform: translateX(-50%); font-weight: 700; font-size: 30px; text-shadow: 0 2px 8px #000; white-space: nowrap; }
+  .room { position: absolute; inset: 0; }
+  .room svg { width: 100%; height: 100%; display: block; }
+  .phone { position: absolute; width: 300px; height: 560px; border-radius: 44px; background: #10142e; box-shadow: 0 0 0 10px #22263f, 0 30px 60px #000a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .phone .dice { font-size: 110px; }
+  .phone .t { font-family: 'Playfair Display', serif; font-weight: 900; font-size: 44px; }
+  .phone .b { width: 220px; padding: 18px 0; border-radius: 18px; text-align: center; font-weight: 700; font-size: 26px; }
+  .card { position: absolute; width: 320px; height: 440px; border-radius: 24px; background: #fbf3e4; color: #3a2a1a; box-shadow: 0 30px 60px #000a; display: flex; flex-direction: column; align-items: center; padding: 22px; box-sizing: border-box; backface-visibility: hidden; }
+  .card .k { font-size: 20px; font-weight: 700; letter-spacing: .12em; color: #c0392b; text-transform: uppercase; }
+  .card .pic { width: 260px; height: 260px; margin: 18px 0; border-radius: 18px; overflow: hidden; display: grid; place-items: center; font-size: 150px; background: #f1e2c8; }
+  .card .pic svg { width: 100%; height: 100%; }
+  .card .n { font-weight: 700; font-size: 30px; text-align: center; line-height: 1.1; }
+  .back { position: absolute; width: 320px; height: 440px; border-radius: 24px; background: repeating-linear-gradient(45deg, #b8202a 0 22px, #9a1820 22px 44px); box-shadow: 0 30px 60px #000a, inset 0 0 0 10px #f5c451; display: grid; place-items: center; font-family: 'Playfair Display', serif; font-size: 160px; color: #f5c451; backface-visibility: hidden; }
+  .qhead { position: absolute; font-weight: 700; font-size: 46px; letter-spacing: .14em; color: #f5c451; transform: translateX(-50%); }
+  .bubble { position: absolute; background: #fff; color: #c0392b; font-family: 'Playfair Display', serif; font-weight: 900; font-size: 86px; padding: 18px 40px; border-radius: 40px; box-shadow: 0 16px 40px #0008; white-space: nowrap; }
+  .bubble:after { content: ''; position: absolute; left: 60px; bottom: -34px; border: 20px solid transparent; border-top: 24px solid #fff; }
+  .wall { position: absolute; left: 50%; top: 220px; bottom: 120px; width: 0; border-left: 10px dashed #f5c451; transform: translateX(-50%); }
+  .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, #000a 100%); }
+  #fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import { faceSVG } from '../public/shared/faces.js';
+import { roomSVG } from '../public/shared/rooms.js';
+import { SUSPECTS, CARD } from '../public/shared/data.js';
+
+const stage = document.getElementById('stage');
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const pop = (x) => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+// aparició i desaparició d'una escena [a, b] amb fosa de d segons
+const vis = (t, a, b, d = .5) => clamp(Math.min((t - a) / d, (b - t) / d));
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
+
+// ---------- la façana de pedra de nit (a partir de les fotos) ----------
+function houseSVG() {
+  let stones = '';
+  for (let i = 0; i < 260; i++) stones += `<ellipse cx="${(rnd(i) * 700).toFixed(0)}" cy="${(rnd(i + 900) * 520).toFixed(0)}" rx="${9 + rnd(i + 3) * 9}" ry="${6 + rnd(i + 7) * 6}" fill="${['#6e6a62', '#5d5952', '#7a7468', '#55514a'][i % 4]}" stroke="#3e3b36" stroke-width="1.2"/>`;
+  const win = (x, y, w = 70, h = 80, lit = true) => `<rect x="${x - 14}" y="${y - 14}" width="${w + 28}" height="${h + 28}" fill="#b8b2a4"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${lit ? '#ffcf6a' : '#2a2a34'}"/><rect x="${x + w / 2 - 3}" y="${y}" width="6" height="${h}" fill="#7a4e26"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#7a4e26" stroke-width="5"/>`;
+  return `<svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffcf6a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/></radialGradient>
+    <clipPath id="wall"><rect x="60" y="90" width="700" height="520"/></clipPath></defs>
+    <path d="M0 330 L120 210 L230 290 L380 150 L520 280 L640 180 L800 300 L900 220 L1000 300 V620 H0Z" fill="#1d2440"/>
+    <path d="M380 150 L420 190 L400 200 L370 180 L340 190Z M640 180 L670 210 L650 215 L620 205Z M120 210 L150 240 L130 245 L100 235Z" fill="#dfe6f2"/>
+    <g clip-path="url(#wall)"><rect x="60" y="90" width="700" height="520" fill="#4a4740"/><g transform="translate(60 90)">${stones}</g></g>
+    <polygon points="40,96 780,96 760,60 60,60" fill="#26262c"/><rect x="40" y="86" width="740" height="14" fill="#5a3a20"/>
+    <path d="M60 60 Q200 40 400 52 T760 58 L770 70 L50 72Z" fill="#f4f7fb"/>
+    ${win(180, 140)}${win(520, 130)}${win(170, 300)}${win(520, 300, 70, 80, true)}${win(180, 470, 70, 60, false)}
+    <rect x="70" y="420" width="70" height="170" fill="#5a3a20"/>${[0, 1, 2, 3].map((i) => `<rect x="${74 + i * 16}" y="424" width="10" height="162" fill="#6a4628"/>`).join('')}
+    <rect x="482" y="440" width="126" height="170" fill="#b8b2a4"/><rect x="500" y="456" width="90" height="154" fill="#9a6a3a"/><rect x="510" y="470" width="70" height="60" fill="#8a5a2e"/><circle cx="576" cy="550" r="5" fill="#d8c08a"/>
+    <circle cx="545" cy="410" r="10" fill="#ffcf6a"/><circle cx="545" cy="410" r="60" fill="url(#gl)"/>
+    <circle cx="470" cy="500" r="13" fill="#fff"/><circle cx="470" cy="478" r="9" fill="#fff"/><path d="M462 470 h16 l-3 -10 h-10z" fill="#c0392b"/>
+    <rect x="760" y="300" width="240" height="310" fill="#2e2a28"/><polygon points="750,300 1000,280 1000,260 750,282" fill="#26262c"/><path d="M750 282 L1000 262 L1000 270 L750 290Z" fill="#f4f7fb"/>
+    <rect x="770" y="300" width="14" height="310" fill="#5a3a20"/>
+    <rect x="830" y="520" width="140" height="70" rx="6" fill="#8a5a30"/><rect x="824" y="510" width="152" height="16" rx="6" fill="#a8764a"/>
+    ${[0, 1, 2, 3].map((i) => `<path class="steam" d="M${850 + i * 34} 500 q14 -30 0 -60 q-14 -30 0 -60" stroke="#fff" stroke-width="6" fill="none" opacity=".35"/>`).join('')}
+    <rect x="0" y="600" width="1000" height="20" fill="#e8eef6"/>
+    <circle cx="215" cy="180" r="120" fill="url(#gl)"/><circle cx="555" cy="170" r="120" fill="url(#gl)"/><circle cx="205" cy="340" r="120" fill="url(#gl)"/><circle cx="555" cy="340" r="120" fill="url(#gl)"/>
+  </svg>`;
+}
+
+// ---------- construcció de les escenes ----------
+const stars = [...Array(120)].map((_, i) => `<i style="left:${rnd(i) * 100}%;top:${rnd(i + 50) * 70}%;opacity:${.3 + rnd(i + 9) * .7}"></i>`).join('');
+const snow = [...Array(140)].map((_, i) => `<i data-i="${i}"></i>`).join('');
+const fam = ['rosita', 'cristina', 'martina', 'joan', 'mariona', 'david', 'bernat', 'ori'];
+const col = Object.fromEntries(SUSPECTS.map((s) => [s.id, s.color]));
+const F = (id, x, y, s, c) => `<div class="face" data-f="${id}" style="left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;--c:${c || col[id] || '#fff'}">${faceSVG(id)}</div>`;
+const cardHTML = (id, kind) => { const c = CARD[id]; const pic = kind === 'Sospitós' ? faceSVG(id) : kind === 'Lloc' ? roomSVG(id) : c.emoji; return `<div class="k">${kind}</div><div class="pic">${pic}</div><div class="n">${c.name}</div>`; };
+
+stage.innerHTML = `
+<div class="sky"></div><div class="stars">${stars}</div>
+<!-- 1: la casa -->
+<div class="scene" id="s1"><div id="house" style="position:absolute;left:400px;top:300px;width:1120px;height:694px;transform-origin:50% 100%">${houseSVG()}</div>
+  <div class="title" id="s1t" style="position:absolute;top:70px;width:100%;font-size:120px">Aquest Nadal…</div>
+  <div class="sub" id="s1s" style="position:absolute;top:225px;width:100%">a la casa del poble, a la Cerdanya</div></div>
+<!-- 2: en Joan Anton i el seu iMac -->
+<div class="scene" id="s2"><div class="room" id="s2r">${roomSVG('menjador')}</div><div class="vig"></div>
+  ${F('joananton', 800, 560, 320, '#f5c451')}
+  <div class="cap" id="s2c" style="left:auto;right:90px;text-align:right">En Joan Anton<br>ho veu tot<br><span style="color:#f5c451">des del seu iMac</span></div></div>
+<!-- 3: la família -->
+<div class="scene" id="s3"><div class="title" style="position:absolute;top:150px;width:100%;font-size:96px">Tota la família és sospitosa</div>
+  ${fam.map((id, i) => F(id, 295 + i * 190, 560 + (i % 2 ? 60 : -20), 170)).join('')}
+  ${fam.map((id, i) => `<div class="name" data-n="${i}" style="left:${295 + i * 190}px;top:${560 + (i % 2 ? 60 : -20) + 100}px">${CARD[id].short}</div>`).join('')}
+  <div class="title" id="q3" style="position:absolute;top:860px;width:100%;font-size:110px;color:#ffd166;text-shadow:0 0 30px #e8505b">? ? ?</div></div>
+<!-- 4: els gossos -->
+<div class="scene" id="s4"><div class="title" style="position:absolute;top:110px;width:100%;font-size:90px">I els gossos també hi són!</div>
+  ${[['rita', 'Rita', '#8d4e2a'], ['beti', 'Beti', '#e46a1e'], ['coco', 'Coco', '#d22f2f'], ['pluto', 'Pluto', '#7cb342'], ['nupi', 'Nupi', '#2aa0a0']].map(([id, n, c], i) => `<div class="dog" style="position:absolute;left:${960 + (i - 2) * 300 - 130}px;top:330px;width:260px;height:330px">${F(id, 130, 130, 240, c)}<div class="name" style="left:130px;top:290px;font-size:40px">${n}</div></div>`).join('')}
+  <div id="leo" style="position:absolute;left:1640px;top:700px;width:200px;height:200px">${F('leo', 100, 120, 130, '#ffffff')}<div style="position:absolute;left:30px;top:20px;width:140px;height:30px;border:6px solid #f5c451;border-radius:50%;box-shadow:0 0 20px #f5c451"></div><div class="name" style="left:100px;top:200px;font-size:26px">En Leo 🤍</div></div>
+  <div id="ros">${F('rosita', 960, 900, 200)}</div><div class="bubble" id="nofotis" style="left:1110px;top:740px">No fotis!</div></div>
+<!-- 5: les estances -->
+<div class="scene" id="s5">${['sala', 'porxo', 'hmartina', 'motos', 'golfes'].map((r) => `<div class="room" data-room="${r}">${roomSVG(r)}</div>`).join('')}<div class="vig"></div>
+  <div class="cap">Investiga<br>les tres plantes</div>
+  <div class="phone" id="phone" style="left:1480px;top:240px"><div class="dice">🎲</div><div class="t">Et toca!</div><div class="b" style="background:#f5c451;color:#3a2600">🎲 Tirar el dau</div><div class="b" style="background:#3ac27a;color:#05210f">💬 Sospitar</div></div></div>
+<!-- 6: qui, on, amb què -->
+<div class="scene" id="s6" style="background:radial-gradient(ellipse at center,#4a1e6a,#14061f)">
+  ${[['QUI?', 'david', 'Sospitós'], ['ON?', 'menjador', 'Lloc'], ['AMB QUÈ?', 'ratoli', 'Objecte']].map(([q, id, k], i) => `
+  <div class="qhead" style="left:${560 + i * 400}px;top:210px">${q}</div>
+  <div data-c="${i}" style="position:absolute;left:${400 + i * 400}px;top:300px;width:320px;height:440px;perspective:1600px">
+    <div class="flip" style="position:relative;width:320px;height:440px;transform-style:preserve-3d">
+      <div class="back">?</div><div class="card" style="transform:rotateY(180deg)">${cardHTML(id, k)}</div></div></div>`).join('')}
+  <div class="sub" id="s6s" style="position:absolute;top:820px;width:100%;font-size:36px">📱 Cada jugador amb el seu mòbil · 📺 tot a la tele</div></div>
+<!-- 7: el títol -->
+<div class="scene" id="s7"><div style="position:absolute;top:230px;width:100%;text-align:center;font-weight:700;letter-spacing:.4em;color:#f5c451;font-size:30px" id="s7k">UN JOC DE DETECTIUS PER A TOTA LA FAMÍLIA</div>
+  <div class="title" id="s7t" style="position:absolute;top:290px;width:100%;font-size:170px;line-height:1">Misteri a<br>la Cerdanya</div>
+  ${['joananton', ...fam].map((id, i) => F(id, 960 + (i - 4) * 120, 760, 104, id === 'joananton' ? '#f5c451' : undefined)).join('')}
+  ${['rita', 'beti', 'coco', 'pluto', 'nupi', 'leo'].map((id, i) => `<div class="dogrow">${F(id, 960 + (i - 2.5) * 105, 880, 88, ({ rita: '#8d4e2a', beti: '#e46a1e', coco: '#d22f2f', pluto: '#7cb342', nupi: '#2aa0a0', leo: '#ffffff' })[id])}</div>`).join('')}
+  <div class="sub" id="s7s" style="position:absolute;top:950px;width:100%;font-size:36px">🎄 Nadal 2026 · a la tele de casa</div></div>
+<div class="snow">${snow}</div>
+<div id="fade"></div>`;
+
+const $ = (q) => stage.querySelector(q);
+const $$ = (q) => [...stage.querySelectorAll(q)];
+const S = (id) => $('#' + id);
+
+// ---------- línia de temps: tot depèn de t (segons) ----------
+export const DURATION = 36;
+window.render = (t) => {
+  // 1 · la casa
+  S('s1').style.opacity = vis(t, -1, 5.8, .6);
+  $('#house').style.transform = `scale(${1 + .06 * ease(t / 5.8)})`;
+  S('s1t').style.opacity = clamp((t - .6) / .8); S('s1t').style.transform = `translateY(${20 * (1 - ease((t - .6) / .8))}px)`;
+  S('s1s').style.opacity = clamp((t - 2.2) / .8);
+  $$('.steam').forEach((e, i) => (e.style.transform = `translateY(${-((t * 30 + i * 20) % 60)}px)`));
+  // 2 · en Joan Anton
+  S('s2').style.opacity = vis(t, 5.5, 9.9, .6);
+  S('s2r').style.transform = `scale(${1.04 + .05 * clamp((t - 5.5) / 4.4)})`;
+  const ja = $('#s2 .face'); const pj = pop((t - 6.2) / .7);
+  ja.style.transform = `scale(${pj})`;
+  S('s2c').style.opacity = clamp((t - 7.4) / .7); S('s2c').style.transform = `translateX(${40 * (1 - ease((t - 7.4) / .7))}px)`;
+  // 3 · la família
+  S('s3').style.opacity = vis(t, 9.7, 16.3, .5);
+  $$('#s3 .face').forEach((e, i) => { const k = pop((t - 10.2 - i * .25) / .5); e.style.transform = `scale(${k}) translateY(${Math.sin((t + i) * 2.2) * 6}px)`; });
+  $$('#s3 .name').forEach((e, i) => (e.style.opacity = clamp((t - 10.6 - i * .25) / .4)));
+  S('q3').style.opacity = clamp((t - 13.6) / .4) * (.6 + .4 * Math.sin(t * 8));
+  // 4 · els gossos
+  S('s4').style.opacity = vis(t, 16, 21.9, .5);
+  $$('#s4 .dog').forEach((e, i) => { const k = pop((t - 16.3 - i * .25) / .45); e.style.transform = `translateY(${-Math.abs(Math.sin(t * 5 + i)) * 30 * clamp(t - 17)}px) scale(${k})`; });
+  S('leo').style.opacity = clamp((t - 17.6) / .8); S('leo').style.transform = `translateY(${Math.sin(t * 1.6) * 10}px)`;
+  S('ros').style.transform = `scale(${pop((t - 19.9) / .45)})`; S('ros').style.transformOrigin = '960px 900px';
+  S('nofotis').style.transform = `scale(${pop((t - 20.3) / .4)}) rotate(-4deg)`;
+  // 5 · les estances
+  S('s5').style.opacity = vis(t, 21.6, 26.4, .5);
+  $$('#s5 [data-room]').forEach((e, i) => { const a = 21.6 + i * .95; e.style.opacity = clamp((t - a) / .35); e.style.transform = `scale(${1.08 - .06 * clamp((t - a) / 1.4)})`; });
+  S('phone').style.transform = `translateY(${300 * (1 - ease((t - 22.2) / .7))}px) rotate(${6 + Math.sin(t * 2) * 2}deg)`;
+  $('#s5 .cap').style.opacity = clamp((t - 22) / .6);
+  // 6 · qui, on, amb què
+  S('s6').style.opacity = vis(t, 26.2, 30.6, .45);
+  $$('#s6 [data-c]').forEach((e, i) => {
+    const a = 26.4 + i * .35; const k = ease((t - a) / .6);
+    e.style.transform = `translateY(${(1 - k) * 700}px) rotate(${(1 - k) * (i - 1) * 20}deg)`;
+    e.querySelector('.flip').style.transform = `rotateY(${180 * ease((t - 27.8 - i * .4) / .6)}deg)`;
+  });
+  $$('#s6 .qhead').forEach((e, i) => (e.style.opacity = clamp((t - 26.6 - i * .35) / .4)));
+  S('s6s').style.opacity = clamp((t - 29) / .5);
+  // 7 · títol
+  S('s7').style.opacity = vis(t, 30.4, 99, .6);
+  S('s7t').style.transform = `scale(${.85 + .15 * ease((t - 30.6) / 1.2)})`; S('s7t').style.opacity = clamp((t - 30.6) / .8);
+  S('s7k').style.opacity = clamp((t - 31.4) / .6);
+  $$('#s7 .face').forEach((e, i) => (e.style.transform = `scale(${pop((t - 31.8 - i * .1) / .4)})`));
+  S('s7s').style.opacity = clamp((t - 33) / .6);
+  // neu i fosa
+  $$('.snow i').forEach((e) => { const i = +e.dataset.i; const sp = 40 + rnd(i) * 80; const y = ((rnd(i + 3) * 1200 + t * sp) % 1200) - 60; const x = rnd(i + 7) * 1920 + Math.sin(t * .8 + i) * 30; e.style.transform = `translate(${x}px,${y}px) scale(${.4 + rnd(i + 11) * .9})`; });
+  S('fade').style.opacity = Math.max(clamp(1 - t / .6), clamp((t - (DURATION - .8)) / .8));
+};
+window.render(0);
+window.ready = document.fonts.ready.then(() => true);
+// vista prèvia en directe: obre trailer.html al navegador
+if (!navigator.webdriver) { const t0 = performance.now(); const loop = () => { window.render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; loop(); }
+</script>
+</body>
+</html>

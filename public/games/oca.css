@@ -1,0 +1,52 @@
+/* Joc de l'oca (tele) */
+.oca-wrap { height: 100%; display: grid; grid-template-columns: 1fr 30rem; gap: 1.6rem; padding: 1.6rem 2rem; }
+.oca-board { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(8, 1fr); gap: .35rem; background: linear-gradient(160deg, #2c6e49, #1b4332); border-radius: 1.6rem; padding: .6rem; box-shadow: inset 0 0 0 .3rem #ffffff22; }
+.oc { position: relative; border-radius: .7rem; background: #fdf6e3; color: #3b2a14; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; overflow: hidden; }
+.oc .n { position: absolute; top: .2rem; left: .45rem; font-size: 1rem; opacity: .7; }
+.oc .e { font-size: 2.2rem; line-height: 1; }
+.oc .nm { font-size: .85rem; margin-top: .15rem; }
+.oc.oca { background: #ffe8a3; }
+.oc.sp { background: #ffd6c9; }
+.oc.start { background: #c3f0ca; }
+.oc.end { background: linear-gradient(160deg, #ffe066, #f59f00); }
+.oca-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; color: #fff; text-align: center; }
+.oca-goose { font-size: 6rem; animation: bob 3s ease-in-out infinite; }
+.oca-center .title-font { font-size: 3.6rem; }
+.oca-center small { font-size: 1.1rem; opacity: .85; }
+@keyframes bob { 50% { transform: translateY(-.8rem) rotate(-4deg); } }
+#ocaTokens { position: absolute; inset: .6rem; pointer-events: none; }
+.otk { position: absolute; transform: translate(-50%, -50%); transition: left .22s ease, top .22s ease; z-index: 2; }
+.otk .av { width: 3.4rem; height: 3.4rem; box-shadow: 0 0 0 .3rem var(--tc), 0 .4rem 1rem #000a; }
+.otk .tavs .av + .av { margin-left: -1.6rem; }
+.otk.cur { z-index: 3; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: translate(-50%, -50%) scale(1.15); } }
+.oca-side { display: flex; flex-direction: column; gap: 1rem; background: #0000002e; border: 1px solid var(--line); border-radius: 1.6rem; padding: 1.2rem; overflow: hidden; }
+.okick { text-transform: uppercase; letter-spacing: .3em; color: var(--gold); font-weight: 800; font-size: 1.1rem; margin-bottom: .5rem; }
+.ohow { font-size: 1.3rem; line-height: 1.4; margin: 0; }
+.osub { margin-top: .6rem; font-size: 1.3rem; opacity: .85; }
+#ocaTurn .tchip { font-size: 1.6rem; }
+#ocaDice { display: flex; justify-content: center; min-height: 11rem; }
+.oca-msg { min-height: 4rem; font-size: 1.5rem; text-align: center; }
+.oev { padding: .5rem .8rem; border-radius: .8rem; background: #ffffff12; margin-bottom: .4rem; animation: pop .4s; }
+.oev.oca, .oev.win { background: #f5c45133; color: #ffe08a; }
+.oev.calavera, .oev.pou, .oev.presó, .oev.posada { background: #ff6b6b33; }
+#ocaTeams { display: flex; flex-direction: column; gap: .5rem; overflow: auto; }
+.oteam { display: flex; align-items: center; gap: .7rem; padding: .5rem .7rem; border-radius: 1rem; background: #ffffff0c; border-left: .4rem solid var(--tc); flex-wrap: wrap; }
+.oteam.cur { background: color-mix(in srgb, var(--tc) 25%, transparent); }
+.oteam .av { width: 2.8rem; height: 2.8rem; }
+.oteam b { flex: 1; font-size: 1.2rem; }
+.oteam .op { font-size: 1.1rem; opacity: .85; }
+.oteam .osk { font-size: 1rem; color: #ffb4a2; }
+/* que la llista no quedi sota els botons de la tele i que hi càpiguen fins a 8 equips */
+.oca-side { padding-bottom: 4.4rem; }
+.oca-side:has(.oteam:nth-child(5)) { gap: .7rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaDice { min-height: 7.4rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaDice .dice { width: 6.2rem; height: 6.2rem; padding: .8rem; border-radius: 1.3rem; margin: .4rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaDice .dice b { width: 1.2rem; height: 1.2rem; }
+.oca-side:has(.oteam:nth-child(5)) .oca-msg { font-size: 1.3rem; min-height: 3rem; }
+.oca-side:has(.oteam:nth-child(5)) #ocaTeams { gap: .35rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam { padding: .25rem .6rem; gap: .5rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam .av { width: 2.1rem; height: 2.1rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam b { font-size: 1.1rem; }
+.oca-side:has(.oteam:nth-child(5)) .oteam .op { font-size: 1rem; }
+.otk.sm .av { width: 2.6rem; height: 2.6rem; }
