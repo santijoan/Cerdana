@@ -15,6 +15,7 @@ const PEOPLE = {
   valeria: { skin: SKIN.light, hair: '#4a2a18', style: 'longStraight', shirt: '#1b2440', bg: '#cfe0ff', vneck: true },
   carlos: { skin: SKIN.mid, hair: '#1f1510', style: 'short', shirt: '#2e7d4f', bg: '#bcd7ff' },
   daniel: { skin: SKIN.mid, hair: '#2a1a10', style: 'curlyShort', shirt: '#c0392b', bg: '#d8ecb8', hood: true },
+  carmen: { skin: SKIN.light, hair: '#7a2e1a', style: 'longWavy', shirt: '#f2c14e', bg: '#ffd6e4', earrings: true },
 };
 
 function curls(cx, cy, w, h, r, color, n) {

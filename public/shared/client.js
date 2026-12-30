@@ -34,6 +34,7 @@ export function connect(code, role, pid, handlers) {
       else if (m.t === 'draws') handlers.onDraws?.(m.draws);
       else if (m.t === 'error') handlers.onError?.(m.error);
       else if (m.t === 'gone') { closedByUs = true; handlers.onGone?.(); }
+      else window.dispatchEvent(new CustomEvent('netmsg', { detail: m })); // missatges propis d'un joc (p. ex. els tanquis)
     };
     ws.onclose = () => {
       alive = false; clearInterval(timer);

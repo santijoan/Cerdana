@@ -20,6 +20,7 @@ Foto: [`referencia/foto-primas.jpg`](referencia/foto-primas.jpg), de izquierda a
 | **Valeria** | derecha del todo, jersey azul marino de pico | pelo largo, azul marino con pico blanco |
 | **Carlos** | primo (sin foto) | inventada |
 | **Daniel** | primo (sin foto) | inventada |
+| **Carmen** | pareja de Daniel (sin foto) | inventada: pelo largo pelirrojo, jersey mostaza |
 | **Pau** | del juego de casa de los avis | igual que allí |
 | **Joan** | del juego de casa de los avis | igual que allí |
 
@@ -36,4 +37,4 @@ A la derecha de la habitación de las primas y del salón está el **balcón**.
 (En el dibujo la H2 parece «H7»; es la habitación de José.)
 
 ## Juegos
-Misterio (Cluedo), bingo de videoclips (con éxitos de TikTok), bingo de películas, bingo de números, trivial familiar, parchís, la oca, karaoke, mímica y dibuja y adivina.
+Misterio (Cluedo), batalla de tanques, juego de cartas tipo UNO, bingo de videoclips (con éxitos de TikTok), bingo de películas, bingo de números, trivial familiar, parchís, la oca, karaoke, mímica y dibuja y adivina.

@@ -2,7 +2,7 @@
 // (npm run upload) i el Worker els serveix d'allà.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "misterio-ubeda",
+  "name": "ubeda",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "misterio-ubeda" }],

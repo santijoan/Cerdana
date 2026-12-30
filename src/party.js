@@ -13,8 +13,10 @@ import * as oca from './games/oca.js';
 import * as karaoke from './games/karaoke.js';
 import * as dibuix from './games/dibuix.js';
 import * as mimica from './games/mimica.js';
+import * as cartas from './games/cartas.js';
+import * as tanques from './games/tanques.js';
 
-export const GAMES = { parchis, oca, karaoke, dibuix, mimica };
+export const GAMES = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques };
 export const PARTY_MODES = Object.keys(GAMES);
 export const isParty = (mode) => PARTY_MODES.includes(mode);
 

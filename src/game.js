@@ -20,7 +20,7 @@ const shuffle = (a) => {
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rid = () => Math.random().toString(36).slice(2, 10);
 
-export const MAX_PLAYERS = 11;
+export const MAX_PLAYERS = 12;
 const MAX_WITH_GUESTS = 20; // família + invitats
 const GUEST_COLORS = ['#e8590c', '#1098ad', '#7048e8', '#2f9e44', '#d6336c', '#f59f00', '#1c7ed6', '#ae3ec9', '#0ca678', '#f03e3e'];
 const VOTE_MS = 30000;

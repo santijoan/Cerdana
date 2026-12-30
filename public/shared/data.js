@@ -11,6 +11,7 @@ export const SUSPECTS = [
   { id: 'valeria', name: 'Valeria', short: 'Valeria', art: 'Valeria', emoji: '👱‍♀️', color: '#1e3a8a' },
   { id: 'carlos', name: 'Carlos', short: 'Carlos', art: 'Carlos', emoji: '🧑', color: '#1e88e5' },
   { id: 'daniel', name: 'Daniel', short: 'Daniel', art: 'Daniel', emoji: '👦', color: '#7cb342' },
+  { id: 'carmen', name: 'Carmen', short: 'Carmen', art: 'Carmen', emoji: '👩‍🦰', color: '#d81b60' },
   { id: 'pau', name: 'Pau', short: 'Pau', art: 'Pau', emoji: '🧔', color: '#43a047' },
   { id: 'joan', name: 'Joan', short: 'Joan', art: 'Joan', emoji: '👨', color: '#fb8c00' },
   { id: 'coco', name: 'Coco (el caniche)', short: 'Coco', art: 'Coco', emoji: '🐩', color: '#37474f' },
@@ -173,7 +174,7 @@ export function spaceCoord(i) {
   i -= C;
   return { r: R - 2 - i, c: 0 };
 }
-export const START_POS = [2, 7, 11, 16, 20, 24, 29, 33, 38, 42, 15];
+export const START_POS = [2, 7, 11, 16, 20, 24, 29, 33, 38, 42, 15, 37];
 
 // ---------- Votaciones familiares ----------
 export const QUESTIONS = [
@@ -260,7 +261,7 @@ export const TRIVIA = [
 // ---------- Más cerca: [pregunta, respuesta numérica, unidad] ----------
 export const NUMBERS = [
   ['¿Cuántas personas salen en la foto de las primas con la abuela?', 6, ''],
-  ['¿Cuántas personas de la familia juegan a este juego (si están todas)?', 10, ''],
+  ['¿Cuántas personas de la familia juegan a este juego (si están todas)?', 11, ''],
   ['¿En qué año declaró la UNESCO Úbeda y Baeza Patrimonio de la Humanidad?', 2003, ''],
   ['¿En qué año nació Joaquín Sabina en Úbeda?', 1949, ''],
   ['¿En qué año murió San Juan de la Cruz en Úbeda?', 1591, ''],

@@ -439,6 +439,7 @@ const PH = {
   $, $$, esc, avatar, colorOf, toast, vib: (p) => vib(p), get pid() { return pid; }, get photos() { return photos; }, drawCache,
   act: (op, extra = {}) => act('g', { op, ...extra }),
   send: (o) => net.send(o),
+  online: () => !!net?.connected,
   getDraws: (keys) => { const miss = keys.filter((k) => k && !(k in drawCache) && !PH._asked.has(k)); if (miss.length && net.connected) { miss.forEach((k) => PH._asked.add(k)); net.send({ t: 'getDraw', keys: miss }); } },
   _asked: new Set(),
   rerender: () => { lastKey = ''; render(S); },

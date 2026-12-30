@@ -38,4 +38,4 @@ Los ficheros de `public/` se guardan en el bucket R2 `misterio-ubeda` y el Worke
 CLOUDFLARE_ACCOUNT_ID=... npm run upload     # sube public/ a R2
 npx wrangler deploy -c wrangler.prod.jsonc   # publica el Worker
 ```
-Dirección: https://misterio-ubeda.jsantisteban.workers.dev/
+Dirección: https://ubeda.jsantisteban.workers.dev/

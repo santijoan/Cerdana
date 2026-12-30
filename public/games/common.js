@@ -5,7 +5,9 @@ export const PARTY_INFO = {
   parchis: { emoji: '🎲', name: 'Parchís', min: 2, max: 4, desc: 'De 2 a 4 jugadores o parejas. Cada pareja comparte color y fichas.' },
   oca: { emoji: '🪿', name: 'La oca', min: 1, max: 8, desc: '¡De oca a oca y tiro porque me toca! Hasta 8 jugadores o parejas.' },
   karaoke: { emoji: '🎤', name: 'Karaoke', min: 1, max: 12, desc: 'Cada jugador o pareja elige una canción y la canta con el karaoke (letra en la tele y música sin voz); los demás la puntúan desde el móvil.' },
+  cartas: { emoji: '🃏', name: '¡Última! (cartas)', min: 2, max: 12, desc: 'Juego de cartas: tira del mismo color o número, usa las especiales y quédate sin cartas el primero. ¡Con una carta, pulsa «¡Última!»! Por parejas, la pareja comparte las cartas.' },
   mimica: { emoji: '🤫', name: 'Mímica', min: 2, max: 12, desc: 'Uno hace mímica sin hablar y los demás adivinan. ¡Individual o por parejas!' },
+  tanques: { emoji: '💥', name: 'Batalla de tanques', min: 2, max: 12, desc: '¡Cada uno conduce su tanque desde el móvil! Las balas rebotan en las paredes; gana la ronda el último que queda. Cada ronda, una arena distinta: el salón, la cocina de la abuela, el balcón, el pasillo, el olivar, la plaza Vázquez de Molina, las murallas y Navidad en Úbeda. Por parejas: uno conduce y el otro dispara.' },
   dibuix: { emoji: '✏️', name: 'Dibuja y adivina', min: 2, max: 12, desc: 'Como el teléfono escacharrado: cada uno escribe algo, otro lo dibuja, el siguiente lo adivina… ¡y al final se ve la cadena!' },
 };
 

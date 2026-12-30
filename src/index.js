@@ -147,6 +147,20 @@ export class GameRoom extends DurableObject {
     if (msg.t === 'ping') return this.send(ws, { t: 'pong' });
     if (!att.role) return;
 
+    // Batalla de tanques: els mandos del mòbil van directes a la tele (i la tele avisa els mòbils de vides i rondes).
+    // No es desa res: és un simple repetidor, perquè la simulació la fa la tele.
+    if (msg.t === 'tk' || msg.t === 'tkh') {
+      if (this.st.phase !== 'party' || this.st.party?.kind !== 'tanques') return;
+      const n = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, Math.round(v * 100) / 100)) : 0);
+      let out, to;
+      if (msg.t === 'tk' && att.role === 'player') { out = { t: 'tk', p: att.pid, mx: n(msg.mx), my: n(msg.my), ax: n(msg.ax), ay: n(msg.ay), f: Math.floor(Number(msg.f) || 0) % 1e6, fa: Number.isFinite(msg.fa) ? Math.round(msg.fa * 1000) / 1000 : null }; to = 'tv'; }
+      else if (msg.t === 'tkh' && att.role === 'tv' && msg.h && typeof msg.h === 'object' && raw.length < 4000) { out = { t: 'tkh', r: Number(msg.r) || 0, ph: String(msg.ph || '').slice(0, 10), h: msg.h }; to = 'player'; }
+      if (!out) return;
+      const txt = JSON.stringify(out);
+      for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() || {}).role === to) { try { s.send(txt); } catch {} }
+      return;
+    }
+
     // Dibuixos del joc "dibuixa i endevina": es guarden a part (no viatgen amb l'estat) i es demanen quan calen
     if (msg.t === 'getDraw') {
       const keys = (Array.isArray(msg.keys) ? msg.keys : []).filter((k) => typeof k === 'string' && k.startsWith('draw:')).slice(0, 60);
