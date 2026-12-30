@@ -31,6 +31,9 @@
 .howto-tv.tut .tcap.on { opacity: 1; transform: translate(-50%, 0); }
 .howto-tv.tut .tpoint { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; z-index: 31; animation: fadein .3s; }
 .howto-tv.tut .tpoint.up { transform: translate(-50%, -100%); }
+.howto-tv.tut .tpoint.side { transform: translate(0, -50%); flex-direction: row; gap: .3rem; }
+.howto-tv.tut .tpoint.side .h { animation: tpokex .8s ease-in-out infinite; }
+@keyframes tpokex { 50% { transform: translateX(-.8rem); } }
 .howto-tv.tut .tpoint .h { font-size: 3.6rem; animation: tpoke .8s ease-in-out infinite; filter: drop-shadow(0 .3rem .4rem #000a); }
 .howto-tv.tut .tpoint .t { background: #fff; color: #2b2233; font-weight: 700; font-size: 1.3rem; padding: .25rem .9rem; border-radius: .8rem; white-space: nowrap; box-shadow: 0 .3rem .8rem #0007; }
 @keyframes tpoke { 50% { transform: translateY(-.8rem); } }

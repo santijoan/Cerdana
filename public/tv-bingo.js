@@ -7,6 +7,8 @@ import { MOVIE, firstEmoji } from './shared/movies.js';
 // bingo de pel·lícules: mateix reproductor, però amb fragments de pel·lícules i sense presentador
 let pelis = false;
 const MEDIA = (id) => (pelis ? MOVIE[id] : VIDEO[id]);
+// molts jugadors: llista compacta (i a dues columnes) perquè hi càpiguen tots
+const sideCls = (S) => { const n = S.players.filter((p) => !p.partnerOf).length; return n > 14 ? 'many many2' : n > 8 ? 'many' : ''; };
 
 // ---------- reproductor de YouTube (bingo de videoclips) ----------
 let ytSkip = '', ytDead = '', flashUntil = 0, ytStartedAt = 0;
@@ -290,10 +292,10 @@ export function renderBingo(S, H) {
       root.innerHTML = `<div class="bg-over">
         <div class="bg-big">🏆</div>
         <div class="kick">${B.byMarks ? (B.num ? 'Se han acabado las bolas' : B.pelis ? 'Se han acabado las películas' : 'Se han acabado las canciones') : '¡BINGO!'}</div>
-        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">¡${esc((B.winners || [B.winner]).map((id) => P(id)?.name).filter(Boolean).join(' y '))} ${(B.winners || []).length > 1 ? 'ganan' : 'gana'} el bingo!</h1>` : '<h1 class="title-font gold">Fin del bingo</h1>'}
+        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">¡${esc((B.winners || [B.winner]).map((id) => P(id)?.name).filter(Boolean).join(' y '))} ${(B.winners || []).length > 1 || w.mates?.length ? 'ganan' : 'gana'} el bingo!</h1>` : '<h1 class="title-font gold">Fin del bingo</h1>'}
         ${B.line ? `<p class="bg-sub">🎉 Línea: ${esc(P(B.line)?.name || '')}</p>` : ''}
-        <div class="bg-played">${B.played.map((id) => B.num ? `<span class="chip">${id}</span>` : `<span class="chip">${SONG[id]?.emoji || '🎵'} ${esc(SONG[id]?.title || '')}</span>`).join('')}</div>
-        <button class="btn big" id="bgAgain">🔁 Volver al menú</button></div>`;
+        <div class="bg-played">${B.played.map((id) => B.num ? `<span class="chip">${id}</span>` : B.pelis ? `<span class="chip">${esc(firstEmoji(MOVIE[id]?.emoji))} ${esc(MOVIE[id]?.title || '')}</span>` : `<span class="chip">${SONG[id]?.emoji || '🎵'} ${esc(SONG[id]?.title || '')}</span>`).join('')}</div>
+        <button class="btn big" id="bgAgain">🔁 Volver a la sala</button></div>`;
       $('#bgAgain').onclick = () => net.act('restart');
       overDone = k; // només quan s'ha pogut dibuixar
       playOnce('victory'); confetti();
@@ -342,7 +344,7 @@ export function renderBingo(S, H) {
         <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
         <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Volver a ponerla</button><button class="btn ghost" id="bgNext">⏭️ Siguiente canción</button></div>
       </div>`;
-  const side = `<div class="bg-side"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+  const side = `<div class="bg-side ${sideCls(S)}"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
       ${S.players.filter((p) => !p.partnerOf).map((p) => { const m = B.counts[p.id] || []; const n = m.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
         <div class="mini9">${m.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</div><span class="n">${n}/12</span></div>`; }).join('')}
       <h3>Ya han sonado</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${SONG[id].emoji} ${esc(SONG[id].title)}</span>`).join('') || '<span class="muted">Ninguna todavía</span>'}</div></div>`;
@@ -377,7 +379,7 @@ function renderNum(S, H, root, now, P) {
         <div class="bn-last">${B.played.slice(-6, -1).reverse().map((n) => `<span>${n}</span>`).join('')}</div>
         <div class="bn-board">${Array.from({ length: 90 }, (_, i) => `<i class="${called.has(i + 1) ? 'on' : ''} ${cur.id === i + 1 ? 'cur' : ''}">${i + 1}</i>`).join('')}</div>
         <div class="bg-ctl"><button class="btn ghost" id="bnSlow">🐢 Más lento</button><button class="btn ghost" id="bgRep">🔁 Repetir</button><button class="btn ghost" id="bnFast">🐇 Más rápido</button><span class="muted">cada ${(B.speed / 1000).toFixed(1)} s</span></div></div>`;
-  const side = `<div class="bg-side"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+  const side = `<div class="bg-side ${sideCls(S)}"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
       ${S.players.filter((p) => !p.partnerOf).map((p) => { const n = (B.counts[p.id] || []).filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b><div class="bn-prog"><i style="width:${n / 15 * 100}%"></i></div><span class="n">${n}/15</span></div>`; }).join('')}</div>`;
   const sig = ['num', cur?.n, B.speed, JSON.stringify(B.counts), B.line, !!cur].join('|');
   if (root._sig !== sig) {
@@ -420,7 +422,7 @@ function renderPelis(S, H, root, now, P, cur) {
         <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
         <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Volver a ponerla</button><button class="btn ghost" id="bgNext">⏭️ Siguiente película</button></div>
       </div>`;
-  const side = `<div class="bg-side"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+  const side = `<div class="bg-side ${sideCls(S)}"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
       ${S.players.filter((p) => !p.partnerOf).map((p) => { const c = B.counts[p.id] || []; const n = c.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
         <div class="mini9">${c.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</div><span class="n">${n}/12</span></div>`; }).join('')}
       <h3>Ya han salido</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${esc(firstEmoji(MOVIE[id]?.emoji))} ${esc(MOVIE[id]?.title || '')}</span>`).join('') || '<span class="muted">Ninguna todavía</span>'}</div></div>`;

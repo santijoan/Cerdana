@@ -97,7 +97,7 @@ function render(prev) {
   const screenKey = [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === sid()].join('|');
   if (h !== lastKey) {
     const focused = document.activeElement?.id;
-    main.innerHTML = h; lastKey = h; bind();
+    main.innerHTML = h; lastKey = h; bind(); tickCd();
     if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus(); try { if (focused === 'gname') n.setSelectionRange(n.value.length, n.value.length); } catch {} } }
   }
   if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; window.scrollTo(0, 0); }
@@ -375,7 +375,7 @@ function notesView() {
       const known = inHand || seenFrom;
       const mk = mark(c.id);
       return `<div class="note ${known || mk === '❌' ? 'known' : ''}">${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
-        ${known ? `<div class="s">${inHand ? '🃏 La tienes tú' : `👁️ Te la ha enseñado ${nm(seenFrom)}`}</div>` : ''}</div>
+        ${known ? `<div class="s">${inHand ? (seat()?.mates?.length ? '🃏 La tenéis vosotros' : '🃏 La tienes tú') : `👁️ Te la ha enseñado ${nm(seenFrom)}`}</div>` : ''}</div>
         ${known ? '<span class="tagm">✗ descartada</span>' : `<button class="mk" data-mark="${c.id}">${mk || '·'}</button>`}</div>`;
     }).join('')}`;
   };
@@ -503,6 +503,5 @@ function sendNumber() {
 }
 
 // compte enrere als minijocs
-setInterval(() => {
-  $$('.cd[data-end]').forEach((t) => { t.textContent = Math.max(0, Math.ceil((Number(t.dataset.end) - (Date.now() + clockOffset)) / 1000)); });
-}, 250);
+function tickCd() { $$('.cd[data-end]').forEach((t) => { t.textContent = Math.max(0, Math.ceil((Number(t.dataset.end) - (Date.now() + clockOffset)) / 1000)); }); }
+setInterval(tickCd, 250);

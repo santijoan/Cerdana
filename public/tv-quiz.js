@@ -2,6 +2,8 @@
 import { SUSPECTS, CARD } from './shared/data.js';
 import { N } from './shared/narration.js';
 import { say } from './tv-audio.js';
+// molts jugadors: llista compacta (i a dues columnes) perquè hi càpiguen tots
+const sideCls = (S) => { const n = S.players.filter((p) => !p.partnerOf).length; return n > 14 ? 'many many2' : n > 8 ? 'many' : ''; };
 
 const said = new Set();
 const once = (k, ...parts) => { if (said.has(k)) return; said.add(k); say(...parts); };
@@ -22,9 +24,9 @@ export function renderQuiz(S, H) {
       overDone = k;
       const ws = (Z.winners?.length ? Z.winners : Z.winner ? [Z.winner] : []).map(P).filter(Boolean), w = ws[0];
       const plural = ws.length > 1 || ws.some((x) => x.mates?.length);
-      root.innerHTML = `<div class="bg-over"><div class="bg-big">🏆</div><div class="kick">Fin del trivial</div>
+      root.innerHTML = `<div class="bg-over ${rank.length > 8 ? 'crowd' : ''}"><div class="bg-big">🏆</div><div class="kick">Fin del trivial</div>
         ${w ? `<div class="qz-wins" style="display:flex;gap:2rem;justify-content:center;flex-wrap:wrap">${ws.map((x) => avatar(x, photos, 'bg-win')).join('')}</div><h1 class="title-font gold">¡${esc(ws.map((x) => x.name).join(ws.length > 2 ? ', ' : ' y '))} ${plural ? 'ganan' : 'gana'} el trivial!</h1>` : '<h1 class="title-font gold">¡Nadie ha sumado puntos!</h1>'}
-        <div class="qz-rank big">${rank.map((p, i) => `<div class="qz-row">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0} puntos</span></div>`).join('')}</div>
+        <div class="qz-rank big ${rank.length > 8 ? 'two' : ''}">${rank.map((p, i) => `<div class="qz-row">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0} puntos</span></div>`).join('')}</div>
         <button class="btn big" id="qzAgain">🔁 Volver a la sala</button></div>`;
       $('#qzAgain').onclick = () => net.act('restart');
       playOnce('victory'); confetti();
@@ -58,7 +60,7 @@ export function renderQuiz(S, H) {
         <div class="qz-timer"><b>${left}</b> · Han votado: ${c.answered.map((pid) => P(pid) ? avatar(P(pid), photos) : '').join('')}</div>`
       : `<div class="qz-cands">${opts.filter((id) => c.counts?.[id]).sort((a, b) => c.counts[b] - c.counts[a]).map((id) => `<div class="qz-cand ${c.top?.includes(id) ? 'top' : ''}">${avatar(id, photos)}<small>${esc(CARD[id].short)} · ${c.counts[id]} voto${c.counts[id] > 1 ? 's' : ''}</small></div>`).join('') || '<p>Nadie ha votado</p>'}</div>`}</div>`;
   }
-  const side = `<div class="bg-side"><h3>Clasificación</h3><div class="qz-rank">${rank.map((p, i) => `<div class="qz-row">${i + 1}. ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0}${c?.state === 'show' && c.gain?.[p.id] ? ` <i>+${c.gain[p.id]}</i>` : ''}</span></div>`).join('')}</div></div>`;
+  const side = `<div class="bg-side ${sideCls(S)}"><h3>Clasificación</h3><div class="qz-rank">${rank.map((p, i) => `<div class="qz-row">${i + 1}. ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0}${c?.state === 'show' && c.gain?.[p.id] ? ` <i>+${c.gain[p.id]}</i>` : ''}</span></div>`).join('')}</div></div>`;
   const sig = [c?.n, c?.state, c?.answered?.length, !!c].join('|');
   if (root._sig !== sig) {
     root._sig = sig;

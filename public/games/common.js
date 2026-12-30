@@ -28,7 +28,8 @@ export const teamName = (t) => (t ? t.name : '?');
 export function overTV(s, photos, body = '') {
   const w = (s.party.winners || []).map((id) => team(s, id)).filter(Boolean);
   const several = w.length > 1 || w.some((t) => t.pids.length > 1);
-  return `<div class="pt-over">
+  const crowd = (s.party.teams || []).length > 6 ? (s.party.teams.length > 9 ? 'crowd crowd2' : 'crowd') : '';
+  return `<div class="pt-over ${crowd}">
     <div class="pt-trophy">🏆</div>
     <h1 class="title-font gold">${w.length ? (several ? 'Han ganado' : 'Ha ganado') : '¡Fin del juego!'}</h1>
     <div class="pt-winners">${w.map((t) => `<div class="pt-win" style="--tc:${t.color}">${teamAvs(s, t, photos, 'big')}<b>${esc(t.name)}</b></div>`).join('')}</div>

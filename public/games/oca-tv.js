@@ -100,7 +100,7 @@ export function render(s, prev, root, ctx, { force, tick }) {
   const wait = ctx.now() < G.busyUntilAt && !G.last;
   document.getElementById('ocaTurn').innerHTML = wait
     ? `<div class="okick">Cómo se juega</div><p class="ohow">Tirad el dado desde el móvil cuando sea vuestro turno. Si caéis en una 🪿 oca, saltáis a la siguiente y volvéis a tirar. ¡Hay que llegar justo a la 63!</p>`
-    : `<div class="okick">Turno ${G.turnN}</div>${ctx.teamChip(cur)}<div class="osub">${ctx.now() < G.busyUntilAt ? '🎲 Tirando el dado…' : 'Tira el dado desde el móvil 🎲'}</div>`;
+    : `<div class="okick">Turno ${G.turnN}</div>${ctx.teamChip(cur)}<div class="osub">${ctx.now() < G.busyUntilAt ? '🎲 Tirando el dado…' : ((cur?.pids.length || 1) > 1 ? 'Tirad el dado desde el móvil 🎲' : 'Tira el dado desde el móvil 🎲')}</div>`;
   document.getElementById('ocaTeams').innerHTML = sideHTML(s, ctx);
   if (G.last && G.last.id !== shownRoll) { shownRoll = G.last.id; animate(s, ctx, G.last); }
   if (!G.last && !document.getElementById('ocaDice').innerHTML) document.getElementById('ocaDice').innerHTML = `<div class="dice">${ctx.dicePips(6)}</div>`;

@@ -76,10 +76,10 @@ const SCENES = [
     title: 'Tu libreta de detective', emoji: '📒',
     render: () => `<div class="s3">
       <div class="s3-hand"><div class="s3-l">Las cartas de Celia</div>${HANDS.celia.map((c) => `<div class="s3-c" data-hc="${c}">${card(c, 'mini')}</div>`).join('')}</div>
-      ${phone(CELIA, `<div class="nb"><div class="nb-h">📒 Mi libreta de detective</div><div class="nb-cols">${[['¿Quién?', SUSPECTS], ['¿Dónde?', ROOMS], ['¿Con qué?', ITEMS]].map(([t, L]) => `<div class="nb-col"><div class="nb-t">${t}</div>${L.map((x) => nbRow(x.id)).join('')}</div>`).join('')}</div></div>`, 'wide')}
+      ${phone(CELIA, `<div class="nb"><div class="nb-h"><span>📒 Mi libreta de detective</span></div><div class="nb-cols">${[['¿Quién?', SUSPECTS], ['¿Dónde?', ROOMS], ['¿Con qué?', ITEMS]].map(([t, L]) => `<div class="nb-col"><div class="nb-t">${t}</div>${L.map((x) => nbRow(x.id)).join('')}</div>`).join('')}</div></div>`, 'wide')}
       <div class="tcap" data-cap>✏️ Lo que ya sabes sale <b>tachado</b></div></div>`,
     cues: [
-      (F) => { F.show('.tph', 200); F.at(600, () => F.point(F.$('.nb-h'), 'En tu móvil')); },
+      (F) => { F.show('.tph', 200); F.at(600, () => F.point(F.$('.nb-h span'), 'En tu móvil', 'right')); },
       (F) => {
         F.unpoint();
         HANDS.celia.forEach((c, i) => F.at(1000 + i * 1300, () => {
@@ -142,7 +142,7 @@ const SCENES = [
       </div>
       <div class="tcap" data-cap>🤫 Solo lo ve <b>quien ha hecho la sospecha</b></div></div>`,
     cues: [
-      (F) => { F.at(300, () => { F.$('[data-o="carlos"]').classList.add('on'); F.point(F.$('[data-o="carlos"]'), 'El siguiente'); F.sfx('blip'); }); },
+      (F) => { F.at(300, () => { F.$('[data-o="carlos"]').classList.add('on'); F.point(F.$('[data-o="carlos"]')); F.sfx('blip'); }); },
       (F) => {
         F.unpoint();
         F.$('.p-carlos').classList.add('on');
@@ -195,7 +195,7 @@ const SCENES = [
       <div class="s9-lose" data-lose><div class="s9-x">❌</div><b>Si fallas…</b><span>quedas <b>eliminado</b></span><small>pero sigues enseñando tus cartas a los demás</small></div>
     </div>`,
     cues: [
-      (F) => { F.at(800, () => F.point(F.$('.s9-t'), 'Desde el móvil')); },
+      (F) => { F.at(800, () => F.point(F.$('.s9-t'), 'Desde el móvil', 'right')); },
       (F) => {
         F.unpoint();
         SOL.forEach((c, i) => F.at(300 + i * 700, () => { F.$(`[data-ap="${c}"]`).classList.add('on'); F.sfx('blip'); }));
@@ -265,12 +265,19 @@ export function runTutorial({ box, then, isActive = () => true, SFX = {}, confet
       an.finished.then(() => d.remove()).catch(() => d.remove());
       return an;
     },
-    point(el, label = '') {
+    point(el, label = '', side = '') {
       F.unpoint();
       if (!el || !el.isConnected) return;
       const r = rel(el);
       pointer = document.createElement('div');
       pointer.className = 'tpoint';
+      if (side === 'right') { // al costat (per no tapar el que hi ha a sota)
+        pointer.classList.add('side');
+        pointer.innerHTML = `<span class="h">👈</span>${label ? `<span class="t">${esc(label)}</span>` : ''}`;
+        Object.assign(pointer.style, { left: r.x + r.w + 8 + 'px', top: r.y + r.h / 2 + 'px' });
+        fx.append(pointer);
+        return;
+      }
       pointer.innerHTML = `<span class="h">👆</span>${label ? `<span class="t">${esc(label)}</span>` : ''}`;
       const low = r.y + r.h > box.clientHeight * 0.62;
       if (low) { pointer.classList.add('up'); pointer.innerHTML = `${label ? `<span class="t">${esc(label)}</span>` : ''}<span class="h">👇</span>`; }

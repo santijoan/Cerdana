@@ -209,8 +209,9 @@ function turnHTML(s, ctx) {
   if (G.winners.length) { const w = ctx.team(G.winners[0]); return `<div class="pq-kick">Fin de la partida</div>${ctx.teamChip(w)}<div class="pq-sub">🏆 ¡Todas las fichas en la meta!</div>`; }
   if (T.phase === 'intro') return `<div class="pq-kick">Cómo se juega</div><p class="pq-how">Tirad el dado desde el móvil y elegid qué ficha movéis. Para salir de casa hace falta un <b>5</b>. Con el <b>6</b> se vuelve a tirar. Si te comes una ficha, <b>+20</b>; si llegas a la meta, <b>+10</b>. Dos fichas juntas hacen <b>barrera</b>. Las casillas con ★ son seguras.</p>`;
   const c = G.col[T.team];
-  const what = T.phase === 'roll' ? (T.sixes ? '¡Ha sacado un 6: vuelve a tirar! 🎲' : 'Tira el dado desde el móvil 🎲')
-    : T.phase === 'pick' ? (T.bonusN ? `Premio de ${T.bonusN}: elige qué ficha avanza` : `Elige qué ficha mueve (${T.v})`) : 'Moviendo…';
+  const pl = (t?.pids.length || 1) > 1;
+  const what = T.phase === 'roll' ? (T.sixes ? (pl ? '¡Han sacado un 6: vuelven a tirar! 🎲' : '¡Ha sacado un 6: vuelve a tirar! 🎲') : (pl ? 'Tirad el dado desde el móvil 🎲' : 'Tira el dado desde el móvil 🎲'))
+    : T.phase === 'pick' ? (T.bonusN ? `Premio de ${T.bonusN}: ${pl ? 'elegid' : 'elige'} qué ficha avanza` : `${pl ? 'Elegid' : 'Elige'} qué ficha mover (${T.v})`) : 'Moviendo…';
   return `<div class="pq-kick">Turno de las ${COLS[c].pl}</div>${ctx.teamChip(t)}<div class="pq-sub">${what}</div>`;
 }
 
@@ -237,7 +238,7 @@ export function render(s, prev, root, ctx, { force }) {
     clearTimeout(diceT);
     diceT = setTimeout(() => {
       dice.innerHTML = `<div class="dice land">${ctx.dicePips(R.d)}</div>`;
-      txt.innerHTML = R.v === 7 ? '¡6 → cuenta <b>7</b>!' : R.d === 6 ? (R.sixes >= 3 ? '¡Tercer 6!' : '¡Un 6: vuelve a tirar!') : R.d === 5 ? '¡Un 5!' : '';
+      txt.innerHTML = R.v === 7 ? '¡6 → cuenta <b>7</b>!' : R.d === 6 ? (R.sixes >= 3 ? '¡Tercer 6!' : ((ctx.team(R.team)?.pids.length || 1) > 1 ? '¡Un 6: vuelven a tirar!' : '¡Un 6: vuelve a tirar!')) : R.d === 5 ? '¡Un 5!' : '';
       ctx.SFX.ding();
     }, 800);
   }

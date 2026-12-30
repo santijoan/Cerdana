@@ -18,8 +18,8 @@
 .otk { position: absolute; transform: translate(-50%, -50%); transition: left .22s ease, top .22s ease; z-index: 2; }
 .otk .av { width: 3.4rem; height: 3.4rem; box-shadow: 0 0 0 .3rem var(--tc), 0 .4rem 1rem #000a; }
 .otk .tavs .av + .av { margin-left: -1.6rem; }
-.otk.cur { z-index: 3; animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 50% { transform: translate(-50%, -50%) scale(1.15); } }
+.otk.cur { z-index: 3; animation: otkPulse 1.2s ease-in-out infinite; }
+@keyframes otkPulse { 50% { transform: translate(-50%, -50%) scale(1.15); } }
 .oca-side { display: flex; flex-direction: column; gap: 1rem; background: #0000002e; border: 1px solid var(--line); border-radius: 1.6rem; padding: 1.2rem; overflow: hidden; }
 .okick { text-transform: uppercase; letter-spacing: .3em; color: var(--gold); font-weight: 800; font-size: 1.1rem; margin-bottom: .5rem; }
 .ohow { font-size: 1.3rem; line-height: 1.4; margin: 0; }

@@ -160,7 +160,8 @@ h1 { margin: 0; font-size: 5rem; }
 .pl .offl { position: absolute; left: 2.6rem; top: .3rem; font-size: 1rem; }
 .log-title { margin: 1.2rem 0 .6rem; font-weight: 600; color: var(--gold2); font-size: 1.15rem; }
 .log { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: .45rem; mask-image: linear-gradient(#000 80%, transparent); }
-.log div { font-size: 1.02rem; line-height: 1.3; padding: .45rem .7rem; border-radius: .7rem; background: #ffffff0a; color: #dedcf2; animation: pop .4s; }
+.log div { font-size: 1.02rem; line-height: 1.3; padding: .45rem .7rem; border-radius: .7rem; background: #ffffff0a; color: #dedcf2; }
+.log div:first-child { animation: pop .4s; } /* només la línia nova (abans tot el diari parpellejava a cada canvi) */
 .log .k-show, .log .k-win { background: #3fbf7f22; }
 .log .k-fail, .log .k-warn { background: #e2463f22; }
 .log .k-sug { background: #4f6bd833; }
@@ -195,12 +196,13 @@ h1 { margin: 0; font-size: 5rem; }
 .banner-box .duo .av { width: 9rem; height: 9rem; font-size: 3rem; }
 
 /* final */
-.over { height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; gap: 1rem; padding: 2rem; }
-.over .av { width: 9.5rem; height: 9.5rem; font-size: 4.5rem; box-shadow: 0 0 0 .6rem var(--gold), 0 0 5rem var(--gold); animation: floaty 2s infinite; }
-.over h1 { font-size: 4rem; }
-.over .crown { font-size: 6rem; margin-bottom: -2.6rem; position: relative; z-index: 2; }
-.over .cards { display: flex; gap: 2rem; margin: 1rem 0; }
-.over .card { width: 10rem; font-size: 1.2rem; }
+.over { height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; gap: .7rem; padding: 1.2rem 2rem; }
+.over .av { width: 7.5rem; height: 7.5rem; font-size: 3.6rem; box-shadow: 0 0 0 .6rem var(--gold), 0 0 5rem var(--gold); animation: floaty 2s infinite; }
+.over h1 { font-size: 3.4rem; margin: 0; }
+.over .culprit .av { width: 4.6rem; height: 4.6rem; font-size: 2.2rem; box-shadow: 0 0 0 .35rem var(--red, #e2463f); }
+.over .crown { font-size: 4.6rem; margin-bottom: -2.2rem; position: relative; z-index: 2; }
+.over .cards { display: flex; gap: 2rem; margin: .3rem 0; }
+.over .card { width: 8.6rem; font-size: 1.05rem; }
 .flip { animation: flipin .9s backwards; }
 @keyframes flipin { 0% { transform: rotateY(90deg) scale(.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .over .story { font-size: 1.6rem; max-width: 70rem; color: #e8e5f8; line-height: 1.4; }
@@ -563,3 +565,20 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 .lobby.crowd2 .teams .pp { font-size: .85rem; }
 .lobby.crowd2 .teams .pair { padding: .1rem .35rem .1rem .25rem; }
 .lobby.crowd2 .case { font-size: .72rem; }
+/* bingos i trivial amb molts jugadors (tv-bingo.js / tv-quiz.js): llista compacta */
+.bg-side.many { display: grid; grid-template-columns: 1fr; align-content: start; gap: .3rem; }
+.bg-side.many > h3, .bg-side.many > .bg-played, .bg-side.many > .qz-rank { grid-column: 1 / -1; }
+.bg-side.many .bg-pl, .bg-side.many .qz-row { padding: .15rem .5rem; gap: .5rem; }
+.bg-side.many .bg-pl .av, .bg-side.many .qz-row .av { width: 2.2rem; height: 2.2rem; }
+.bg-side.many .qz-rank { gap: .3rem; }
+.bg-side.many2 { grid-template-columns: 1fr 1fr; }
+.bg-side.many2 .qz-rank { display: grid; grid-template-columns: 1fr 1fr; }
+.bg-side.many2 .bg-pl b, .bg-side.many2 .qz-row b { font-size: 1rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-side.many2 .mini9, .bg-side.many2 .bn-prog { display: none; }
+.qz-rank.big.two { display: grid; grid-template-columns: 1fr 1fr; min-width: 72rem; gap: .4rem .8rem; font-size: 1.2rem; }
+.qz-rank.big.two .qz-row { padding: .2rem .6rem; }
+.qz-rank.big.two .qz-row .av { width: 2.2rem; height: 2.2rem; }
+.bg-over.crowd { gap: .4rem; }
+.bg-over.crowd .bg-big { font-size: 4rem; }
+.bg-over.crowd .bg-win { width: 6rem; height: 6rem; }
+.bg-over.crowd h1 { font-size: 3.6rem; margin: .2rem 0; }

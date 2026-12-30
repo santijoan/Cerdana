@@ -469,7 +469,7 @@ function miniStage(M) {
     const opts = M.opts.map((o, i) => `<div class="opt-b ${M.done ? (i === M.correct ? 'right' : 'wrong') : ''}"><span class="k">${'ABCD'[i]}</span>${esc(o)}</div>`).join('');
     if (!M.done) return `${timer}<div class="kick">❓ Trivial · el más rápido en acertar gana 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="opts">${opts}</div>${chips()}`;
     return `<div class="kick">❓ Trivial</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="opts">${opts}</div>
-      <div class="sub">${M.winner ? `⚡ ¡${nm(M.winner)} ha sido el más rápido y gana 1 pista!` : 'Nadie lo ha acertado 😅'}${M.right?.length > 1 ? `<br><span class="muted">También lo han acertado: ${M.right.slice(1).map(nm).join(', ')}</span>` : ''}</div>`;
+      <div class="sub">${M.winner ? `⚡ ¡${nm(M.winner)} ${P(M.winner)?.mates?.length ? 'han acertado' : 'ha acertado'} antes que nadie y ${P(M.winner)?.mates?.length ? 'ganan' : 'gana'} 1 pista!` : 'Nadie lo ha acertado 😅'}${M.right?.length > 1 ? `<br><span class="muted">También lo han acertado: ${M.right.slice(1).map(nm).join(', ')}</span>` : ''}</div>`;
   }
   if (M.kind === 'number') {
     if (!M.done) return `${timer}<div class="kick">🔢 Más cerca · quien más se acerque gana 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="sub">Escribid un número en el móvil</div>${chips()}`;

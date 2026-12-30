@@ -757,18 +757,18 @@ function endMini(st, now) {
     M.winner = right[0] || null;
     M.right = right;
     if (M.winner) P(st, M.winner).pistas++;
-    log(st, `Trivial: ${M.winner ? `¡${nameOf(st, M.winner)} ha sido el más rápido y gana 1 pista!` : 'nadie lo ha acertado'}`, 'mini');
+    log(st, `Trivial: ${M.winner ? `¡${nameOf(st, M.winner)} ${vb(st, P(st, M.winner), 'acierta', 'aciertan')} antes que nadie y ${vb(st, P(st, M.winner), 'gana', 'ganan')} 1 pista!` : 'nadie lo ha acertado'}`, 'mini');
   } else if (M.kind === 'number') {
     const ids = Object.keys(M.answers);
     ids.sort((a, b) => Math.abs(M.answers[a] - M.answer) - Math.abs(M.answers[b] - M.answer) || M.times[a] - M.times[b]);
     M.ranking = ids.map((id) => ({ id, v: M.answers[id], d: Math.abs(M.answers[id] - M.answer) }));
     M.winner = ids[0] || null;
     if (M.winner) P(st, M.winner).pistas++;
-    log(st, `Más cerca: la respuesta era ${M.answer}${M.unit ? ' ' + M.unit : ''}. ${M.winner ? `¡${nameOf(st, M.winner)} es quien más se ha acercado y gana 1 pista!` : ''}`, 'mini');
+    log(st, `Más cerca: la respuesta era ${M.answer}${M.unit ? ' ' + M.unit : ''}. ${M.winner ? `¡${nameOf(st, M.winner)} ${vb(st, P(st, M.winner), 'es quien más se ha acercado y gana', 'son quienes más se han acercado y ganan')} 1 pista!` : ''}`, 'mini');
   } else if (M.kind === 'reflex') {
     if (M.winner) {
       P(st, M.winner).pistas++;
-      log(st, `⚡ ¡${nameOf(st, M.winner)} es el más rápido (${M.time} ms) y gana 1 pista!`, 'mini');
+      log(st, `⚡ ¡${nameOf(st, M.winner)} ${vb(st, P(st, M.winner), 'pulsa', 'pulsan')} antes que nadie (${M.time} ms) y ${vb(st, P(st, M.winner), 'gana', 'ganan')} 1 pista!`, 'mini');
     } else log(st, '⚡ Nadie ha ganado los reflejos', 'mini');
   }
   T.step = 'end';

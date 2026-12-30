@@ -22,7 +22,7 @@
 @keyframes kkMic { 0%, 100% { transform: rotate(-12deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-1rem); } }
 .kk-intro .kk-mic { font-size: 6.5rem; }
 .kk-intro h1 { font-size: 7.5rem; margin: 0; line-height: 1; text-shadow: 0 .4rem 2rem #ff3d9a; }
-.kk-rules { list-style: none; padding: 0; margin: 0; font-size: 2.4rem; line-height: 1.45; text-align: left; }
+.kk-rules { list-style: none; padding: 0; margin: 0; font-size: 2.1rem; line-height: 1.35; text-align: left; }
 .kk-order { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; justify-content: center; align-items: center; font-size: 1.5rem; max-width: 110rem; }
 .kk-order > small { width: 100%; font-size: 1.8rem; opacity: .7; text-transform: uppercase; letter-spacing: .1em; }
 .kk-ord { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; }
@@ -163,3 +163,13 @@
 .kkp-res { font-size: 30px; margin: 8px 0; }
 .kkp-res .kk-st { font-size: 34px; }
 .kkp-avg { font-size: 44px; color: var(--gold); }
+.kk-intro { gap: .8rem; }
+.kk-intro .kk-mic { font-size: 6rem; line-height: 1; }
+.kk-intro h1 { font-size: 6.5rem; margin: 0; line-height: 1; }
+.kk-intro .kk-order .tchip { font-size: 1.8rem; }
+.kk-intro.many { gap: .6rem; }
+.kk-intro.many .kk-mic { font-size: 5rem; }
+.kk-intro.many h1 { font-size: 5rem; margin: 0; }
+.kk-intro.many .kk-rules { font-size: 1.9rem; line-height: 1.35; }
+.kk-intro.many .kk-order { font-size: 1.1rem; gap: .4rem .8rem; }
+.kk-intro.many .kk-order .tchip { font-size: 1.6rem; }

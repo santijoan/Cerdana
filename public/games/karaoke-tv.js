@@ -170,7 +170,7 @@ function mainHTML(s, ctx) {
   switch (S.k) {
     case 'intro': {
       const first = G.queue.filter((q) => q.round === 1).map((q) => ctx.team(q.team));
-      return `<div class="kk-pane kk-intro"><div class="kk-mic">🎤</div><h1 class="title-font gold">¡Karaoke!</h1>
+      return `<div class="kk-pane kk-intro ${first.length > 6 ? 'many' : ''}"><div class="kk-mic">🎤</div><h1 class="title-font gold">¡Karaoke!</h1>
         <ul class="kk-rules"><li>🎶 Cada ${G.teamMode === 'parelles' ? 'pareja' : 'jugador'} elige una canción en el móvil.</li><li>📺 En la tele sale el karaoke: música sin voz y la letra. ¡A cantar!</li>
           ${G.teams.length > 1 ? `<li>⭐ Los demás puntúan la actuación de 1 a 5 estrellas desde el móvil.</li>
           <li>🏆 Gana quien sume más estrellas${G.rounds > 1 ? ` en ${G.rounds} rondas` : ''}.</li>` : `<li>👏 Después de cada canción, la sala aplaude: ¡pulsad 👏 en el móvil!</li><li>🎤 ${G.rounds} canciones para calentar la voz.</li>`}</ul>
