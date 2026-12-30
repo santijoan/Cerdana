@@ -154,34 +154,34 @@ export function act(st, me, team, msg, now) {
   const G = st.party;
   const op = msg.op;
   if (op === 'next') {
-    if (G.stage !== 'reveal') return err('Ara no');
+    if (G.stage !== 'reveal') return err('Ahora no');
     if (now - G.rev.sinceAt < 1200) return ok(); // dos tocs alhora no salten dues coses
     revNext(st, now);
     return ok();
   }
   if (op === 'vote') {
-    if (G.stage !== 'vote') return err('La votació ja ha acabat');
+    if (G.stage !== 'vote') return err('La votación ya ha terminado');
     const id = String(msg.v || '');
     const d = drawings(G).find((x) => x.id === id);
-    if (!d) return err('Aquest dibuix no hi és');
-    if (d.by === team.id) return err('No pots votar el teu dibuix 😉');
+    if (!d) return err('Ese dibujo no está');
+    if (d.by === team.id) return err('No puedes votar tu dibujo 😉');
     G.votes[me.id] = id;
     if (allVoted(st)) finish(st, now);
     return ok();
   }
   if (!['write', 'guess', 'draw'].includes(op)) return err();
-  if (op !== G.stage) return err('Ja hem passat a una altra cosa');
+  if (op !== G.stage) return err('Ya hemos pasado a otra cosa');
   if (G.done[team.id]) return ok({ already: true }); // el company ja ho ha enviat
   const c = chainFor(G, team.id);
   const items = G.chains[c].items;
   if (items.length !== G.step) return ok({ already: true });
   if (op === 'draw') {
     const img = typeof msg.img === 'string' && /^draw:[\w:.-]{1,80}$/.test(msg.img) ? msg.img : null;
-    if (!img) return err("El dibuix no s'ha pogut enviar");
+    if (!img) return err('No se ha podido enviar el dibujo');
     items.push({ t: 'draw', v: img, by: team.id });
   } else {
     const v = clean(msg.text);
-    if (!v) return err('Escriu alguna cosa!');
+    if (!v) return err('¡Escribe algo!');
     items.push({ t: 'text', v, by: team.id });
   }
   G.done[team.id] = me.id;
@@ -192,7 +192,7 @@ export function act(st, me, team, msg, now) {
 // La tele (sense jugador) també pot fer «Següent» a la revelació, si el servidor li deixa (vegeu l'informe)
 export function tvAct(st, msg, now) {
   const G = st.party;
-  if (msg.op !== 'next' || G.stage !== 'reveal') return err('Ara no');
+  if (msg.op !== 'next' || G.stage !== 'reveal') return err('Ahora no');
   if (now - G.rev.sinceAt < 1200) return ok();
   revNext(st, now);
   return ok();

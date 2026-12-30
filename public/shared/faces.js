@@ -2,17 +2,19 @@
 const SKIN = { light: '#f4c9a4', mid: '#e8b48c', warm: '#dba37a' };
 
 const PEOPLE = {
-  // iguals que a l'altre joc
-  martina: { skin: SKIN.light, hair: '#5a3220', style: 'longWavy', shirt: '#f4f1ec', bg: '#f7c6d4', earrings: true },
+  // igual que a l'altre joc
   joan: { skin: SKIN.mid, hair: '#1f1510', style: 'curlyTop', shirt: '#1d2b4f', bg: '#ffd8a8' },
-  // la família de la Cerdanya (segons la foto)
-  rosita: { skin: SKIN.light, hair: '#b0482a', style: 'bob', shirt: '#2b2420', bg: '#ffc2cb', glasses: 'round', old: true, earrings: true, lips: true },
-  cristina: { skin: SKIN.light, hair: '#1e1410', style: 'bangs', shirt: '#1c1c1c', bg: '#d9c8f2', glasses: 'big' },
-  joananton: { skin: SKIN.warm, hair: '#6f6a64', style: 'bun', shirt: '#1c1c1c', bg: '#cfe0f0', old: true, glasses: 'rayban', manly: true, stubble: true, neck: true },
-  mariona: { skin: SKIN.light, hair: '#22140e', style: 'longStraight', shirt: '#f1e6d2', bg: '#bfeee6', glasses: 'thin', fleece: true },
-  david: { skin: SKIN.mid, hair: '#17100c', style: 'short', shirt: '#22262e', bg: '#bcd7ff', hood: true, strap: '#d23a2a' },
-  bernat: { skin: SKIN.mid, hair: '#2a1a10', style: 'short', shirt: '#9a9a2e', bg: '#d8ecb8', beanie: '#6b6a4a', stubble: true },
-  ori: { skin: SKIN.light, hair: '#6a3a22', style: 'longStraight', shirt: '#1c1c1c', bg: '#ffe2a8', beanie: '#ece4d6' },
+  // d'en Pau, igual que al joc dels avis
+  pau: { skin: SKIN.mid, hair: '#1a110c', style: 'curlyTop', shirt: '#efe8da', bg: '#c4ecc8', beard: true, chain: true, collar: true },
+  // la família d'Úbeda (segons la foto de les cosines amb l'àvia)
+  abuela: { skin: SKIN.light, hair: '#6e5a4e', style: 'bob', shirt: '#1d1d22', bg: '#ffc2cb', glasses: 'sun', old: true, stripes: '#f2efe8', strap: '#6b1f2a' },
+  laura: { skin: SKIN.warm, hair: '#1a110c', style: 'longWavy', shirt: '#2a3550', bg: '#c9d3f5', gingham: true, earrings: true, strap: '#4a2418' },
+  barbara: { skin: SKIN.light, hair: '#2a1a10', style: 'longWavy', shirt: '#f4f4f6', bg: '#bfeee6' },
+  celia: { skin: SKIN.light, hair: '#3a2416', style: 'longStraight', shirt: '#f2ece2', bg: '#ffd0c8', glasses: 'thin', stripes: '#8e2430', collar: true },
+  maria: { skin: SKIN.warm, hair: '#120c08', style: 'longStraight', shirt: '#6a6a70', bg: '#dccff5', chain: true },
+  valeria: { skin: SKIN.light, hair: '#4a2a18', style: 'longStraight', shirt: '#1b2440', bg: '#cfe0ff', vneck: true },
+  carlos: { skin: SKIN.mid, hair: '#1f1510', style: 'short', shirt: '#2e7d4f', bg: '#bcd7ff' },
+  daniel: { skin: SKIN.mid, hair: '#2a1a10', style: 'curlyShort', shirt: '#c0392b', bg: '#d8ecb8', hood: true },
 };
 
 function curls(cx, cy, w, h, r, color, n) {
@@ -84,6 +86,13 @@ function person(id) {
     for (let i = 0; i < 16; i++) dots += `<circle cx="${18 + (i * 37) % 66}" cy="${80 + ((i * 13) % 18)}" r="${1.6 + (i % 3) * 0.6}" fill="#e8d7c0" opacity=".85"/>`;
     clothes += dots;
   }
+  if (p.stripes || p.gingham) {
+    let pat = '';
+    if (p.stripes) for (let y = 77; y < 100; y += 5) pat += `<rect x="0" y="${y}" width="100" height="2.3" fill="${p.stripes}"/>`;
+    if (p.gingham) for (let i = 0; i < 13; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2 === 0) pat += `<rect x="${12 + i * 6}" y="${72 + j * 5}" width="6" height="5" fill="#fff" opacity=".7"/>`;
+    clothes += `<clipPath id="cl-${id}"><path d="M12 100 C14 84 24 76 38 73 L62 73 C76 76 86 84 88 100Z"/></clipPath><g clip-path="url(#cl-${id})">${pat}</g>`;
+  }
+  if (p.vneck) clothes += `<path d="M38 73 L50 88 L62 73" stroke="#fff" stroke-width="2.4" fill="none"/>`;
   if (p.hood) clothes += `<path d="M30 76 Q50 90 70 76 Q66 72 50 74 Q34 72 30 76Z" fill="rgba(255,255,255,.08)"/><path d="M42 75 v10 M58 75 v10" stroke="#ddd" stroke-width="1.2"/>`;
   if (p.strap) clothes += `<path d="M66 75 L80 100" stroke="${p.strap}" stroke-width="6"/>`;
   if (p.fleece) { let f = ''; for (let i = 0; i < 22; i++) f += `<circle cx="${16 + (i * 29) % 70}" cy="${79 + ((i * 7) % 20)}" r="2.4" fill="#fff" opacity=".45"/>`; clothes += f; }
@@ -100,6 +109,7 @@ function person(id) {
   const cheeks = `<circle cx="37" cy="54" r="3" fill="#ff7b7b" opacity=".25"/><circle cx="63" cy="54" r="3" fill="#ff7b7b" opacity=".25"/>`;
   const nose = `<path d="M50 49 q-2.5 4 0 5" stroke="rgba(0,0,0,.25)" stroke-width="1.3" fill="none"/>`;
   if (p.glasses === 'rayban') extra += `<g fill="rgba(40,30,20,.12)" stroke="#111" stroke-width="3"><path d="M33 41 H48 L47 50 Q41 53 35 50Z"/><path d="M52 41 H67 L65 50 Q59 53 53 50Z"/></g><path d="M48 43 h4" stroke="#111" stroke-width="2.4"/><path d="M31 41.5 h3 M66 41.5 h3" stroke="#111" stroke-width="3"/>`;
+  else if (p.glasses === 'sun') extra += `<g fill="#141414" stroke="#000" stroke-width="1.5"><path d="M33 41 H48 L47 50 Q41 53 35 50Z"/><path d="M52 41 H67 L65 50 Q59 53 53 50Z"/></g><path d="M48 43 h4" stroke="#000" stroke-width="2"/><path d="M36 43 l4 -1" stroke="rgba(255,255,255,.4)" stroke-width="1.2"/>`;
   else if (p.glasses === 'big') extra += `<g stroke="#111" stroke-width="3" fill="rgba(255,255,255,.12)"><rect x="34" y="40" width="14" height="12" rx="5"/><rect x="52" y="40" width="14" height="12" rx="5"/></g><path d="M48 45 h4" stroke="#111" stroke-width="2.4"/>`;
   else if (p.glasses === 'thin') extra += `<g stroke="#a88a6a" stroke-width="1.1" fill="rgba(255,255,255,.1)"><circle cx="42" cy="46" r="6.6"/><circle cx="58" cy="46" r="6.6"/></g><path d="M48.6 46 h2.8" stroke="#a88a6a" stroke-width="1.1"/>`;
   else if (p.glasses) extra += `<g stroke="#2b2420" stroke-width="1.8" fill="rgba(255,255,255,.12)"><circle cx="42" cy="46" r="6.6"/><circle cx="58" cy="46" r="6.6"/></g><path d="M48.6 46 h2.8" stroke="#2b2420" stroke-width="1.8"/>`;
@@ -119,11 +129,6 @@ function person(id) {
 // ---------- Gossos ----------
 // cos genèric: pelatge, taques, orelles (caigudes / punxegudes), morro i collar
 const DOGP = {
-  rita: { fur: '#f6f1e8', patch: '#8a3e1c', ears: 'drop', earC: '#6a2c12', muzzle: '#f6f1e8', nose: '#1a1210', bg: '#ffe0c8', collar: '#2d4fa0', big: true, mask: true, tongue: true },
-  beti: { fur: '#a39a90', ears: 'drop', earC: '#8d847a', muzzle: '#b4aba0', nose: '#6a5a58', bg: '#dfe7ec', collar: '#e46a1e', eyesC: '#b8a46a', thin: true },
-  pluto: { fur: '#c8955a', ears: 'semi', earC: '#9a6a3a', muzzle: '#3a2a22', nose: '#1a1210', bg: '#e6f2c8', collar: '#3a3a3a' },
-  nupi: { fur: '#1c1614', ears: 'up', earC: '#1c1614', muzzle: '#b4683a', nose: '#0a0605', bg: '#d8ecf8', collar: '#2aa0a0', tan: true, small: true },
-  leo: { fur: '#f6f2ea', ears: 'up', earC: '#e8cdb8', muzzle: '#f6f2ea', nose: '#2a1a14', bg: '#fbe8f0', collar: '#d7b84a', small: true, eyesBig: true },
 };
 function dog(id) {
   const d = DOGP[id];

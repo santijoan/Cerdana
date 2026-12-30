@@ -106,7 +106,7 @@ const pk = (t, i) => t + ':' + i;
 
 function sideHTML() {
   return `<div class="pq-side">
-    <div class="pq-title"><span class="title-font gold">Parxís</span><span class="pq-round" id="pqRound"></span></div>
+    <div class="pq-title"><span class="title-font gold">Parchís</span><span class="pq-round" id="pqRound"></span></div>
     <div id="pqTurn" class="pq-turn"></div>
     <div class="pq-diebox"><div id="pqDice"></div><div id="pqDieTxt" class="pq-dietxt"></div></div>
     <div id="pqMsg" class="pq-msg"></div>
@@ -188,7 +188,7 @@ function showMsg(ctx, Lm) {
   if (!m || !Lm) return;
   const t = ctx.team(Lm.team);
   const cls = Lm.cap ? 'cap' : Lm.goal ? 'goal' : Lm.kind === 'three' || Lm.kind === 'pass' || Lm.kind === 'lost' ? 'bad' : '';
-  const bonus = Lm.bonus ? ` <em>(premi de ${Lm.bonus})</em>` : '';
+  const bonus = Lm.bonus ? ` <em>(premio de ${Lm.bonus})</em>` : '';
   m.innerHTML = `<div class="pq-ev ${cls}" style="--tc:${t?.color || '#fff'}">${ctx.esc(Lm.text)}${bonus}</div>`;
 }
 
@@ -206,12 +206,12 @@ function teamsHTML(s, ctx) {
 
 function turnHTML(s, ctx) {
   const G = s.party, T = G.turn, t = ctx.team(T.team);
-  if (G.winners.length) { const w = ctx.team(G.winners[0]); return `<div class="pq-kick">Fi de la partida</div>${ctx.teamChip(w)}<div class="pq-sub">🏆 Totes les fitxes a la meta!</div>`; }
-  if (T.phase === 'intro') return `<div class="pq-kick">Com es juga</div><p class="pq-how">Tireu el dau des del mòbil i trieu quina fitxa moveu. Per sortir de casa cal un <b>5</b>. El <b>6</b> torna a tirar. Si et menges una fitxa, <b>+20</b>; si arribes a la meta, <b>+10</b>. Dues fitxes juntes fan <b>barrera</b>. Les caselles amb ★ són segures.</p>`;
+  if (G.winners.length) { const w = ctx.team(G.winners[0]); return `<div class="pq-kick">Fin de la partida</div>${ctx.teamChip(w)}<div class="pq-sub">🏆 ¡Todas las fichas en la meta!</div>`; }
+  if (T.phase === 'intro') return `<div class="pq-kick">Cómo se juega</div><p class="pq-how">Tirad el dado desde el móvil y elegid qué ficha movéis. Para salir de casa hace falta un <b>5</b>. Con el <b>6</b> se vuelve a tirar. Si te comes una ficha, <b>+20</b>; si llegas a la meta, <b>+10</b>. Dos fichas juntas hacen <b>barrera</b>. Las casillas con ★ son seguras.</p>`;
   const c = G.col[T.team];
-  const what = T.phase === 'roll' ? (T.sixes ? 'Ha tret un 6: torna a tirar! 🎲' : 'Tira el dau des del mòbil 🎲')
-    : T.phase === 'pick' ? (T.bonusN ? `Premi de ${T.bonusN}: tria quina fitxa avança` : `Tria quina fitxa mou (${T.v})`) : 'Movent…';
-  return `<div class="pq-kick">Torn de les ${COLS[c].pl}</div>${ctx.teamChip(t)}<div class="pq-sub">${what}</div>`;
+  const what = T.phase === 'roll' ? (T.sixes ? '¡Ha sacado un 6: vuelve a tirar! 🎲' : 'Tira el dado desde el móvil 🎲')
+    : T.phase === 'pick' ? (T.bonusN ? `Premio de ${T.bonusN}: elige qué ficha avanza` : `Elige qué ficha mueve (${T.v})`) : 'Moviendo…';
+  return `<div class="pq-kick">Turno de las ${COLS[c].pl}</div>${ctx.teamChip(t)}<div class="pq-sub">${what}</div>`;
 }
 
 export function render(s, prev, root, ctx, { force }) {
@@ -237,7 +237,7 @@ export function render(s, prev, root, ctx, { force }) {
     clearTimeout(diceT);
     diceT = setTimeout(() => {
       dice.innerHTML = `<div class="dice land">${ctx.dicePips(R.d)}</div>`;
-      txt.innerHTML = R.v === 7 ? '6 → compta <b>7</b>!' : R.d === 6 ? (R.sixes >= 3 ? 'Tercer 6!' : 'Un 6: torna a tirar!') : R.d === 5 ? 'Un 5!' : '';
+      txt.innerHTML = R.v === 7 ? '¡6 → cuenta <b>7</b>!' : R.d === 6 ? (R.sixes >= 3 ? '¡Tercer 6!' : '¡Un 6: vuelve a tirar!') : R.d === 5 ? '¡Un 5!' : '';
       ctx.SFX.ding();
     }, 800);
   }
@@ -262,5 +262,5 @@ export function overBody(s, ctx) {
   const G = s.party;
   const score = (tid) => { const P = G.pcs[tid]; return P.filter((p) => p === GOAL).length * 1000 + P.reduce((a, p) => a + Math.max(0, p + 1), 0); };
   const rank = [...G.teams].sort((a, b) => score(b.id) - score(a.id));
-  return `<div class="pt-rank">${rank.map((t, i) => { const P = G.pcs[t.id]; return `<div style="--tc:${COLS[G.col[t.id]].hex}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b><em>🏁 ${P.filter((p) => p === GOAL).length}/4 a la meta</em></div>`; }).join('')}</div>`;
+  return `<div class="pt-rank">${rank.map((t, i) => { const P = G.pcs[t.id]; return `<div style="--tc:${COLS[G.col[t.id]].hex}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b><em>🏁 ${P.filter((p) => p === GOAL).length}/4 en la meta</em></div>`; }).join('')}</div>`;
 }

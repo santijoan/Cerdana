@@ -1,10 +1,11 @@
 import { SUSPECTS, CARD, CASES, PASSAGE_POS, PLAYABLE, BOARD_SIZE, spaceCoord, SPACE_INFO, solText } from './shared/data.js';
-import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, SUS } from './shared/client.js';
+import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, SUS, seats } from './shared/client.js';
 import { faceSVG } from './shared/faces.js';
 import { roomSVG, planSVG } from './shared/rooms.js';
 import { N } from './shared/narration.js';
 import { renderBingo, stopBingoAudio } from './tv-bingo.js';
 import { renderQuiz } from './tv-quiz.js';
+import { runTutorial } from './tv-howto.js';
 import { renderParty, partyMusic, PARTY_INFO, stopParty } from './games/party-tv.js';
 import { say, sayNow, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from './tv-audio.js';
 
@@ -17,6 +18,13 @@ const prefs = { sound: localStorage.tvSound !== '0' };
 const P = (id) => S.players.find((p) => p.id === id);
 const nm = (id) => esc(P(id)?.name || '?');
 const CASE = () => CASES.find((c) => c.id === S.caseId) || CASES[0];
+// narrador: la família té les frases gravades; els invitats i les parelles es diuen pel nom
+const solo = (p) => p && !p.guest && !p.mates?.length && CARD[p.char];
+const sayName = (p) => (!p ? '' : solo(p) ? N.name(p.char) : p.name);
+const sayTurn = (p) => (!p ? '' : solo(p) ? N.turn(p.char) : `Turno de ${p.name}.`);
+const sayWin = (p) => (solo(p) ? N.win(p.char) : `¡${p.name} ${p.mates?.length ? 'han' : 'ha'} resuelto el misterio! ¡Muy bien, detectives!`);
+let pairSel = null;
+const face = (p) => (p && p.mates ? { ...p, mates: undefined, name: p.ownName || p.name } : p); // la cara d'una sola persona (sospitós) // sala: primera persona tocada per canviar de parella
 
 // ================= SO =================
 let AC = null;
@@ -57,7 +65,7 @@ $('#bSound').onclick = () => { prefs.sound = !prefs.sound; localStorage.tvSound 
 $('#bVoice').onclick = () => { setVoice(!audioPrefs.voice); setBtn(); };
 $('#bMusic').onclick = () => { setMusic(!audioPrefs.music); setBtn(); if (S) musicFor(); };
 $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
-$('#bSkip').onclick = () => { if (S?.phase === 'party' && confirm('Vols acabar aquest joc i tornar a la sala?')) return net.act('restart', { force: true }); if (S?.phase === 'turn' && confirm("Vols saltar el torn actual? (només si algú s'ha quedat penjat)")) net.act('forceSkip'); };
+$('#bSkip').onclick = () => { if (S?.phase === 'party' && confirm('¿Quieres terminar este juego y volver a la sala?')) return net.act('restart', { force: true }); if (S?.phase === 'turn' && confirm('¿Quieres saltar el turno actual? (solo si alguien se ha quedado colgado)')) net.act('forceSkip'); };
 $('#bPause').onclick = () => { if (['turn', 'bingo', 'quiz', 'party'].includes(S?.phase)) net.act('pause'); };
 $('#bResume').onclick = () => { audio(); if (S?.paused) net.act('pause'); };
 setBtn();
@@ -70,7 +78,7 @@ if (!code) {
   $('#bCreate').onclick = async () => {
     const r = await fetch('/api/new', { method: 'POST' }).then((r) => r.json()).catch(() => ({}));
     if (r.code) location.href = '/tv/' + r.code;
-    else toast("No s'ha pogut crear la partida");
+    else toast('No se ha podido crear la partida');
   };
 } else {
   $('#tapToStart').classList.remove('hidden');
@@ -143,35 +151,52 @@ function renderLobby() {
     $('#qrCode').textContent = code;
     qrDone = true;
   }
-  $('#modes').innerHTML = [['misteri', '🕵️', 'Misteri a la Cerdanya'], ['bingo', '🎵', 'Bingo musical'], ['videos', '🎬', 'Bingo de videoclips'], ['pelis', '🍿', 'Bingo de pel·lícules'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar'], ...Object.entries(PARTY_INFO).map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) =>
+  $('#modes').innerHTML = [['misteri', '🕵️', 'Misterio en Úbeda'], ['videos', '🎬', 'Bingo de videoclips'], ['pelis', '🍿', 'Bingo de películas'], ['numeros', '🔢', 'Bingo de números'], ['trivial', '❓', 'Trivial familiar'], ...Object.entries(PARTY_INFO).map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) =>
     `<button class="mode ${(s.mode || 'misteri') === id ? 'on' : ''}" data-mode="${id}"><span>${e}</span>${t}</button>`).join('');
   $$('#modes [data-mode]').forEach((b) => (b.onclick = () => net.act('setMode', { mode: b.dataset.mode })));
   const party = PARTY_INFO[s.mode];
-  $('#teams').classList.toggle('hidden', !party);
-  $('#teams').innerHTML = party ? `<span>Com jugueu?</span>${[['solo', '🙋 Individual'], ['parelles', '👫 Per parelles']].map(([v, t]) => `<button class="tm ${(s.teamMode || 'solo') === v ? 'on' : ''}" data-tm="${v}">${t}</button>`).join('')}<small>${esc(party.desc)}</small>` : '';
+  const mode = s.mode || 'misteri', tmode = s.teamMode || 'solo';
+  const PAIR_DESC = { misteri: 'Cada pareja es un solo detective: mismas cartas, mismo turno, y cualquiera de los dos móviles puede jugar.', trivial: 'Cada pareja responde junta y comparte los puntos.' };
+  const pdesc = PAIR_DESC[mode] || (['videos', 'pelis', 'numeros', 'bingo'].includes(mode) ? 'Cada pareja comparte un cartón: cualquiera de los dos lo puede marcar.' : '');
+  if (!(s.pairs || []).flat().includes(pairSel)) pairSel = null;
+  const pairsHTML = tmode === 'parelles' && s.players.length ? `<div class="pairs">${(s.pairs || []).map((g, k) => `<span class="pair ${g.length < 2 ? 'lone' : ''}"><em>${k + 1}</em>${g.map((id) => P(id)).filter(Boolean).map((p) => `<button class="pp ${pairSel === p.id ? 'sel' : ''}" data-pp="${p.id}" title="Toca a dos personas para cambiarlas de pareja">${avatar(p, photos)}<b>${esc(p.name)}</b></button>`).join('')}${g.length < 2 ? '<small>sin pareja: irá en un trío</small>' : ''}</span>`).join('')}
+    <button class="tm sm" id="pShuffle" title="Hacer otras parejas al azar">🔀 Mezclar</button></div>` : '';
+  $('#teams').classList.remove('hidden');
+  $('#teams').innerHTML = `<span>¿Cómo jugáis?</span>${[['solo', '🙋 Individual'], ['parelles', '👫 Por parejas']].map(([v, t]) => `<button class="tm ${tmode === v ? 'on' : ''}" data-tm="${v}">${t}</button>`).join('')}<small>${esc(tmode === 'parelles' ? (party ? party.desc : pdesc) + (s.players.length > 1 ? ' Toca a dos personas para cambiarlas de pareja.' : '') : party ? party.desc : 'Cada uno juega por su cuenta.')}</small>${pairsHTML}`;
   $$('#teams [data-tm]').forEach((b) => (b.onclick = () => net.act('setTeams', { v: b.dataset.tm })));
+  $('#pShuffle')?.addEventListener('click', () => { pairSel = null; net.act('shufflePairs'); });
+  $$('#teams [data-pp]').forEach((b) => (b.onclick = () => {
+    const id = b.dataset.pp;
+    if (!pairSel || pairSel === id) { pairSel = pairSel === id ? null : id; return renderLobby(); }
+    const a = pairSel; pairSel = null; net.act('swapPair', { p1: a, p2: id });
+  }));
   $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'pelis', 'numeros', 'trivial'].includes(s.mode) || !!PARTY_INFO[s.mode]);
-  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Començar el bingo' : s.mode === 'numeros' ? '🔢 Començar el bingo' : s.mode === 'videos' ? '🎬 Començar el bingo' : s.mode === 'pelis' ? '🍿 Començar el bingo' : s.mode === 'trivial' ? '❓ Començar el trivial' : PARTY_INFO[s.mode] ? `${PARTY_INFO[s.mode].emoji} Començar: ${PARTY_INFO[s.mode].name}` : 'Començar la investigació';
-  $('#cases').innerHTML = [{ id: 'random', emoji: '🎲', title: 'A la sort' }, ...CASES].map((c) =>
+  $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Empezar el bingo' : s.mode === 'numeros' ? '🔢 Empezar el bingo' : s.mode === 'videos' ? '🎬 Empezar el bingo' : s.mode === 'pelis' ? '🍿 Empezar el bingo' : s.mode === 'trivial' ? '❓ Empezar el trivial' : PARTY_INFO[s.mode] ? `${PARTY_INFO[s.mode].emoji} Empezar: ${PARTY_INFO[s.mode].name}` : 'Empezar la investigación';
+  $('#cases').innerHTML = [{ id: 'random', emoji: '🎲', title: 'Al azar' }, ...CASES].map((c) =>
     `<button class="case ${s.caseChoice === c.id ? 'on' : ''}" data-case="${c.id}"><span class="e">${c.emoji}</span>${esc(c.title)}</button>`).join('');
   $$('#cases [data-case]').forEach((b) => (b.onclick = () => net.act('setCase', { c: b.dataset.case })));
   $('#slots').innerHTML = SUSPECTS.filter((c) => PLAYABLE.includes(c.id)).map((c) => {
     const p = s.players.find((x) => x.char === c.id);
     const allowed = s.allowed.includes(c.id);
-    const st = p ? (p.connected ? 'Preparat per jugar!' : 'Desconnectat') : allowed ? 'Esperant…' : 'No juga';
+    const st = p ? (p.connected ? '¡Listo para jugar!' : 'Desconectado') : allowed ? 'Esperando…' : 'No juega';
     return `<div class="slot ${p ? 'in' : ''} ${!allowed ? 'disabled' : ''}" data-toggle="${c.id}" style="--c:${c.color}">
-      ${avatar(p || c.id, photos)}<div><div class="nm">${esc(c.short)}</div><div class="st ${p && !p.connected ? 'off' : ''}">${st}</div></div></div>`;
+      ${avatar(p || c.id, photos)}<div><div class="nm">${esc(c.short)}</div><div class="sst ${p && !p.connected ? 'off' : ''}">${st}</div></div></div>`;
   }).join('');
   const guests = s.players.filter((p) => p.guest);
   $('#slots').classList.toggle('many', guests.length > 1 || s.players.length > 9);
-  $('#slots').insertAdjacentHTML('beforeend', guests.map((p) => `<div class="slot in guest" style="--c:${colorOf(p)}">${avatar(p, photos)}<div><div class="nm">${esc(p.name)}</div><div class="st ${!p.connected ? 'off' : ''}">${p.connected ? 'Invitat · preparat!' : 'Desconnectat'}</div></div><button class="gx" data-kick="${p.id}" title="Treure">✕</button></div>`).join(''));
+  $('#slots').insertAdjacentHTML('beforeend', guests.map((p) => `<div class="slot in guest" style="--c:${colorOf(p)}">${avatar(p, photos)}<div><div class="nm">${esc(p.name)}</div><div class="sst ${!p.connected ? 'off' : ''}">${p.connected ? 'Invitado · ¡listo!' : 'Desconectado'}</div></div><button class="gx" data-kick="${p.id}" title="Quitar">✕</button></div>`).join(''));
   $$('#slots [data-toggle]').forEach((b) => (b.onclick = () => net.act('toggleChar', { char: b.dataset.toggle })));
   $$('#slots [data-kick]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); net.act('leave', { pid: b.dataset.kick }); }));
-  $('#lobbyGuest').textContent = guests.length && (s.mode || 'misteri') === 'misteri' ? '⚠️ Els invitats juguen a tots els jocs menys al Misteri' : '';
-  const n = s.players.length;
-  const minP = (s.mode || 'misteri') === 'misteri' ? 2 : PARTY_INFO[s.mode] ? (PARTY_INFO[s.mode].min === 1 ? 1 : PARTY_INFO[s.mode].min * ((s.teamMode || 'solo') === 'parelles' ? 2 : 1)) : 1;
+  $('#lobbyGuest').textContent = '';
+  // molta gent (o parelles): sala més compacta perquè el botó d'empezar es vegi sempre
+  $('.lobby').classList.toggle('crowd', s.players.length > 10 || (tmode === 'parelles' && s.players.length > 5));
+  $('.lobby').classList.toggle('crowd2', s.players.length > 14 && tmode === 'parelles');
+  const n = s.players.length, duo = tmode === 'parelles';
+  const minP = mode === 'misteri' ? (duo ? 4 : 2) : PARTY_INFO[s.mode] ? (PARTY_INFO[s.mode].min === 1 ? 1 : PARTY_INFO[s.mode].min * (duo ? 2 : 1)) : 1;
+  const maxT = PARTY_INFO[s.mode]?.max, nT = duo ? Math.max(1, Math.floor(n / 2)) : n;
   $('#bStart').disabled = n < minP;
-  $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Cal almenys 1 jugador' : `Calen almenys ${minP} jugadors`) : `${n} jugador${n === 1 ? '' : 's'} preparat${n === 1 ? '' : 's'}`;
+  const ready = duo && n > 1 ? `${n} jugadores · ${Math.max(1, Math.floor(n / 2))} equipo${Math.floor(n / 2) === 1 ? '' : 's'} listos` : `${n} jugador${n === 1 ? '' : 'es'} listo${n === 1 ? '' : 's'}`;
+  $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Hace falta al menos 1 jugador' : `Hacen falta al menos ${minP} jugadores${duo ? ' (por parejas)' : ''}`) : maxT && nT > maxT ? `⚠️ Como mucho ${maxT} ${duo ? 'parejas' : 'jugadores'} en este juego${duo ? '' : ': ¡probad por parejas!'}` : ready;
 }
 $('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} let pel = []; try { pel = JSON.parse(localStorage.pelisSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : S?.mode === 'pelis' ? { seen: pel } : {}); };
 
@@ -183,43 +208,17 @@ function renderIntro() {
   if (S.games === 1 && !sessionStorage['howto_' + code]) showHowto(storyIntro);
   else storyIntro();
 }
-// Instruccions abans de la primera partida
-const HOWTO_ART = [
-  () => `<div class="ht-plan">${planSVG({ labels: true, uid: 'h' })}</div>`,
-  () => `<div class="ht-row">${['rosita', 'cuina', 'paella'].map((c) => cardHTML(c, { photos })).join('')}</div>`,
-  () => `<div class="ht-row"><div class="ht-big">🎲</div><div class="ht-room">${roomSVG('sala')}</div></div>`,
-  () => `<div class="ht-row"><div class="ht-big">🤫</div><div class="cardback big">?</div><div class="ht-big">📒</div></div>`,
-  () => `<div class="ht-row">${Object.values(SPACE_INFO).map((i) => `<div class="ht-sp"><span>${i.emoji}</span>${esc(i.label)}</div>`).join('')}</div>`,
-  () => `<div class="ht-row"><div class="ht-big">⚖️</div><div class="ht-big">🏆</div></div>`,
-];
-const HOWTO_TITLE = ['El misteri', 'Les teves cartes', 'Al teu torn', 'Ensenyar cartes', 'Caselles especials', "L'acusació"];
+// Instruccions abans de la primera partida: partida d'exemple simulada (tv-howto.js)
 function showHowto(then) {
-  const box = $('#howto');
-  box.classList.remove('hidden');
-  let i = 0;
-  const finish = () => { howtoTimers.forEach(clearTimeout); howtoTimers = []; box.classList.add('hidden'); sessionStorage['howto_' + code] = '1'; stopVoice(); then(); };
-  const slide = () => {
-    if (i >= N.howto.length || S.phase !== 'intro') return finish();
-    box.innerHTML = `<div class="ht-kick">📖 Com es juga · ${i + 1}/${N.howto.length}</div><h1 class="title-font gold">${HOWTO_TITLE[i]}</h1>
-      <div class="ht-art">${HOWTO_ART[i]()}</div><p class="ht-text">${esc(N.howto[i])}</p>
-      <div class="ht-dots">${N.howto.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
-      <button class="btn ghost" id="htSkip">Saltar les instruccions ⏭️</button>`;
-    $('#htSkip').onclick = finish;
-    SFX.blip();
-    say(N.howto[i]);
-    const ms = 2500 + N.howto[i].length * 62;
-    i++;
-    howtoTimers.push(setTimeout(slide, ms));
-  };
-  slide();
+  runTutorial({ box: $('#howto'), then, isActive: () => S.phase === 'intro', SFX, confetti: () => confetti(), onDone: () => { sessionStorage['howto_' + code] = '1'; } });
 }
 function storyIntro() {
   const c = CASE();
-  $('#caseKicker').textContent = `Cas ${S.games}: ${c.title}`;
+  $('#caseKicker').textContent = `Caso ${S.games}: ${c.title}`;
   $('#caseEmoji').textContent = c.emoji;
-  const lines = [...c.intro, 'Algú de la família ' + c.crime + '. Vosaltres sou els detectius.',
-    '<span class="big">Qui ho ha fet? On? Amb què?</span>',
-    'La solució és dins aquest sobre secret. Mireu les vostres cartes al mòbil: <b>el que teniu vosaltres no pot ser la solució.</b>'];
+  const lines = [...c.intro, 'Alguien de la familia ' + c.crime + '. Vosotros sois los detectives.',
+    '<span class="big">¿Quién ha sido? ¿Dónde? ¿Con qué?</span>',
+    'La solución está dentro de este sobre secreto. Mirad vuestras cartas en el móvil: <b>lo que tenéis vosotros no puede ser la solución.</b>'];
   $('#introText').innerHTML = lines.map((t) => `<p>${t}</p>`).join('');
   $('.envelope').classList.remove('go');
   const ps = $$('#introText p');
@@ -246,7 +245,7 @@ function buildBoard() {
     if (sp.type === 'room') {
       const R = CARD[sp.room];
       const pass = PASSAGE_POS[sp.i] !== undefined ? S.board[PASSAGE_POS[sp.i]].room : null;
-      el.innerHTML = `<div class="rbg">${roomSVG(R.id)}</div>${pass ? `<span class="pass" title="Drecera a ${esc(CARD[pass].short)}">🚪</span>` : ''}<div class="l">${R.emoji} ${esc(R.short)}</div><div class="guests"></div>`;
+      el.innerHTML = `<div class="rbg">${roomSVG(R.id)}</div>${pass ? `<span class="pass" title="Atajo a ${esc(CARD[pass].short)}">🚪</span>` : ''}<div class="l">${R.emoji} ${esc(R.short)}</div><div class="guests"></div>`;
     } else {
       const I = SPACE_INFO[sp.type];
       el.innerHTML = `<div class="e">${I.emoji}</div><div class="l">${I.label}</div>`;
@@ -270,8 +269,9 @@ function placePawns() {
   const s = S;
   const layer = $('#pawns');
   const groups = {};
-  s.players.forEach((p) => { const pos = shownPos[p.id] ?? p.pos; (groups[pos] = groups[pos] || []).push(p.id); });
-  for (const p of s.players) {
+  const D = seats(s);
+  D.forEach((p) => { const pos = shownPos[p.id] ?? p.pos; (groups[pos] = groups[pos] || []).push(p.id); });
+  for (const p of D) {
     let el = layer.querySelector(`[data-p="${p.id}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'pawn'; el.dataset.p = p.id; layer.appendChild(el); }
     const html = avatar(p, photos);
@@ -291,11 +291,11 @@ function placePawns() {
     el.classList.toggle('cur', s.turn?.pid === p.id);
     el.style.opacity = p.out ? 0.45 : 1;
   }
-  $$('.pawn', layer).forEach((el) => { if (!s.players.find((p) => p.id === el.dataset.p)) el.remove(); });
+  $$('.pawn', layer).forEach((el) => { if (!D.find((p) => p.id === el.dataset.p)) el.remove(); });
 }
 function animateMoves() {
   const lm = S.lastMove;
-  for (const p of S.players) {
+  for (const p of seats(S)) {
     if (walking[p.id]) continue;
     const from = shownPos[p.id];
     if (from === undefined || from === p.pos) { shownPos[p.id] = p.pos; continue; }
@@ -345,21 +345,21 @@ function renderGame(prev, force) {
 }
 
 function renderPlayers() {
-  const s = S;
-  const h = s.players.map((p) => `
+  const s = S, D = seats(s);
+  const h = D.map((p) => `
     <div class="pl ${s.turn?.pid === p.id ? 'cur' : ''} ${p.out ? 'out' : ''}" style="--c:${colorOf(p)}">
-      ${avatar(p, photos)}${p.connected ? '' : '<span class="offl" title="Desconnectat">📵</span>'}
+      ${avatar(p, photos)}${(p.mates ? p.seatOn : p.connected) ? '' : '<span class="offl" title="Desconectado">📵</span>'}
       <div class="info"><div class="nm">${esc(p.name)} ${s.turn?.pid === p.id ? '🎲' : ''}</div>
-      <div class="meta"><span>🔍 ${p.pistas} pist${p.pistas === 1 ? 'a' : 'es'}</span><span>🃏 ${p.handCount}</span></div></div>
-      ${p.out ? '<span class="tag">Eliminat</span>' : p.skip ? '<span class="tag y">Perd torn</span>' : ''}
+      <div class="meta"><span>🔍 ${p.pistas} pista${p.pistas === 1 ? '' : 's'}</span><span>🃏 ${p.handCount}</span></div></div>
+      ${p.out ? '<span class="tag">Eliminado</span>' : p.skip ? '<span class="tag y">Pierde turno</span>' : ''}
     </div>`).join('');
   const el = $('#plist');
-  el.classList.toggle('many', s.players.length > 5); el.classList.toggle('lots', s.players.length > 6);
+  el.classList.toggle('many', D.length > 5); el.classList.toggle('lots', D.length > 6); el.classList.toggle('tons', D.length > 10);
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
 function renderMap() {
   const marks = {};
-  for (const p of S.players) {
+  for (const p of seats(S)) {
     const sp = S.board[shownPos[p.id] ?? p.pos];
     const k = sp.type === 'room' ? sp.room : 'passadis';
     (marks[k] = marks[k] || []).push(avatar(p, photos));
@@ -400,32 +400,32 @@ function renderStage(prev, force) {
   let h = '';
   switch (T.step) {
     case 'start':
-      h = `<div class="kick">Torn ${T.n}</div>${who(`🔍 ${me.pistas} pist${me.pistas === 1 ? 'a' : 'es'}`)}
-        <div class="sub">${me.summoned && room ? `L'han portat ${esc(room.a)} ${room.emoji}: pot fer una sospita sense tirar el dau.` : 'Tira el dau des del mòbil 🎲'}</div>`;
+      h = `<div class="kick">Turno ${T.n}</div>${who(`🔍 ${me.pistas} pista${me.pistas === 1 ? '' : 's'}`)}
+        <div class="sub">${me.summoned && room ? `Le han traído ${esc(room.a)} ${room.emoji}: puede hacer una sospecha sin tirar el dado.` : 'Tira el dado desde el móvil 🎲'}</div>`;
       break;
     case 'choose': {
       const v = T.roll.v;
       const o = T.options.map((op) => { const L = spaceLabel(s.board, op.to); return `<span class="chip">${op.dir === 'cw' ? '➡️' : '⬅️'} ${L.emoji} ${esc(L.label)}</span>`; }).join('');
       h = `${who('')}<div class="dice rolling" id="dice">${dicePips(1 + Math.floor(Math.random() * 6))}</div><div class="sub" id="diceTxt">&nbsp;</div><div class="chips">${o}</div>`;
-      setTimeout(() => { const d = $('#dice'); if (d) { d.classList.remove('rolling'); d.classList.add('land'); d.innerHTML = dicePips(v); $('#diceTxt').textContent = `Ha tret un ${v}! Cap a on anirà?`; SFX.ding(); } }, 1100);
+      setTimeout(() => { const d = $('#dice'); if (d) { d.classList.remove('rolling'); d.classList.add('land'); d.innerHTML = dicePips(v); $('#diceTxt').textContent = `¡Ha sacado un ${v}! ¿Hacia dónde irá?`; SFX.ding(); } }, 1100);
       SFX.dice();
       break;
     }
     case 'suggest':
-      h = `${who(room ? `és ${esc(room.a)} ${room.emoji}` : '')}<div class="sub">Pensant la seva sospita… 🤔</div><div class="muted" style="margin-top:1rem">Qui ho ha fet i amb què?</div>`;
+      h = `${who(room ? `está ${esc(room.a)} ${room.emoji}` : '')}<div class="sub">Pensando su sospecha… 🤔</div><div class="muted" style="margin-top:1rem">¿Quién ha sido y con qué?</div>`;
       break;
     case 'refute': {
       const R = T.refute;
-      h = `<div class="kick">Sospita de ${nm(R.by)}</div><div class="cards">${[R.sug.suspect, R.sug.room, R.sug.item].map((c) => cardHTML(c, { players: s.players, photos })).join('')}</div>
-        <div class="sub">Esperant que <b>${nm(R.who)}</b> triï quina carta ensenya… 🤫</div>
-        ${R.passed.length ? `<div class="chips">${R.passed.map((id) => `<span class="chip no">${avatar(P(id), photos)} no en té cap</span>`).join('')}</div>` : ''}`;
+      h = `<div class="kick">Sospecha de ${nm(R.by)}</div><div class="cards">${[R.sug.suspect, R.sug.room, R.sug.item].map((c) => cardHTML(c, { players: s.players, photos })).join('')}</div>
+        <div class="sub">Esperando a que <b>${nm(R.who)}</b> elija qué carta enseña… 🤫</div>
+        ${R.passed.length ? `<div class="chips">${R.passed.map((id) => `<span class="chip no">${avatar(P(id), photos)} no tiene ninguna</span>`).join('')}</div>` : ''}`;
       break;
     }
     case 'mini': h = miniStage(M); break;
-    case 'pickRoom': h = `${who('')}<div class="sub">Està triant a quina estança anar… 🚗</div>`; break;
-    case 'pickPlayer': h = `${who('')}<div class="sub">Està triant amb qui canviar-se de lloc… 🔀</div>`; break;
+    case 'pickRoom': h = `${who('')}<div class="sub">Está eligiendo a qué habitación ir… 🚗</div>`; break;
+    case 'pickPlayer': h = `${who('')}<div class="sub">Está eligiendo con quién cambiarse de sitio… 🔀</div>`; break;
     case 'accuse':
-      h = `<div class="kick">⚖️ Moment decisiu</div>${who('')}<h2 style="color:#ff8a7e">Farà una ACUSACIÓ!</h2><div class="sub">Si l'encerta, guanya la partida. Si falla… queda eliminat.</div>`;
+      h = `<div class="kick">⚖️ Momento decisivo</div>${who('')}<h2 style="color:#ff8a7e">¡Va a hacer una ACUSACIÓN!</h2><div class="sub">Si acierta, gana la partida. Si falla… queda eliminado.</div>`;
       playOnce('sting'); say(N.accuse);
       break;
     case 'end': {
@@ -433,11 +433,11 @@ function renderStage(prev, force) {
       if (M && M.done) body = miniStage(M);
       else if (T.refute?.done) {
         const R = T.refute;
-        body = `<div class="kick">Sospita de ${nm(R.by)}</div><div class="cards">${[R.sug.suspect, R.sug.room, R.sug.item].map((c) => cardHTML(c, { players: s.players, photos })).join('')}</div>
-          <div class="sub">${R.shown ? `🤫 <b>${nm(R.who)}</b> li ha ensenyat una carta en secret` : "😱 Ningú no ha pogut ensenyar cap carta!"}</div>`;
+        body = `<div class="kick">Sospecha de ${nm(R.by)}</div><div class="cards">${[R.sug.suspect, R.sug.room, R.sug.item].map((c) => cardHTML(c, { players: s.players, photos })).join('')}</div>
+          <div class="sub">${R.shown ? `🤫 <b>${nm(R.who)}</b> le ha enseñado una carta en secreto` : '😱 ¡Nadie ha podido enseñar ninguna carta!'}</div>`;
       } else if (T.suerte) body = `<div style="font-size:6rem">${T.suerte.emoji}</div><div class="sub" style="max-width:50rem">${esc(T.suerte.text)}</div>`;
       else body = who('');
-      h = `${body}<div class="muted" style="margin-top:1rem">${nm(T.pid)} pot fer servir una pista, acusar o acabar el torn</div>`;
+      h = `${body}<div class="muted" style="margin-top:1rem">${nm(T.pid)} puede usar una pista, acusar o terminar el turno</div>`;
       break;
     }
   }
@@ -449,35 +449,35 @@ function dicePips(v) {
 }
 function miniStage(M) {
   const s = S;
-  const chips = () => `<div class="chips">${s.players.map((p) => `<span class="chip ${(M.answered || []).includes(p.id) ? 'done' : ''}">${avatar(p, photos)} ${(M.answered || []).includes(p.id) ? '✅' : '…'}</span>`).join('')}</div>`;
+  const chips = () => `<div class="chips ${seats(s).length > 10 ? 'tight' : ''}">${seats(s).map((p) => `<span class="chip ${(M.answered || []).includes(p.id) ? 'done' : ''}">${avatar(p, photos)} ${(M.answered || []).includes(p.id) ? '✅' : '…'}</span>`).join('')}</div>`;
   const timer = M.endsAt && !M.done ? `<div class="timer" data-end="${M.endsAt}"></div>` : '';
   if (M.kind === 'vote') {
-    if (!M.done) return `${timer}<div class="kick">🗳️ Votació familiar · tothom vota al mòbil</div><div class="q-text">${esc(M.q)}</div>${chips()}`;
+    if (!M.done) return `${timer}<div class="kick">🗳️ Votación familiar · todo el mundo vota en el móvil</div><div class="q-text">${esc(M.q)}</div>${chips()}`;
     const max = Math.max(1, ...Object.values(M.counts || {}));
     const bars = SUSPECTS.map((c) => {
       const n = M.counts[c.id] || 0;
       const pl = s.players.find((p) => p.char === c.id);
-      return `<div class="vbar ${M.top.includes(c.id) ? 'top' : ''}"><div class="n">${n || ''}</div><div class="bar" style="height:${(n / max) * 70}%"></div>${avatar(pl || c.id, photos)}<div class="nm">${esc(c.short)}</div></div>`;
+      return `<div class="vbar ${M.top.includes(c.id) ? 'top' : ''}"><div class="n">${n || ''}</div><div class="bar" style="height:${(n / max) * 70}%"></div>${avatar(face(pl) || c.id, photos)}<div class="nm">${esc(c.short)}</div></div>`;
     }).join('');
     const tp = P(s.turn.pid);
-    return `<div class="kick">🗳️ Resultat</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="vote-grid">${bars}</div>
-      <div class="sub">${M.prize ? `🎉 ${esc(tp.name)} ha votat el mateix que la majoria i guanya 1 pista!` : `${esc(tp.name)} no ha coincidit amb la majoria`}</div>`;
+    return `<div class="kick">🗳️ Resultado</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="vote-grid">${bars}</div>
+      <div class="sub">${M.prize ? `🎉 ¡${esc(tp.name)} ha votado lo mismo que la mayoría y gana 1 pista!` : `${esc(tp.name)} no ha coincidido con la mayoría`}</div>`;
   }
   if (M.kind === 'trivia') {
     const opts = M.opts.map((o, i) => `<div class="opt-b ${M.done ? (i === M.correct ? 'right' : 'wrong') : ''}"><span class="k">${'ABCD'[i]}</span>${esc(o)}</div>`).join('');
-    if (!M.done) return `${timer}<div class="kick">❓ Trivial · el més ràpid a encertar guanya 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="opts">${opts}</div>${chips()}`;
+    if (!M.done) return `${timer}<div class="kick">❓ Trivial · el más rápido en acertar gana 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="opts">${opts}</div>${chips()}`;
     return `<div class="kick">❓ Trivial</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="opts">${opts}</div>
-      <div class="sub">${M.winner ? `⚡ ${nm(M.winner)} ha estat el més ràpid i guanya 1 pista!` : "Ningú no ho ha encertat 😅"}${M.right?.length > 1 ? `<br><span class="muted">També ho han encertat: ${M.right.slice(1).map(nm).join(', ')}</span>` : ''}</div>`;
+      <div class="sub">${M.winner ? `⚡ ¡${nm(M.winner)} ha sido el más rápido y gana 1 pista!` : 'Nadie lo ha acertado 😅'}${M.right?.length > 1 ? `<br><span class="muted">También lo han acertado: ${M.right.slice(1).map(nm).join(', ')}</span>` : ''}</div>`;
   }
   if (M.kind === 'number') {
-    if (!M.done) return `${timer}<div class="kick">🔢 Més a prop · qui s'acosti més guanya 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="sub">Escriviu un número al mòbil</div>${chips()}`;
-    return `<div class="kick">🔢 Més a prop</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="answer-big">${M.answer.toLocaleString('ca')} ${esc(M.unit)}</div>
-      <div class="rank ${(M.ranking || []).length > 5 ? 'many' : ''}">${(M.ranking || []).map((r) => `<div>${avatar(P(r.id), photos)} ${nm(r.id)} <b>${Number(r.v).toLocaleString('ca')}</b></div>`).join('')}</div>`;
+    if (!M.done) return `${timer}<div class="kick">🔢 Más cerca · quien más se acerque gana 1 pista</div><div class="q-text">${esc(M.q)}</div><div class="sub">Escribid un número en el móvil</div>${chips()}`;
+    return `<div class="kick">🔢 Más cerca</div><div class="q-text" style="font-size:2.1rem">${esc(M.q)}</div><div class="answer-big">${M.answer.toLocaleString('es')} ${esc(M.unit)}</div>
+      <div class="rank ${(M.ranking || []).length > 5 ? 'many' : ''}">${(M.ranking || []).map((r) => `<div>${avatar(P(r.id), photos)} ${nm(r.id)} <b>${Number(r.v).toLocaleString('es')}</b></div>`).join('')}</div>`;
   }
   if (M.kind === 'reflex') {
-    if (M.done) return `<div class="kick">⚡ Reflexos</div>${M.winner ? `<div class="who">${avatar(P(M.winner), photos)}<div style="text-align:left"><h2>${nm(M.winner)}</h2><div class="sub">${M.time} mil·lisegons! Guanya 1 pista</div></div></div>` : "<h2>Ningú no ha premut a temps</h2>"}`;
-    if (!M.go) return `<div class="reflex wait"><div><div style="font-size:3rem">⚡ REFLEXOS ⚡</div><div style="font-size:2rem;font-weight:500;margin-top:1rem">Tothom amb el dit preparat…<br>Quan es posi <b style="color:#6fe0a5">VERD</b>, premeu el botó del mòbil!<br><span style="font-size:1.4rem;color:#ffb3ab">Si premeu abans, quedeu fora</span></div></div></div>`;
-    return `<div class="reflex go">ARA!!</div>`;
+    if (M.done) return `<div class="kick">⚡ Reflejos</div>${M.winner ? `<div class="who">${avatar(P(M.winner), photos)}<div style="text-align:left"><h2>${nm(M.winner)}</h2><div class="sub">¡${M.time} milisegundos! Gana 1 pista</div></div></div>` : '<h2>Nadie ha pulsado a tiempo</h2>'}`;
+    if (!M.go) return `<div class="reflex wait"><div><div style="font-size:3rem">⚡ REFLEJOS ⚡</div><div style="font-size:2rem;font-weight:500;margin-top:1rem">Todo el mundo con el dedo preparado…<br>Cuando se ponga <b style="color:#6fe0a5">VERDE</b>, ¡pulsad el botón del móvil!<br><span style="font-size:1.4rem;color:#ffb3ab">Si pulsáis antes, quedáis fuera</span></div></div></div>`;
+    return `<div class="reflex go">¡¡YA!!</div>`;
   }
   return '';
 }
@@ -503,15 +503,15 @@ function turnEffects(prev) {
   if (!PT || PT.id !== T.id) {
     const p = P(T.pid);
     SFX.ding();
-    lowerThird(p, `Torn de ${p.name}`, `Torn ${T.n} · ${p.pistas} pist${p.pistas === 1 ? 'a' : 'es'}`);
+    lowerThird(p, `Turno de ${p.name}`, `Turno ${T.n} · ${p.pistas} pista${p.pistas === 1 ? '' : 's'}`);
     if (T.n === 1 && !PT) say(N.start);
-    say(N.turn(p.char));
+    say(sayTurn(p));
   }
   if (T.step === 'mini' && T.mini) {
     const pm = PT?.mini;
     if (!pm || pm.id !== T.mini.id) {
       const k = T.mini.kind;
-      const t = { vote: ['🗳️', 'Votació familiar!'], trivia: ['❓', 'Trivial!'], reflex: ['⚡', 'Reflexos!'], number: ['🔢', 'Més a prop!'] }[k];
+      const t = { vote: ['🗳️', '¡Votación familiar!'], trivia: ['❓', '¡Trivial!'], reflex: ['⚡', '¡Reflejos!'], number: ['🔢', '¡Más cerca!'] }[k];
       queueScene({ kind: 'mini', emoji: t[0], title: t[1], id: 'mini' + T.mini.id });
       say(N.mini[k], k === 'reflex' ? null : T.mini.q);
     }
@@ -521,9 +521,9 @@ function turnEffects(prev) {
     SFX.fanfare();
     const M = T.mini;
     const wn = M.kind === 'vote' ? (M.prize ? T.pid : null) : M.winner;
-    const wc = wn && P(wn)?.char;
+    const wp = wn && P(wn);
     if (M.kind === 'trivia') say(N.answerWas, M.opts[M.correct]);
-    say(wc ? [N.name(wc), N.miniWin] : N.miniNone);
+    say(wp ? [sayName(wp), wp.mates?.length ? '¡ganan una pista!' : N.miniWin] : N.miniNone);
   }
 }
 
@@ -573,10 +573,10 @@ function buildScene(b) {
       return [`<div class="sc" style="${roomVars(s.room)}"><div class="sc-room">${roomSVG(s.room)}</div><div class="spot"></div>
         <div class="sc-kick">🔍 ${esc(b.title)}</div>
         <div class="row-c" style="margin:1.4rem 0">
-          <div class="in-l">${avatar(pl || s.suspect, photos)}</div>
+          <div class="in-l">${avatar(face(pl) || s.suspect, photos)}</div>
           <div class="prop spin d2">${it.emoji}</div>
         </div>
-        <div class="sc-title" style="font-size:3.6rem">“Crec que ha estat ${esc(sus.art)}, ${esc(rm.a)}, ${esc(it.amb)}”</div>
+        <div class="sc-title" style="font-size:3.6rem">“Creo que ha sido ${esc(sus.art)}, ${esc(rm.a)}, ${esc(it.amb)}”</div>
         ${cardsOf(s)}</div>`, 7600];
     }
     case 'shown':
@@ -594,7 +594,7 @@ function buildScene(b) {
       SFX.magic();
       say(N.suerte, b.text);
       return [`<div class="sc" style="--a:#5a1d45;--b:#12051a">${sceneExtras(b.scene, b.pid, b)}
-        <div class="flip3d"><div class="inner"><div class="face-b">🎁</div><div class="face-f"><div class="e">${b.dog ? `<span class="cdog">${avatar(b.dog, photos)}</span>` : b.emoji}</div><h3>Carta de la sort</h3><p>${esc(b.text)}</p></div></div></div></div>`, 7200];
+        <div class="flip3d"><div class="inner"><div class="face-b">🎁</div><div class="face-f"><div class="e">${b.dog ? `<span class="cdog">${avatar(b.dog, photos)}</span>` : b.emoji}</div><h3>Carta de la suerte</h3><p>${esc(b.text)}</p></div></div></div></div>`, 7200];
     }
     case 'coco': {
       SFX.bark(); setTimeout(SFX.bark, 700);
@@ -619,13 +619,13 @@ function buildScene(b) {
     case 'fail': {
       setTimeout(SFX.slam, 1200); playOnce('fail'); say(N.fail);
       return [`<div class="sc" style="--a:#4a0f0f;--b:#0d0202">
-        <div style="position:relative;display:grid;place-items:center">${pAv(b.by)}<div class="bars"></div><div class="stamp">FALLADA!</div></div>
+        <div style="position:relative;display:grid;place-items:center">${pAv(b.by)}<div class="bars"></div><div class="stamp">¡FALLO!</div></div>
         <div class="sc-title shake">${esc(b.title)}</div>${b.acc ? cardsOf(b.acc) : ''}<div class="sc-text">${esc(b.text)}</div></div>`, 8000];
     }
     case 'mini':
       SFX.magic();
       return [`<div class="sc" style="--a:#24306e;--b:#05071a">
-        <div class="mini-splash">${b.emoji}</div><div class="sc-title">${esc(b.title)}</div><div class="sc-text">Tothom al mòbil! 📱</div></div>`, 2300];
+        <div class="mini-splash">${b.emoji}</div><div class="sc-title">${esc(b.title)}</div><div class="sc-text">¡Todos al móvil! 📱</div></div>`, 2300];
   }
   return [`<div class="sc"><div class="sc-title">${esc(b.title || '')}</div><div class="sc-text">${esc(b.text || '')}</div></div>`, 4000];
 }
@@ -636,7 +636,7 @@ function sceneExtras(kind, pid, b) {
   switch (kind) {
     case 'coco': return `<div class="runner">${avatar('coco', photos)}</div>`;
     // la Rita i els altres gossos: un per cada costat, que no es trobin mai!
-    case 'dog': return `<div class="runner">${avatar(b?.dog || 'rita', photos)}</div><div class="runner rev" style="animation-delay:.6s">${avatar(b?.dog2 || ['coco', 'pluto', 'nupi', 'beti'].filter((d) => d !== b?.dog)[Math.floor(Math.random() * 3)], photos)}</div>`;
+    case 'dog': return `<div class="runner">${avatar('coco', photos)}</div>`;
     case 'car': return `<div class="runner" style="font-size:12rem">🚗💨</div>`;
     case 'walk': return `<div class="runner rev">${me ? avatar(me, photos) : '🚶'}</div>`;
     case 'sleep': return [0, 1, 2].map((i) => `<div class="zz" style="left:${8 + i * 6}%;top:78%;animation-delay:${i * 0.8}s">Z</div>`).join('');
@@ -646,32 +646,29 @@ function sceneExtras(kind, pid, b) {
       for (let i = 0; i < 14; i++) h += `<div class="spark" style="left:${R(5, 95)}%;top:${R(10, 90)}%;animation-delay:${R(0, 1.6)}s">${em[i % em.length]}</div>`;
       return h;
     }
-    case 'all': return S.players.map((p, i) => `<div class="runner" style="animation-delay:${i * 0.35}s;bottom:${3 + (i % 3) * 7}vh">${avatar(p, photos)}</div>`).join('');
+    case 'all': return seats(S).map((p, i) => `<div class="runner" style="animation-delay:${i * 0.35}s;bottom:${3 + (i % 3) * 7}vh">${avatar(p, photos)}</div>`).join('');
   }
   return '';
 }
 
 // ---------- algú passeja per l'escenari de tant en tant ----------
 const WALK_LINES = {
-  joananton: ['Jo ja sé qui ha estat…', 'Ho estic veient tot des de l\'iMac', 'Fred, fred… calent, calent!', 'No us ho diré pas', 'Qui m\'ha tocat l\'iMac?'],
-  rita: ['Grrr… on és en Coco?', 'Només vull la Beti!', 'Guau! 🐾', 'Jo no he estat!'],
-  beti: ['Guau! 🐾', 'On és la Rita?', 'Algú té galetes?'],
-  coco: ['Guau! 🐾', 'La Rita em fa por…', 'Jo no he estat!', 'Vull el meu os!'],
-  pluto: ['Guau! 🐾', 'Anem a passejar?', 'Ensumo alguna cosa…'],
-  nupi: ['Guau! Guau!', 'Sóc petita però ho vigilo tot', 'Grrr…'],
-  rosita: ['No fotis!', 'Qui vol més canelons?', 'Que vaig ben pintada?', 'No fotis, no fotis…'],
-  cristina: ['Rita, quieta!', 'Tanqueu les portes, que hi ha gossos!', 'Jo tinc feina amb la Martina'],
-  martina: ['Jo ho he vist tot…', 'Algú ha vist en Coco?', 'La mama i jo tenim reunió'],
-  joan: ['Elemental!', 'Coco, vine!', 'Anem a La Trapa?'],
-  mariona: ['Això no quadra…', 'Ho tinc tot apuntat', 'Pluto, Nupi, aquí!'],
-  david: ["Heu provat d'apagar i tornar a engegar?", 'Ja us arreglo el wifi', 'Nupi, vine!'],
-  bernat: ['Això ho arreglo en un moment', 'On és el meu tornavís?', 'Qui ha espatllat la porta?'],
-  ori: ['Obre la boca…', 'Us heu rentat les dents?', 'Quin somriure més sospitós'],
+  coco: ['¡Guau! 🐾', 'Yo ya sé quién ha sido…', 'Lo huelo todo desde debajo de la mesa', 'Frío, frío… ¡caliente, caliente!', 'No os lo pienso decir', '¿Alguien tiene un hueso?', 'Yo no he sido, que no tengo dedos'],
+  abuela: ['¿Dónde están mis gafas de sol?', '¡A comer, que se enfría!', '¿Habéis comido bien?', 'Esto en mis tiempos no pasaba'],
+  laura: ['Yo lo he visto todo…', '¿Nos hacemos una foto?', 'Esto es muy sospechoso'],
+  barbara: ['¡Qué misterio!', 'Yo no sé nada…', '¿Quién ha sido?'],
+  celia: ['Elemental, querida prima', 'Lo tengo todo apuntado', 'Mmm… no me cuadra'],
+  maria: ['¡Yo no he sido!', 'Esto huele a trampa', '¿Vamos a dar una vuelta?'],
+  valeria: ['Lo tengo clarísimo', '¿Alguien ha visto mi móvil?', '¡Qué fuerte!'],
+  carlos: ['Esto lo resuelvo yo', 'Sospecho de todos', '¿Qué hay de cenar?'],
+  daniel: ['Yo estaba en el salón', '¡Qué misterio!', 'Lo tengo casi'],
+  pau: ['Qué misterio…', '¡Lo tengo claro!', '¿Quién ha sido?'],
+  joan: ['¡Elemental!', 'Coco, ¿tú qué sabes?', 'Esto lo resolvemos hoy'],
 };
 function walkerTick() {
   setTimeout(walkerTick, R(28000, 50000));
   if (!S || S.phase !== 'turn' || sceneOn || document.hidden) return;
-  const pool = [...new Set(['joananton', 'rita', 'beti', 'coco', 'pluto', 'nupi', ...SUSPECTS.map((x) => x.id).filter((id) => !S.players.find((p) => p.char === id))])];
+  const pool = [...new Set(['coco', 'coco', ...SUSPECTS.map((x) => x.id).filter((id) => !S.players.find((p) => p.char === id))])];
   const id = pool[Math.floor(Math.random() * pool.length)];
   const lines = WALK_LINES[id] || ['Hmm…'];
   const w = $('#walker');
@@ -679,7 +676,7 @@ function walkerTick() {
   void w.offsetWidth;
   w.innerHTML = `<div class="bubble">${esc(lines[Math.floor(Math.random() * lines.length)])}</div>${avatar(id, photos)}`;
   w.className = 'walker go' + (Math.random() < 0.5 ? ' rev' : '');
-  if (['rita', 'beti', 'coco', 'pluto', 'nupi'].includes(id)) setTimeout(SFX.bark, 6000);
+  if (id === 'coco') setTimeout(SFX.bark, 6000);
 }
 setTimeout(walkerTick, 20000);
 
@@ -694,17 +691,17 @@ function renderOver() {
   const culprit = CARD[sol.suspect], room = CARD[sol.room], item = CARD[sol.item];
   const cpl = s.players.find((p) => p.char === sol.suspect);
   $('#over').innerHTML = `
-    ${w ? `<div class="crown">👑</div>${avatar(w, photos)}<h1 class="title-font gold">${esc(w.name)} ha resolt el misteri!</h1>`
-        : `<div style="font-size:8rem">🤷</div><h1 class="title-font gold">Ningú no ha resolt el misteri!</h1>`}
-    <div class="story">${esc(CASE().title)}: ho va fer <b>${esc(culprit.art)}</b>, ${esc(room.a)}, ${esc(item.amb)}!</div>
+    ${w ? `<div class="crown">👑</div>${avatar(w, photos)}<h1 class="title-font gold">¡${esc(w.name)} ${w.mates?.length ? 'han' : 'ha'} resuelto el misterio!</h1>`
+        : `<div style="font-size:8rem">🤷</div><h1 class="title-font gold">¡Nadie ha resuelto el misterio!</h1>`}
+    <div class="story">${esc(CASE().title)}: ¡lo hizo <b>${esc(culprit.art)}</b>, ${esc(room.a)}, ${esc(item.amb)}!</div>
     <div class="cards">${[sol.suspect, sol.room, sol.item].map((c, i) => cardHTML(c, { players: s.players, photos, cls: 'flip', attrs: `style="animation-delay:${0.6 + i * 0.7}s"` })).join('')}</div>
-    <div style="position:relative;display:flex;align-items:center;gap:1.4rem;font-size:1.6rem" class="culprit">${avatar(cpl || sol.suspect, photos)}<span>El culpable!</span></div>
-    <button class="btn big" id="bAgain">🔁 Jugar una altra partida</button>`;
+    <div style="position:relative;display:flex;align-items:center;gap:1.4rem;font-size:1.6rem" class="culprit">${avatar(face(cpl) || sol.suspect, photos)}<span>¡El culpable!</span></div>
+    <button class="btn big" id="bAgain">🔁 Jugar otra partida</button>`;
   $('#bAgain').onclick = () => net.act('restart');
   stopVoice();
   playOnce('sting');
   setTimeout(() => { playOnce(w ? 'victory' : 'fail'); if (w) confetti(); }, 1800);
-  say(w ? N.win(w.char) : N.nowin, N.culprit, N.name(sol.suspect), N.room(sol.room), N.item(sol.item));
+  say(w ? sayWin(w) : N.nowin, N.culprit, N.name(sol.suspect), N.room(sol.room), N.item(sol.item));
   setTimeout(() => { if (S.phase === 'over') playLoop('lobby'); }, 12000);
 }
 

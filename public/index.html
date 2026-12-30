@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ca">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Misteri a la Cerdanya</title>
+<title>Misterio en Úbeda</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕵️</text></svg>">
 <link rel="stylesheet" href="/shared/base.css">
 <style>
@@ -23,20 +23,20 @@
 <body>
 <div class="wrap">
   <div class="logo">🕵️‍♀️🎄</div>
-  <h1>Misteri a la Cerdanya</h1>
-  <p class="sub">A la casa del poble de la iaia Rosita ha passat alguna cosa… En Joan Anton ja sap qui ho ha fet. I vosaltres?</p>
+  <h1>Misterio en Úbeda</h1>
+  <p class="sub">En el piso de Úbeda ha pasado algo… Coco ya sabe quién ha sido. ¿Y vosotros?</p>
   <div class="choices">
     <div class="choice">
       <div class="big">📺</div>
-      <h2>Soc la tele</h2>
-      <p>Obre això a l'ordinador connectat a la tele. Aquí es veurà el tauler.</p>
+      <h2>Soy la tele</h2>
+      <p>Abre esto en el ordenador conectado a la tele. Aquí se verá el tablero.</p>
       <button class="btn" id="create">Crear una partida</button>
       <a class="btn ghost hidden" id="resume" href="#">▶️ Continuar la partida</a>
     </div>
     <div class="choice">
       <div class="big">📱</div>
-      <h2>Soc un jugador</h2>
-      <p>Escriu el codi que surt a la tele (o escaneja el QR).</p>
+      <h2>Soy un jugador</h2>
+      <p>Escribe el código que sale en la tele (o escanea el QR).</p>
       <input class="code" id="code" maxlength="4" placeholder="ABCD" autocomplete="off">
       <button class="btn green" id="join">Entrar</button>
     </div>
@@ -50,7 +50,7 @@
       const j = await r.json();
       if (!j.code) throw new Error(j.error || 'error');
       location.href = '/tv/' + j.code;
-    } catch (err) { alert("No s'ha pogut crear la partida: " + err.message); e.target.disabled = false; }
+    } catch (err) { alert("No se ha podido crear la partida: " + err.message); e.target.disabled = false; }
   };
   const last = localStorage.lastTv;
   if (/^[A-Z]{4}$/.test(last || '')) { const r = document.getElementById('resume'); r.href = '/tv/' + last; r.textContent = '▶️ Continuar la partida ' + last; r.classList.remove('hidden'); }

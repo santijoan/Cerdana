@@ -109,10 +109,10 @@ function paint() {
   w.classList.toggle('playing', S.k === 'sing' && ytStarted && !ytDead && !ytEnded);
   const nv = document.getElementById('kkNoVidMsg');
   if (nv) {
-    const t = ytDead ? '📼 Cantem sense vídeo!' : ytEnded ? '👏 Fins al final!' : '⏳ Carregant el vídeo…';
+    const t = ytDead ? '📼 ¡Cantamos sin vídeo!' : ytEnded ? '👏 ¡Hasta el final!' : '⏳ Cargando el vídeo…';
     if (nv.textContent !== t) nv.textContent = t;
   }
-  if (S.k === 'sing' && ytDead && ytSaidDead !== ytKey) { ytSaidDead = ytKey; cur.ctx?.say('Cantem sense vídeo!'); }
+  if (S.k === 'sing' && ytDead && ytSaidDead !== ytKey) { ytSaidDead = ytKey; cur.ctx?.say('¡Cantamos sin vídeo!'); }
   // sense vídeo no cal esperar 4 minuts: el servidor escurça el temps
   if (S.k === 'sing' && ytDead && ytNoVid !== S.id && !cur.s?.paused) { ytNoVid = S.id; cur.ctx?.act('novid', { id: S.id }); }
 }
@@ -160,7 +160,7 @@ function sideHTML(s, ctx) {
   const G = s.party, S = G.step;
   const rank = [...G.teams].sort((a, b) => G.score[b.id] - G.score[a.id]);
   const sung = (id) => G.perfs.filter((p) => p.team === id);
-  const pos = S.n ? `Actuació ${S.n} de ${G.total}` : `${G.total} actuacions`;
+  const pos = S.n ? `Actuación ${S.n} de ${G.total}` : `${G.total} actuaciones`;
   return `<div class="kk-sh"><span>🏆 Marcador</span><small>${G.rounds > 1 ? `Ronda ${S.round || 1}/${G.rounds} · ` : ''}${pos}</small></div>
     ${rank.map((t, i) => `<div class="kk-row ${S.team === t.id && S.k !== 'intro' ? 'cur' : ''}" style="--tc:${t.color}"><span class="kk-pos">${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b>${S.team === t.id && S.k !== 'intro' ? '<span class="kk-now">🎤</span>' : ''}<span class="kk-sc">${G.teams.length > 1 ? fmt(G.score[t.id]) + '<small>⭐' : `${Math.max(0, ...sung(t.id).map((p) => p.applause || 0))}%<small>👏`} · ${sung(t.id).length}/${G.rounds}</small></span></div>`).join('')}`;
 }
@@ -170,45 +170,45 @@ function mainHTML(s, ctx) {
   switch (S.k) {
     case 'intro': {
       const first = G.queue.filter((q) => q.round === 1).map((q) => ctx.team(q.team));
-      return `<div class="kk-pane kk-intro"><div class="kk-mic">🎤</div><h1 class="title-font gold">Karaoke!</h1>
-        <ul class="kk-rules"><li>🎶 Cada ${G.teamMode === 'parelles' ? 'parella' : 'jugador'} tria una cançó al mòbil.</li><li>📺 A la tele surt el karaoke: música sense veu i la lletra. A cantar!</li>
-          ${G.teams.length > 1 ? `<li>⭐ Els altres puntuen l'actuació d'1 a 5 estrelles des del mòbil.</li>
-          <li>🏆 Guanya qui sumi més estrelles${G.rounds > 1 ? ` en ${G.rounds} rondes` : ''}.</li>` : `<li>👏 Després de cada cançó, la sala aplaudeix: piqueu 👏 al mòbil!</li><li>🎤 ${G.rounds} cançons per escalfar la veu.</li>`}</ul>
-        <div class="kk-order"><small>Ordre</small>${first.map((x, i) => `<span class="kk-ord">${i + 1}. ${ctx.teamChip(x)}</span>`).join('')}</div></div>`;
+      return `<div class="kk-pane kk-intro"><div class="kk-mic">🎤</div><h1 class="title-font gold">¡Karaoke!</h1>
+        <ul class="kk-rules"><li>🎶 Cada ${G.teamMode === 'parelles' ? 'pareja' : 'jugador'} elige una canción en el móvil.</li><li>📺 En la tele sale el karaoke: música sin voz y la letra. ¡A cantar!</li>
+          ${G.teams.length > 1 ? `<li>⭐ Los demás puntúan la actuación de 1 a 5 estrellas desde el móvil.</li>
+          <li>🏆 Gana quien sume más estrellas${G.rounds > 1 ? ` en ${G.rounds} rondas` : ''}.</li>` : `<li>👏 Después de cada canción, la sala aplaude: ¡pulsad 👏 en el móvil!</li><li>🎤 ${G.rounds} canciones para calentar la voz.</li>`}</ul>
+        <div class="kk-order"><small>Orden</small>${first.map((x, i) => `<span class="kk-ord">${i + 1}. ${ctx.teamChip(x)}</span>`).join('')}</div></div>`;
     }
     case 'choose':
-      return `<div class="kk-pane">${skipBtn}<div class="kk-kick">Torn de</div>${ctx.teamChip(t)}<h2 class="kk-h">està triant la cançó al mòbil… ${cd(S.endsAt)}</h2>
+      return `<div class="kk-pane">${skipBtn}<div class="kk-kick">Turno de</div>${ctx.teamChip(t)}<h2 class="kk-h">está eligiendo la canción en el móvil… ${cd(S.endsAt)}</h2>
         <div class="kk-opts">${S.opts.map((id) => { const o = KSONG[id]; return o ? `<div class="kk-opt"><span class="kk-tag ${o.lang}">${LANG_TAG[o.lang] || ''}</span><b>${ctx.esc(o.title)}</b><small>${ctx.esc(songSub(o))}</small></div>` : ''; }).join('')}</div>
-        ${S.rerolled ? '<p class="kk-note">🔀 Han demanat unes altres cançons!</p>' : ''}</div>`;
+        ${S.rerolled ? '<p class="kk-note">🔀 ¡Han pedido otras canciones!</p>' : ''}</div>`;
     case 'ready':
-      return `<div class="kk-pane kk-ready">${skipBtn}<div class="kk-kick">${S.auto ? '🎲 Cançó a l\'atzar per a' : 'Prepareu-vos'}</div>${ctx.teamChip(t)}
+      return `<div class="kk-pane kk-ready">${skipBtn}<div class="kk-kick">${S.auto ? '🎲 Canción al azar para' : 'Preparaos'}</div>${ctx.teamChip(t)}
         ${songHTML(ctx, S.song, 'xl')}<div class="kk-lang">${LANGS[v?.lang] || ''}</div><div class="kk-count" id="kkCount"></div></div>`;
     case 'sing':
       return '';
     case 'vote': {
       const voters = S.voters.map((id) => ctx.P(id)).filter(Boolean);
-      return `<div class="kk-pane kk-vote">${skipBtn}<div class="kk-kick">⭐ Ara toca votar!</div><div class="kk-bigstars">${starsHTML(5, 'pulse')}</div>
-        <h2 class="kk-h">Com ho ha fet ${ctx.teamChip(t)}?</h2>${songHTML(ctx, S.song)}
-        <p class="kk-note">Voteu des del mòbil · ${cd(S.endsAt)} s</p>
+      return `<div class="kk-pane kk-vote">${skipBtn}<div class="kk-kick">⭐ ¡Ahora toca votar!</div><div class="kk-bigstars">${starsHTML(5, 'pulse')}</div>
+        <h2 class="kk-h">¿Qué tal lo ha hecho ${ctx.teamChip(t)}?</h2>${songHTML(ctx, S.song)}
+        <p class="kk-note">Votad desde el móvil · ${cd(S.endsAt)} s</p>
         <div class="kk-voters">${voters.map((p) => `<span class="kk-vtr" data-vp="${p.id}">${ctx.avatar(p, ctx.photos)}<i>✓</i></span>`).join('')}</div></div>`;
     }
     case 'applause':
-      return `<div class="kk-pane kk-app">${skipBtn}<div class="kk-kick">👏 Fort aquests aplaudiments!</div>${ctx.teamChip(t)}${songHTML(ctx, S.song)}
-        <div class="kk-meter"><div class="kk-fill" id="kkFill"></div><span id="kkPct"></span></div><p class="kk-note">Piqueu 👏 al mòbil i aplaudiu ben fort! ${cd(S.endsAt)}</p></div>`;
+      return `<div class="kk-pane kk-app">${skipBtn}<div class="kk-kick">👏 ¡Fuertes esos aplausos!</div>${ctx.teamChip(t)}${songHTML(ctx, S.song)}
+        <div class="kk-meter"><div class="kk-fill" id="kkFill"></div><span id="kkPct"></span></div><p class="kk-note">¡Pulsad 👏 en el móvil y aplaudid bien fuerte! ${cd(S.endsAt)}</p></div>`;
     case 'reveal': {
       const next = !S.last && G.queue[S.n] ? ctx.team(G.queue[S.n].team) : null;
       const body = S.applause != null
-        ? `<div class="kk-meter big"><div class="kk-fill" style="width:${S.applause}%"></div><span>${S.applause}%</span></div><p class="kk-note">Aplaudiment de la sala 👏</p>`
-        : S.votes ? `<div class="kk-score"><span id="kkNum">0,0</span><div class="kk-rstars" id="kkStars">${starsHTML(0)}</div></div><p class="kk-note">${S.votes} vot${S.votes > 1 ? 's' : ''}${S.votes < S.voters ? ` de ${S.voters}` : ''}</p>`
-          : '<div class="kk-score"><span>0,0</span></div><p class="kk-note">Ningú ha votat 😴</p>';
-      return `<div class="kk-pane kk-rev"><div class="kk-kick">Puntuació</div>${ctx.teamChip(t)}${songHTML(ctx, S.song)}${body}
-        <div class="kk-verdict" id="kkVerdict"></div>${next ? `<p class="kk-next">Següent: ${ctx.teamChip(next)}</p>` : '<p class="kk-next">🏁 Última actuació!</p>'}</div>`;
+        ? `<div class="kk-meter big"><div class="kk-fill" style="width:${S.applause}%"></div><span>${S.applause}%</span></div><p class="kk-note">Aplauso de la sala 👏</p>`
+        : S.votes ? `<div class="kk-score"><span id="kkNum">0,0</span><div class="kk-rstars" id="kkStars">${starsHTML(0)}</div></div><p class="kk-note">${S.votes} voto${S.votes > 1 ? 's' : ''}${S.votes < S.voters ? ` de ${S.voters}` : ''}</p>`
+          : '<div class="kk-score"><span>0,0</span></div><p class="kk-note">Nadie ha votado 😴</p>';
+      return `<div class="kk-pane kk-rev"><div class="kk-kick">Puntuación</div>${ctx.teamChip(t)}${songHTML(ctx, S.song)}${body}
+        <div class="kk-verdict" id="kkVerdict"></div>${next ? `<p class="kk-next">Siguiente: ${ctx.teamChip(next)}</p>` : '<p class="kk-next">🏁 ¡Última actuación!</p>'}</div>`;
     }
   }
   return '';
 }
 
-function verdict(a) { return a >= 4.5 ? '🌟 Estrelles del karaoke!' : a >= 3.5 ? '🎉 Molt bé!' : a >= 2.5 ? '🙂 No està gens malament' : a > 0 ? '🙈 Cal assajar una mica més…' : ''; }
+function verdict(a) { return a >= 4.5 ? '🌟 ¡Estrellas del karaoke!' : a >= 3.5 ? '🎉 ¡Muy bien!' : a >= 2.5 ? '🙂 No está nada mal' : a > 0 ? '🙈 Hay que ensayar un poco más…' : ''; }
 
 function animateReveal(S, ctx) {
   revealT.forEach(clearTimeout); revealT = [];
@@ -225,19 +225,19 @@ function animateReveal(S, ctx) {
       const vd = document.getElementById('kkVerdict');
       if (vd) { vd.textContent = verdict(S.avg); vd.classList.add('on'); }
       if (S.avg >= 4.5) { ctx.SFX.fanfare(); ctx.confetti(); } else if (S.avg >= 3.5) ctx.SFX.magic(); else if (S.avg >= 2.5) ctx.SFX.ding(); else ctx.SFX.fail();
-      if (S.avg >= 4) ctx.say('Quina actuació!');
+      if (S.avg >= 4) ctx.say('¡Menuda actuación!');
     }
   }, (dur * i) / N));
 }
 
 function onStep(s, ctx, S) {
   const t = ctx.team(S.team);
-  if (S.k === 'intro') { ctx.SFX.magic(); ctx.say('Som-hi! Que comenci el karaoke!'); }
+  if (S.k === 'intro') { ctx.SFX.magic(); ctx.say('¡Vamos allá! ¡Que empiece el karaoke!'); }
   if (S.k === 'choose') ctx.SFX.blip();
-  if (S.k === 'ready') { ctx.SFX.whoosh(); if (S.n === 1 || S.n % 3 === 0) ctx.say('Escalfeu la veu…'); }
+  if (S.k === 'ready') { ctx.SFX.whoosh(); if (S.n === 1 || S.n % 3 === 0) ctx.say('Calentad la voz…'); }
   if (S.k === 'sing') { ctx.stopVoice?.(); ctx.SFX.go(); }
-  if (S.k === 'vote') { ctx.SFX.ding(); ctx.say('Ara toca votar!'); }
-  if (S.k === 'applause') { ctx.SFX.magic(); ctx.say('Fort aquests aplaudiments!'); }
+  if (S.k === 'vote') { ctx.SFX.ding(); ctx.say('¡Ahora toca votar!'); }
+  if (S.k === 'applause') { ctx.SFX.magic(); ctx.say('¡Fuertes esos aplausos!'); }
   if (S.k === 'reveal') animateReveal(S, ctx);
   lastSec = -1; lastClaps = 0;
   return t;

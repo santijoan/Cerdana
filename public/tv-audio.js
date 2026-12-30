@@ -8,38 +8,109 @@ const prefs = {
 export const audioPrefs = prefs;
 
 // ---------- Música ----------
-const LOOPS = { lobby: 0.42, ambient: 0.32, intrigue: 0.42 };
+// Cada "família" (lobby / ambient / intrigue) té diverses peces (tools/music.py).
+// playLoop(família) en tria una a l'atzar; quan s'acaba, passa a una altra
+// (sense repetir fins que han sonat totes) amb fosa encreuada.
+const FAMILIES = {
+  lobby: ['lobby-navidad', 'lobby-rumba', 'lobby-lofi', 'lobby-funky'],
+  ambient: ['ambient-pistas', 'ambient-calma', 'ambient-paseo'],
+  intrigue: ['intrigue-sombras', 'intrigue-reloj', 'intrigue-andaluz'],
+};
+// volum base per família (les peces estan normalitzades a -18 LUFS)
+const LOOPS = { lobby: 0.62, ambient: 0.48, intrigue: 0.52 };
 const ONESHOT = { victory: 0.75, sting: 0.7, fail: 0.6, djin: 0.5 };
+const XFADE = 4;        // s de fosa encreuada entre peces de la mateixa família
+const PRELOAD = 25;     // s abans del final es comença a baixar la peça següent
+const RESUME_MS = 45000; // si es torna a una família abans d'això, continua la mateixa peça
 const els = {};
-function el(name) {
+// grup d'una peça: la seva família, o ella mateixa si es demana pel nom concret
+function el(name, group = name) {
   if (!els[name]) {
     const a = new Audio(`/audio/music/${name}.mp3`);
     a.preload = 'auto';
-    a.loop = name in LOOPS;
-    a._base = LOOPS[name] ?? ONESHOT[name] ?? 0.5;
-    a._target = 0;
+    a._name = name;
+    a._isLoop = !(name in ONESHOT);
+    a._group = a._isLoop ? group : null;
+    a.loop = a._isLoop; // xarxa de seguretat: si el canvi de peça fallés, almenys torna a començar
+    const fam = Object.keys(FAMILIES).find((f) => f === name || FAMILIES[f].includes(name));
+    a._base = a._isLoop ? (LOOPS[fam] ?? 0.5) : (ONESHOT[name] ?? 0.5);
+    a._target = 0; a._mix = 0; a._rate = 0.06; a._stopAt = 0;
     a.volume = 0;
+    a.addEventListener('error', () => {
+      a._bad = true;
+      const st = fams[a._group];
+      if (st?.next === a) st.next = null;
+      if (st?.cur === a && FAMILIES[a._group]) advance(a._group, true);
+    });
     els[name] = a;
   }
   return els[name];
 }
+// estat per grup: peça actual, bossa de peces pendents i la següent (precarregada)
+const fams = {};
+function famState(f) { return (fams[f] ||= { cur: null, bag: [], next: null }); }
+function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+function pickNext(f) {
+  const st = famState(f), ok = (n) => !els[n]?._bad;
+  const list = FAMILIES[f].filter(ok);
+  if (!list.length) return null;
+  const curName = st.cur?._name;
+  for (let tries = 0; tries < 3; tries++) {
+    if (!st.bag.length) st.bag = shuffle(list.filter((n) => n !== curName || list.length === 1));
+    while (st.bag.length) { const n = st.bag.shift(); if (ok(n) && (n !== curName || list.length === 1)) return n; }
+  }
+  return list[0];
+}
+function nextEl(f) {
+  const st = famState(f);
+  if (st.next?._bad) st.next = null;
+  if (!st.next) { const n = pickNext(f); if (!n) return null; st.next = el(n, f); }
+  return st.next;
+}
+function startEl(a, rate = 0.06) {
+  a._target = 1; a._rate = rate; a._done = false;
+  if (prefs.music && unlocked && a.paused && !a._pending) { a._pending = true; a.play().catch(() => {}).finally(() => { a._pending = false; }); }
+}
+const nearEnd = (a) => a.ended || (isFinite(a.duration) && a.currentTime > a.duration - XFADE - 1);
+// passa a la peça següent de la família amb fosa encreuada
+function advance(f, quick = false) {
+  const st = famState(f), old = st.cur;
+  const b = nextEl(f); st.next = null;
+  if (!b || b === old) return; // família d'una sola peça: el loop natiu continua
+  if (old) { old._target = 0; old._rate = quick ? 0.1 : 1 / (XFADE * 20); old._done = true; }
+  st.cur = b;
+  if (!b.paused) b.pause();
+  try { b.currentTime = 0; } catch {}
+  b._mix = 0; b._handoff = false;
+  if (current === f) startEl(b, quick ? 0.06 : 1 / (XFADE * 20));
+}
 let current = null;
-let duck = 1;
+let duck = 1, duckLevel = 1;
 let unlocked = false;
 export function unlockAudio() {
   unlocked = true;
   audioGraph();
-  for (const n of [...Object.keys(LOOPS), ...Object.keys(ONESHOT)]) el(n).load();
+  for (const n of Object.keys(ONESHOT)) el(n).load(); // els efectes curts són petits
   if (current) playLoop(current, true);
 }
+// name: 'lobby' | 'ambient' | 'intrigue' (rotació de peces) o el nom concret d'una peça; null = silenci
 export function playLoop(name, force = false) {
   if (current === name && !force) return;
   current = name;
-  for (const [n, a] of Object.entries(els)) if (n in LOOPS && n !== name) a._target = 0;
+  for (const a of Object.values(els)) if (a._isLoop && a._group !== name) { a._target = 0; a._rate = 0.06; }
   if (!name) return;
-  const a = el(name);
-  a._target = 1;
-  if (prefs.music && unlocked && a.paused) { if (a.ended || a.currentTime > a.duration - 1) a.currentTime = 0; a.play().catch(() => {}); }
+  const st = famState(name);
+  let a = st.cur;
+  const stale = a && a.paused && a._stopAt && Date.now() - a._stopAt > RESUME_MS;
+  if (!a || a._bad || stale || nearEnd(a)) {
+    if (a) { a._target = 0; a._done = true; }
+    a = FAMILIES[name] ? nextEl(name) : el(name, name);
+    if (FAMILIES[name]) st.next = null;
+    if (!a) return;
+    st.cur = a; a._handoff = false;
+    if (a.paused) { try { a.currentTime = 0; } catch {} a._mix = 0; }
+  }
+  startEl(a);
 }
 export function playOnce(name, { pauseLoop = 0 } = {}) {
   if (!prefs.music || !unlocked) return;
@@ -53,23 +124,41 @@ let hold = 0;
 // mescla suau (fade) cada 50 ms
 setInterval(() => {
   const now = Date.now();
+  duckLevel += Math.sign(duck - duckLevel) * Math.min(Math.abs(duck - duckLevel), 0.08);
+  // canvi de peça quan la que sona s'acosta al final
+  if (current && FAMILIES[current] && prefs.music && unlocked) {
+    const st = famState(current), a = st.cur;
+    if (a && !a.paused && isFinite(a.duration) && a.duration > XFADE * 3) {
+      const left = a.duration - a.currentTime;
+      if (left < PRELOAD) nextEl(current);
+      if (left < XFADE + 0.2 && !a._handoff) { a._handoff = true; advance(current); }
+      else if (left > XFADE + 1) a._handoff = false;
+    }
+  }
   for (const [n, a] of Object.entries(els)) {
-    if (!(n in LOOPS)) {
+    if (!a._isLoop) {
       // músiques curtes (victòria, sting, fallada): també baixen quan parla el narrador
       if (!a.paused) { const want = a._base * (duck < 1 ? (n === 'victory' ? 0.2 : 0.45) : 1); a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.05))); }
       continue;
     }
     const on = prefs.music && a._target > 0 && now > hold;
-    const want = on ? a._base * duck : 0;
-    const v = a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.03);
-    a.volume = Math.max(0, Math.min(1, v));
-    if (a.volume === 0 && !a.paused && !on) a.pause();
+    const want = on ? 1 : 0;
+    a._mix = Math.max(0, Math.min(1, a._mix + Math.sign(want - a._mix) * Math.min(Math.abs(want - a._mix), a._rate || 0.06)));
+    a.volume = Math.max(0, Math.min(1, a._base * a._mix * duckLevel));
+    if (a._mix === 0 && !a.paused && !on) {
+      a.pause(); a._stopAt = now;
+      if (a._done) { try { a.currentTime = 0; } catch {} }
+    }
     if (on && a.paused && unlocked && !a._pending) { a._pending = true; a.play().catch(() => {}).finally(() => { a._pending = false; }); }
   }
 }, 50);
 export function setMusic(on) {
   prefs.music = on; localStorage.tvMusic = on ? '1' : '0';
-  if (!on) Object.values(els).forEach((a) => { if (!(a.loop)) a.pause(); });
+  if (!on) Object.values(els).forEach((a) => { if (!a._isLoop) a.pause(); });
+}
+// per depurar: què sona ara
+export function musicState() {
+  return { current, tracks: Object.values(els).filter((a) => a._isLoop).map((a) => ({ name: a._name, group: a._group, playing: !a.paused, vol: +a.volume.toFixed(3), mix: +a._mix.toFixed(3), t: +a.currentTime.toFixed(1), dur: a.duration, cur: fams[a._group]?.cur === a })) };
 }
 
 // ---------- Narrador ----------
@@ -83,7 +172,7 @@ const pickVoice = () => {
   if (caVoice !== null || !('speechSynthesis' in window)) return caVoice;
   const vs = speechSynthesis.getVoices();
   if (!vs.length) return null;
-  caVoice = vs.find((v) => v.lang?.toLowerCase().startsWith('ca')) || false;
+  caVoice = vs.find((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('es-es')) || vs.find((v) => v.lang?.toLowerCase().startsWith('es')) || false;
   return caVoice;
 };
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { caVoice = null; };

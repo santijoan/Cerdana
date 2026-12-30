@@ -72,9 +72,9 @@ function roll(st, now, auto = false) {
   if (d === 6 && T.sixes >= 3) {
     // tres sisos: l'última fitxa moguda torna a casa (si no és al passadís o a la meta)
     const i = T.lastPiece;
-    let ev = { kind: 'three', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'ha', 'han')} tret tres sisos!` };
+    let ev = { kind: 'three', team: T.team, text: `¡${teamName(st, T.team)} ${vb(st, T.team, 'ha', 'han')} sacado tres seises!` };
     if (i !== null && P[i] >= 0 && P[i] < CORR0) {
-      ev = { ...ev, piece: i, cell: cellOf(G.col[T.team], P[i]), text: `Tres sisos! Una fitxa de ${teamName(st, T.team)} torna a casa` };
+      ev = { ...ev, piece: i, cell: cellOf(G.col[T.team], P[i]), text: `¡Tres seises! Una ficha de ${teamName(st, T.team)} vuelve a casa` };
       P[i] = -1;
     }
     event(st, ev);
@@ -84,7 +84,7 @@ function roll(st, now, auto = false) {
   }
   const opts = moveOptions(G.col, G.pcs, T.team, v, d);
   if (!opts.length) {
-    event(st, { kind: 'pass', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'no pot', 'no poden')} moure cap fitxa amb un ${v}` });
+    event(st, { kind: 'pass', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'no puede', 'no pueden')} mover ninguna ficha con un ${v}` });
     anim(st, now, DICE_MS + 1600);
     return;
   }
@@ -97,13 +97,13 @@ function move(st, now, o) {
   G.pcs[T.team][o.i] = o.to;
   T.lastPiece = o.i;
   const name = teamName(st, T.team);
-  let text = o.exit ? `${name} ${vb(st, T.team, 'treu', 'treuen')} una fitxa de casa` : `${name} ${vb(st, T.team, 'mou', 'mouen')} la fitxa ${o.i + 1}`;
+  let text = o.exit ? `${name} ${vb(st, T.team, 'saca', 'sacan')} una ficha de casa` : `${name} ${vb(st, T.team, 'mueve', 'mueven')} la ficha ${o.i + 1}`;
   if (o.cap) {
     G.pcs[o.cap.team][o.cap.i] = -1;
     T.bonus.push(20);
-    text = `${name} ${vb(st, T.team, 'es menja', 'es mengen')} una fitxa de ${teamName(st, o.cap.team)}! +20`;
+    text = `¡${name} se ${vb(st, T.team, 'come', 'comen')} una ficha de ${teamName(st, o.cap.team)}! +20`;
   }
-  if (o.goal) { T.bonus.push(10); text = `${name} ${vb(st, T.team, 'porta', 'porten')} una fitxa a la meta! +10`; }
+  if (o.goal) { T.bonus.push(10); text = `¡${name} ${vb(st, T.team, 'lleva', 'llevan')} una ficha a la meta! +10`; }
   const won = G.pcs[T.team].every((p) => p === GOAL);
   event(st, { kind: 'move', team: T.team, piece: o.i, col: c, from: o.from, to: o.to, path: o.path, cap: o.cap, goal: o.goal, exit: o.exit, bonus: isBonus ? T.bonusN : 0, text, won });
   T.bonusN = 0;
@@ -126,7 +126,7 @@ function advance(st, now) {
     const n = T.bonus.shift();
     const opts = moveOptions(G.col, G.pcs, T.team, n, null);
     if (opts.length) { T.bonusN = n; T.v = n; setPick(st, now, opts, AUTO_ONE_MS); return; }
-    event(st, { kind: 'lost', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'no pot', 'no poden')} fer servir el premi de ${n}` });
+    event(st, { kind: 'lost', team: T.team, text: `${teamName(st, T.team)} ${vb(st, T.team, 'no puede', 'no pueden')} usar el premio de ${n}` });
     anim(st, now, 1600);
     return;
   }
@@ -152,19 +152,19 @@ function finishByRank(st, now) {
 
 export function act(st, me, team, msg, now) {
   const G = st.party, T = G.turn;
-  if (G.winners.length) return err('El joc ja ha acabat');
-  if (T.team !== team.id) return err('No és el vostre torn');
-  if (T.phase === 'intro') return err('Un moment, que comença…');
+  if (G.winners.length) return err('El juego ya ha terminado');
+  if (T.team !== team.id) return err('No es vuestro turno');
+  if (T.phase === 'intro') return err('Un momento, que empieza…');
   if (msg.op === 'roll') {
-    if (T.phase !== 'roll') return err('Ara no toca tirar');
+    if (T.phase !== 'roll') return err('Ahora no toca tirar');
     roll(st, now);
     return ok();
   }
   if (msg.op === 'move') {
-    if (T.phase !== 'pick') return err('Ara no toca moure');
-    if (msg.tid && msg.tid !== T.id) return err('Aquest moviment ja no val');
+    if (T.phase !== 'pick') return err('Ahora no toca mover');
+    if (msg.tid && msg.tid !== T.id) return err('Ese movimiento ya no vale');
     const o = T.opts[msg.k | 0];
-    if (!o) return err('Moviment no vàlid');
+    if (!o) return err('Movimiento no válido');
     move(st, now, o);
     return ok();
   }

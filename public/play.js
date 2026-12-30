@@ -17,15 +17,15 @@ const main = $('#main');
 const vib = (p) => { try { navigator.vibrate?.(p); } catch {} };
 
 if (!code) {
-  main.innerHTML = `<div class="stack center" style="margin-top:18vh"><div class="big-emoji">🕵️</div><h1>Misteri a la Cerdanya</h1>
-    <p class="muted">Escriu el codi que surt a la tele</p>
+  main.innerHTML = `<div class="stack center" style="margin-top:18vh"><div class="big-emoji">🕵️</div><h1>Misterio en Úbeda</h1>
+    <p class="muted">Escribe el código que sale en la tele</p>
     <input id="c" maxlength="4" autocomplete="off" style="font:700 2em Fredoka;text-transform:uppercase;letter-spacing:.3em;text-align:center;padding:12px;border-radius:14px;border:2px solid var(--line);background:#0006;color:#fff">
     <button class="btn green" id="go">Entrar</button></div>`;
-  const go = () => { const c = $('#c').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) location.href = '/p/' + c; else toast('El codi té 4 lletres'); };
+  const go = () => { const c = $('#c').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) location.href = '/p/' + c; else toast('El código tiene 4 letras'); };
   $('#go').onclick = go;
   $('#c').onkeydown = (e) => e.key === 'Enter' && go();
 } else {
-  main.innerHTML = '<div class="center muted" style="margin-top:30vh">Connectant…</div>';
+  main.innerHTML = '<div class="center muted" style="margin-top:30vh">Conectando…</div>';
   net = connect(code, 'player', pid, {
     onState: (s) => {
       // si aquest mòbil ha ocupat el lloc d'un jugador ("Sóc jo!"), adopta la seva identitat
@@ -53,18 +53,24 @@ $('#photoInput').onchange = async (e) => {
     const data = cv.toDataURL('image/jpeg', 0.75);
     if (me()) net.send({ t: 'photo', data });
     else { pendingPhoto = data; lastKey = ''; render(S); }
-  } catch { toast("No s'ha pogut fer servir la foto"); }
+  } catch { toast('No se ha podido usar la foto'); }
   e.target.value = '';
 };
 const takePhoto = () => $('#photoInput').click();
 
 // ---------------- ajudes ----------------
 const me = () => S?.players.find((p) => p.id === pid);
+// en parelles (Misteri, bingos, trivial) es juga amb el "seient" de la parella
+const sid = () => S?.me?.seat || pid;
+const seat = () => S?.players.find((p) => p.id === sid()) || me();
+const gan = (p) => (p?.mates?.length ? 'Han' : 'Ha');
 const P = (id) => S.players.find((p) => p.id === id);
 const nm = (id) => esc(P(id)?.name || '?');
 const act = (a, extra) => net.act(a, extra);
 const isKnown = (c) => S.me && (S.me.hand.includes(c) || S.me.seen[c]);
 const mark = (c) => S.me?.notes?.[c] || '';
+// 'en la cocina' → 'a la cocina' / 'en el salón' → 'al salón'
+const toRoom = (a) => String(a || '').replace(/^en el /, 'al ').replace(/^en /, 'a ');
 const roomOf = (pos) => (S.board[pos]?.type === 'room' ? S.board[pos].room : null);
 
 // ---------------- render principal ----------------
@@ -79,7 +85,7 @@ function render(prev) {
 
   let h;
   if (!m) h = s.phase === 'lobby' ? joinView() : reclaimView();
-  else if (s.paused && ['turn', 'bingo', 'quiz', 'party'].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Quan la tele la torni a engegar, continuareu on éreu. Podeu tancar el mòbil tranquil·lament: tot queda guardat.</p></div>`;
+  else if (s.paused && ['turn', 'bingo', 'quiz', 'party'].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Cuando la tele la vuelva a poner en marcha, seguiréis donde estabais. Podéis bloquear el móvil tranquilamente: todo queda guardado.</p></div>`;
   else if (s.phase === 'party' || s.phase === 'partyOver') h = partyView(S, PH);
   else if (s.phase === 'bingo' || s.phase === 'bingoOver') h = bingoView();
   else if (s.phase === 'quiz' || s.phase === 'quizOver') h = quizView();
@@ -87,7 +93,7 @@ function render(prev) {
   else if (s.phase === 'intro') h = introView();
   else if (s.phase === 'over') h = overView();
   else h = { joc: gameView, cartes: handView, llibreta: notesView, historial: historyView }[ui.tab]();
-  const screenKey = [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === pid].join('|');
+  const screenKey = [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === sid()].join('|');
   if (h !== lastKey) {
     const focused = document.activeElement?.id;
     main.innerHTML = h; lastKey = h; bind();
@@ -101,11 +107,11 @@ function render(prev) {
 $$('#tabs button').forEach((b) => (b.onclick = () => { ui.tab = b.dataset.tab; b.classList.remove('dot'); render(S); window.scrollTo(0, 0); }));
 
 function renderHeader() {
-  const m = me(), s = S;
-  const myTurn = s.phase === 'turn' && s.turn?.pid === pid;
+  const s = S, m = ['lobby'].includes(s.phase) ? me() : seat();
+  const myTurn = s.phase === 'turn' && s.turn?.pid === sid();
   const h = `${avatar(m, photos)}<div class="grow"><div class="nm">${esc(m.name)}</div>
-    <div class="meta">${s.phase === 'turn' || s.phase === 'over' ? `🔍 ${m.pistas} pist${m.pistas === 1 ? 'a' : 'es'} · 🃏 ${m.handCount} cartes${m.out ? ' · ❌ eliminat' : ''}` : `Partida ${esc(code)}`}</div></div>
-    ${myTurn ? '<span class="turnpill">Et toca!</span>' : ''}`;
+    <div class="meta">${s.phase === 'turn' || s.phase === 'over' ? `🔍 ${m.pistas} pista${m.pistas === 1 ? '' : 's'} · 🃏 ${m.handCount} cartas${m.out ? ` · ❌ ${m.mates?.length ? 'eliminados' : 'eliminado'}` : ''}` : `Partida ${esc(code)}`}${s.phase !== 'lobby' && m.mates?.length ? (m.mates.length > 1 ? ' · 👫 en trío' : ' · 👫 en pareja') : ''}</div></div>
+    ${myTurn ? '<span class="turnpill">¡Te toca!</span>' : ''}`;
   if ($('#hdr')._h !== h) { $('#hdr').innerHTML = h; $('#hdr')._h = h; }
 }
 
@@ -113,8 +119,8 @@ function renderHeader() {
 function notify(prev) {
   const s = S, T = s.turn, PT = prev?.turn;
   if (!T || s.phase !== 'turn') return;
-  if (T.pid === pid && (!PT || PT.id !== T.id)) { vib([100, 60, 100]); ui.tab = 'joc'; ui.mode = null; ui.sel = {}; }
-  if (T.step === 'refute' && T.refute?.who === pid && !(PT?.step === 'refute' && PT.refute?.id === T.refute.id)) { vib([200, 80, 200]); ui.tab = 'joc'; }
+  if (T.pid === sid() && (!PT || PT.id !== T.id)) { vib([100, 60, 100]); ui.tab = 'joc'; ui.mode = null; ui.sel = {}; }
+  if (T.step === 'refute' && T.refute?.who === sid() && !(PT?.step === 'refute' && PT.refute?.id === T.refute.id)) { vib([200, 80, 200]); ui.tab = 'joc'; }
   if (T.step === 'mini' && (!PT || PT.mini?.id !== T.mini.id)) { vib(80); ui.tab = 'joc'; ui.num = ''; }
   if (T.mini?.kind === 'reflex' && T.mini.go && !PT?.mini?.go) vib(150);
   if (T.step !== PT?.step) { if (!['suggest', 'accuse'].includes(T.step)) ui.sel = {}; ui.mode = null; }
@@ -126,42 +132,42 @@ function joinView() {
   const taken = Object.fromEntries(S.players.map((p) => [p.char, p]));
   const list = SUSPECTS.filter((c) => S.allowed.includes(c.id) && PLAYABLE.includes(c.id));
   const ch = ui.chosen && S.allowed.includes(ui.chosen) && !taken[ui.chosen] ? ui.chosen : null;
-  return `<div class="center"><div class="big-emoji">🕵️</div><h1>Misteri a la Cerdanya</h1><p class="muted">Qui ets tu?</p></div>
+  return `<div class="center"><div class="big-emoji">🕵️</div><h1>Misterio en Úbeda</h1><p class="muted">¿Quién eres tú?</p></div>
     <div class="chars">${list.map((c) => `<button class="char ${ch === c.id ? 'sel' : ''}" data-char="${c.id}" ${taken[c.id] ? 'disabled' : ''} style="--c:${c.color}">
-      ${avatar(c.id, photos)}<b>${esc(c.short)}</b>${taken[c.id] ? (taken[c.id].connected ? '<small>ja està agafat</small>' : '<small>desconnectat</small>') : ''}</button>`).join('')}</div>
-    ${list.some((c) => taken[c.id] && !taken[c.id].connected) ? `<p class="muted center" style="margin-top:14px">Ja t'havies apuntat amb un altre mòbil? Toca'l aquí:</p><div class="row">${list.filter((c) => taken[c.id] && !taken[c.id].connected).map((c) => `<button class="btn ghost sm" data-reclaim="${taken[c.id].id}">Sóc ${esc(c.short)}</button>`).join('')}</div>` : ''}
+      ${avatar(c.id, photos)}<b>${esc(c.short)}</b>${taken[c.id] ? (taken[c.id].connected ? '<small>ya está cogido</small>' : '<small>desconectado</small>') : ''}</button>`).join('')}</div>
+    ${list.some((c) => taken[c.id] && !taken[c.id].connected) ? `<p class="muted center" style="margin-top:14px">¿Ya te habías apuntado con otro móvil? Tócalo aquí:</p><div class="row">${list.filter((c) => taken[c.id] && !taken[c.id].connected).map((c) => `<button class="btn ghost sm" data-reclaim="${taken[c.id].id}">Soy ${esc(c.short)}</button>`).join('')}</div>` : ''}
     ${ch ? `<div class="panel" style="margin-top:16px">
       <div class="me-av">${pendingPhoto ? `<span class="av" style="--c:${SUS[ch].color}"><img src="${pendingPhoto}"></span>` : avatar(ch, photos)}</div>
-      <div class="stack"><button class="btn ghost" data-act="photo">📸 ${pendingPhoto ? 'Repetir la foto' : "Fes-te una foto (opcional)"}</button>
-      <button class="btn green" data-act="join">Entrar com a ${esc(SUS[ch].short)}!</button></div></div>` : ''}
-    <div class="panel" style="margin-top:16px">${ui.guest ? `<h3 style="margin-top:0">👤 Entrar com a invitat</h3>
-      <div class="stack"><input id="gname" class="num-in" type="text" maxlength="14" autocomplete="off" placeholder="Com et dius?" value="${esc(ui.gname || '')}">
-      <button class="btn green" data-act="joinGuest">Entrar</button></div><p class="muted" style="margin-bottom:0">Els invitats juguen a tots els jocs menys al Misteri.</p>`
-      : `<button class="btn ghost" data-act="guest">👤 No soc de la família: entrar com a invitat</button>`}</div>`;
+      <div class="stack"><button class="btn ghost" data-act="photo">📸 ${pendingPhoto ? 'Repetir la foto' : 'Hazte una foto (opcional)'}</button>
+      <button class="btn green" data-act="join">¡Entrar como ${esc(SUS[ch].short)}!</button></div></div>` : ''}
+    <div class="panel" style="margin-top:16px">${ui.guest ? `<h3 style="margin-top:0">👤 Entrar como invitado</h3>
+      <div class="stack"><input id="gname" class="num-in" type="text" maxlength="14" autocomplete="off" placeholder="¿Cómo te llamas?" value="${esc(ui.gname || '')}">
+      <button class="btn green" data-act="joinGuest">Entrar</button></div><p class="muted" style="margin-bottom:0">Los invitados juegan a todos los juegos, también al Misterio (como detectives).</p>`
+      : `<button class="btn ghost" data-act="guest">👤 No soy de la familia: entrar como invitado</button>`}</div>`;
 }
 
 // Partida començada i aquest mòbil no és de cap jugador: pot ocupar el lloc d'algú desconnectat
 function reclaimView() {
   const off = S.players.filter((p) => !p.connected);
-  return `<div class="center"><div class="big-emoji">🕵️</div><h1>La partida ja ha començat</h1>
-    <p class="muted">${off.length ? 'Si ja jugaves amb un altre mòbil (o has canviat de mòbil), toca el teu personatge per continuar:' : 'Tots els jugadors estan connectats. Espera la propera partida!'}</p></div>
-    <div class="chars">${off.map((p) => `<button class="char" data-reclaim="${p.id}" style="--c:${colorOf(p)}">${avatar(p, photos)}<b>${esc(p.name)}</b><small>Sóc jo!</small></button>`).join('')}</div>`;
+  return `<div class="center"><div class="big-emoji">🕵️</div><h1>La partida ya ha empezado</h1>
+    <p class="muted">${off.length ? 'Si ya jugabas con otro móvil (o has cambiado de móvil), toca tu personaje para continuar:' : 'Todos los jugadores están conectados. ¡Espera a la próxima partida!'}</p></div>
+    <div class="chars">${off.map((p) => ({ ...p, mates: undefined, name: p.ownName || p.name })).map((p) => `<button class="char" data-reclaim="${p.id}" style="--c:${colorOf(p)}">${avatar(p, photos)}<b>${esc(p.name)}</b><small>¡Soy yo!</small></button>`).join('')}</div>`;
 }
 
 function quizView() {
   const Z = S.quiz; if (!Z) return '';
-  const rank = [...S.players].sort((a, b) => (Z.scores[b.id] || 0) - (Z.scores[a.id] || 0));
-  const myPts = Z.scores[pid] || 0, pos = rank.findIndex((p) => p.id === pid) + 1;
-  if (S.phase === 'quizOver') return `<div class="center"><div class="big-emoji">${Z.winner === pid ? '🏆' : '❓'}</div><h1>${Z.winner === pid ? 'Has guanyat el trivial!' : `Ha guanyat ${esc(P(Z.winner)?.name || '')}!`}</h1><p class="muted">Has quedat ${pos}r/a amb ${myPts} punts</p></div>`;
+  const rank = S.players.filter((p) => !p.partnerOf).sort((a, b) => (Z.scores[b.id] || 0) - (Z.scores[a.id] || 0));
+  const myPts = Z.scores[sid()] || 0, pos = rank.findIndex((p) => p.id === sid()) + 1;
+  if (S.phase === 'quizOver') return `<div class="center"><div class="big-emoji">${Z.winner === sid() ? '🏆' : '❓'}</div><h1>${Z.winner === sid() ? '¡Has ganado el trivial!' : `¡${gan(P(Z.winner))} ganado ${esc(P(Z.winner)?.name || '')}!`}</h1><p class="muted">Has quedado en el puesto ${pos}º con ${myPts} puntos</p></div>`;
   const c = Z.cur;
-  const head = `<div class="panel center" style="padding:8px"><b>❓ Trivial</b> · ${myPts} punts · ${pos}r/a</div>`;
-  if (!c) return head + '<p class="center muted" style="margin-top:20vh">Mira la tele: aviat comença! 📺</p>';
+  const head = `<div class="panel center" style="padding:8px"><b>❓ Trivial</b> · ${myPts} puntos · ${pos}º</div>`;
+  if (!c) return head + '<p class="center muted" style="margin-top:20vh">Mira la tele: ¡empieza enseguida! 📺</p>';
   const mine = S.myQuiz;
   if (c.state === 'show') {
-    const g = c.gain?.[pid];
-    return head + `<div class="center" style="margin-top:12vh"><div class="big-emoji">${g ? '🎉' : mine === undefined ? '⏰' : '😅'}</div><h2>${g ? `+${g} punts!` : mine === undefined ? 'No has respost a temps' : c.kind === 'vote' ? 'Aquesta vegada no' : 'Resposta incorrecta'}</h2>${c.kind === 'trivia' ? `<p>Era: <b>${esc(c.answer)}</b></p>` : ''}</div>`;
+    const g = c.gain?.[sid()];
+    return head + `<div class="center" style="margin-top:12vh"><div class="big-emoji">${g ? '🎉' : mine === undefined ? '⏰' : '😅'}</div><h2>${g ? `¡+${g} puntos!` : mine === undefined ? 'No has respondido a tiempo' : c.kind === 'vote' ? 'Esta vez no' : 'Respuesta incorrecta'}</h2>${c.kind === 'trivia' ? `<p>Era: <b>${esc(c.answer)}</b></p>` : ''}</div>`;
   }
-  if (mine !== undefined) return head + `<div class="center" style="margin-top:14vh"><div class="big-emoji">✅</div><h2>Resposta enviada</h2><p class="muted">Mira la tele 📺</p></div>`;
+  if (mine !== undefined) return head + `<div class="center" style="margin-top:14vh"><div class="big-emoji">✅</div><h2>Respuesta enviada</h2><p class="muted">Mira la tele 📺</p></div>`;
   if (c.kind === 'trivia') return head + `<h2 class="center" style="font-size:19px">${esc(c.q)}</h2><div class="stack">${c.opts.map((o, i) => `<button class="btn qz-ans" data-q="${i}" style="--c:${['#e8505b', '#3d8bfd', '#f5a524', '#22b07d'][i]}"><span class="k">${'ABCD'[i]}</span>${esc(o)}</button>`).join('')}</div>`;
   return head + `<h2 class="center" style="font-size:19px">🗳️ ${esc(c.q)}</h2><div class="chars">${SUSPECTS.map((x) => `<button class="char" data-qv="${x.id}" style="--c:${x.color}">${avatar(x.id, photos)}<b>${esc(x.short)}</b></button>`).join('')}</div>`;
 }
@@ -170,68 +176,69 @@ function numView(B, my) {
   const locked = my.lock > Date.now() + clockOffset;
   if (locked) { clearTimeout(numView._t); numView._t = setTimeout(() => { lastKey = ''; render(S); }, my.lock - (Date.now() + clockOffset) + 150); }
   const cur = B.cur;
-  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">🔢 El teu cartró</h2>
-      ${cur ? `<div class="num-now">Ha sortit el <b>${cur.id}</b></div>` : '<p class="muted">Mira la tele: aviat comença 🎱</p>'}
-      ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila sencera = LÍNIA · Tot = BINGO</div>'}</div>
-    ${locked ? '<p class="center" style="color:#ff8a7e"><b>🙈 Aquest número no ha sortit! Espera 5 segons…</b></p>' : ''}
+  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">🔢 Tu cartón</h2>
+      ${cur ? `<div class="num-now">Ha salido el <b>${cur.id}</b></div>` : '<p class="muted">Mira la tele: empieza enseguida 🎱</p>'}
+      ${B.line ? `<div class="muted">🎉 Línea: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila entera = LÍNEA · Todo = BINGO</div>'}</div>
+    ${locked ? '<p class="center" style="color:#ff8a7e"><b>🙈 ¡Ese número no ha salido! Espera 5 segundos…</b></p>' : ''}
     <div class="num-card ${locked ? 'locked' : ''}">${my.card.map((n, i) => n === null ? '<span class="ncell blank"></span>' : `<button class="ncell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}">${n}</button>`).join('')}</div>
-    <p class="center muted" style="margin-top:10px">Últims: ${B.played.slice(-5).reverse().join(' · ') || '—'}</p>`;
+    <p class="center muted" style="margin-top:10px">Últimos: ${B.played.slice(-5).reverse().join(' · ') || '—'}</p>`;
 }
 
 // ---------------- BINGO MUSICAL ----------------
 function bingoView() {
   const B = S.bingo, my = S.myBingo;
-  if (!B || !my) return `<div class="center" style="margin-top:20vh"><div class="big-emoji">🎵</div><h2>Bingo musical en marxa</h2><p class="muted">Espera la propera partida</p></div>`;
+  if (!B || !my) return `<div class="center" style="margin-top:20vh"><div class="big-emoji">🎵</div><h2>Bingo musical en marcha</h2><p class="muted">Espera a la próxima partida</p></div>`;
   if (S.phase === 'bingoOver') {
     const w = P(B.winner);
-    return `<div class="center"><div class="big-emoji">${B.winner === pid ? '🏆' : '🎶'}</div><h1>${B.winner === pid ? 'Has guanyat el bingo!' : w ? `Ha guanyat ${esc(w.name)}!` : 'Fi del bingo'}</h1>
-      <p class="muted">Has marcat ${my.marks.filter(Boolean).length} de ${B.num ? '15 números' : B.pelis ? '12 pel·lícules' : '12 cançons'}</p></div>`;
+    return `<div class="center"><div class="big-emoji">${B.winner === sid() ? '🏆' : '🎶'}</div><h1>${B.winner === sid() ? '¡Has ganado el bingo!' : w ? `¡${gan(w)} ganado ${esc(w.name)}!` : 'Fin del bingo'}</h1>
+      <p class="muted">Has marcado ${my.marks.filter(Boolean).length} de ${B.num ? '15 números' : B.pelis ? '12 películas' : '12 canciones'}</p></div>`;
   }
   if (B.num) return numView(B, my);
   const locked = my.lock > Date.now() + clockOffset;
   if (locked) { clearTimeout(bingoView._t); bingoView._t = setTimeout(() => { lastKey = ''; render(S); }, my.lock - (Date.now() + clockOffset) + 150); }
   const cur = B.cur;
-  const head = !cur ? (B.pelis ? '<p class="center muted">Mira la tele: aviat comença la primera pel·lícula 🍿</p>' : '<p class="center muted">Mira la tele: aviat comença la primera cançó 🎵</p>')
-    : cur.id ? `<p class="center">${B.pelis ? 'Era' : 'Ha sonat'}: <b>${SONG[cur.id].emoji} ${esc(SONG[cur.id].title)}</b></p>`
-    : B.pelis ? `<p class="center"><b>🍿 Pel·lícula ${cur.n}…</b> La tens al cartró?</p>`
-    : `<p class="center"><b>🎧 Sona la cançó ${cur.n}…</b> La tens al cartró?</p>`;
-  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">${B.pelis ? '🍿' : '🎵'} El teu cartró</h2>${head}
-      ${B.line ? `<div class="muted">🎉 Línia: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila o columna = LÍNIA · Totes = BINGO · Marca-les tu: no es marquen soles!</div>'}</div>
-    ${locked ? `<p class="center" style="color:#ff8a7e"><b>🙈 Aquesta encara no ${B.pelis ? 'havia sortit' : 'havia sonat'}! Espera 5 segons…</b></p>` : ''}
+  const head = !cur ? (B.pelis ? '<p class="center muted">Mira la tele: enseguida empieza la primera película 🍿</p>' : '<p class="center muted">Mira la tele: enseguida empieza la primera canción 🎵</p>')
+    : cur.id ? `<p class="center">${B.pelis ? 'Era' : 'Ha sonado'}: <b>${SONG[cur.id].emoji} ${esc(SONG[cur.id].title)}</b></p>`
+    : B.pelis ? `<p class="center"><b>🍿 Película ${cur.n}…</b> ¿La tienes en el cartón?</p>`
+    : `<p class="center"><b>🎧 Suena la canción ${cur.n}…</b> ¿La tienes en el cartón?</p>`;
+  return `<div class="panel center" style="padding:10px 12px"><h2 style="margin:0">${B.pelis ? '🍿' : '🎵'} Tu cartón</h2>${head}
+      ${B.line ? `<div class="muted">🎉 Línea: ${esc(P(B.line)?.name || '')}</div>` : '<div class="muted">Fila o columna = LÍNEA · Todas = BINGO · ¡Márcalas tú: no se marcan solas!</div>'}</div>
+    ${locked ? `<p class="center" style="color:#ff8a7e"><b>🙈 ¡Esa todavía no ${B.pelis ? 'había salido' : 'había sonado'}! Espera 5 segundos…</b></p>` : ''}
     <div class="bingo-card ${locked ? 'locked' : ''}">${my.card.map((id, i) => `<button class="bcell ${my.marks[i] ? 'on' : ''}" data-bmark="${i}"><span class="e">${SONG[id].emoji}</span><span class="t${/[^\s(]{11,}/.test(SONG[id].title) ? ' lw' : ''}">${esc(SONG[id].title)}</span>${SONG[id].artist ? `<small class="ar">${esc(SONG[id].artist)}</small>` : ''}${my.marks[i] ? '<span class="stamp">✔</span>' : ''}</button>`).join('')}</div>`;
 }
 
 function lobbyView() {
   const m = me();
   return `<div class="center stack" style="margin-top:6vh"><div class="me-av">${avatar(m, photos)}</div>
-    <h1>Hola, ${esc(m.name)}!</h1><p class="muted">Ja ets dins. Mira la tele 📺</p>
-    <button class="btn ghost" data-act="photo">📸 ${photos[m.id] ? 'Canviar la meva foto' : 'Fes-te una foto'}</button>
-    <div class="panel"><b>${S.players.length}</b> jugador${S.players.length === 1 ? '' : 's'}: ${S.players.map((p) => esc(p.name)).join(', ')}</div>
-    <button class="btn" data-act="start" ${S.players.length < ((S.mode || 'misteri') === 'misteri' ? 2 : 1) ? 'disabled' : ''}>🚀 Començar la partida</button>
-    <button class="btn ghost sm" data-act="leave" style="align-self:center">Canviar de personatge</button></div>
+    <h1>¡Hola, ${esc(m.name)}!</h1><p class="muted">Ya estás dentro. Mira la tele 📺</p>
+    <button class="btn ghost" data-act="photo">📸 ${photos[m.id] ? 'Cambiar mi foto' : 'Hazte una foto'}</button>
+    <div class="panel"><b>${S.players.length}</b> jugador${S.players.length === 1 ? '' : 'es'}: ${S.players.map((p) => esc(p.name)).join(', ')}</div>
+    ${S.teamMode === 'parelles' ? ((g) => `<div class="panel">👫 <b>Jugáis por parejas.</b> ${g && g.length > 1 ? `Tu pareja: <b>${g.filter((id) => id !== pid).map((id) => esc(P(id)?.name || '')).join(' y ')}</b>` : 'Todavía no tienes pareja: se hará al empezar.'}<br><small class="muted">La pareja la puedes cambiar desde la tele.</small></div>`)((S.pairs || []).find((x) => x.includes(pid))) : ''}
+    <button class="btn" data-act="start" ${S.players.length < ((S.mode || 'misteri') === 'misteri' ? 2 : 1) ? 'disabled' : ''}>🚀 Empezar la partida</button>
+    <button class="btn ghost sm" data-act="leave" style="align-self:center">Cambiar de personaje</button></div>
     ${(S.mode || 'misteri') === 'misteri' ? HOWTO : PARTY_INFO[S.mode] ? `<div class="panel howto"><h2>${PARTY_INFO[S.mode].emoji} ${esc(PARTY_INFO[S.mode].name)}</h2><p>${esc(PARTY_INFO[S.mode].desc)}</p></div>` : ''}`;
 }
-const HOWTO = `<div class="panel howto"><h2>📖 Com es juga</h2><ol>
-  <li>🕵️ Alguna cosa ha passat a la casa del poble. Cal descobrir <b>qui</b> ho ha fet, <b>on</b> (quina estança) i <b>amb què</b>. En Joan Anton ja ho sap… però no ho dirà!</li>
-  <li>🃏 Al mòbil tindràs unes <b>cartes secretes</b>. Les que tens tu <b>no</b> són la solució.</li>
-  <li>🎲 Al teu torn, tira el dau i tria cap a on vas per les escales i les plantes. Si entres en una estança, fes una <b>sospita</b>.</li>
-  <li>🤫 Si algú té una carta de la teva sospita, te l'ensenyarà en secret. Si et toca a tu, tria quina ensenyes.</li>
-  <li>📒 Ho tens tot apuntat a la <b>Llibreta</b>. Mira també l'<b>Historial</b>.</li>
-  <li>🎁 Caselles especials: sort, votacions, trivial, reflexos… guanya <b>pistes</b> per espiar cartes.</li>
-  <li>⚖️ Quan ho tinguis clar, <b>acusa</b>. Si l'encertes guanyes; si falles, quedes eliminat!</li>
+const HOWTO = `<div class="panel howto"><h2>📖 Cómo se juega</h2><ol>
+  <li>🕵️ Algo ha pasado en el piso de Úbeda. Hay que descubrir <b>quién</b> lo ha hecho, <b>dónde</b> (en qué habitación) y <b>con qué</b>. Coco ya lo sabe… ¡pero no lo dirá! 🐩</li>
+  <li>🃏 En el móvil tendrás unas <b>cartas secretas</b>. Las que tienes tú <b>no</b> son la solución.</li>
+  <li>🎲 En tu turno, tira el dado y elige hacia dónde vas por el piso. Si entras en una habitación, haz una <b>sospecha</b>.</li>
+  <li>🤫 Si alguien tiene una carta de tu sospecha, te la enseñará en secreto. Si te toca a ti, elige cuál enseñas.</li>
+  <li>📒 Lo tienes todo apuntado en la <b>Libreta</b>. Mira también el <b>Historial</b>.</li>
+  <li>🎁 Casillas especiales: suerte, votaciones, trivial, reflejos… gana <b>pistas</b> para espiar cartas.</li>
+  <li>⚖️ Cuando lo tengas claro, <b>acusa</b>. Si aciertas, ganas; si fallas, ¡quedas eliminado!</li>
 </ol></div>`;
 
 function introView() {
-  return `<h1>Les teves cartes secretes</h1>
-    <p>Aquestes cartes les tens <b>tu</b>, així que <b>NO</b> poden ser la solució. Ja estan ratllades a la teva llibreta 📒.</p>
+  return `<h1>Tus cartas secretas</h1>
+    <p>Estas cartas las tienes <b>tú</b>, así que <b>NO</b> pueden ser la solución. Ya están tachadas en tu libreta 📒.</p>
     <div class="hand">${S.me.hand.map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
-    <p class="muted center">🤫 Que no te les vegin!</p>
-    <p class="muted center">📺 Mireu la tele: quan acabi la història, començarà la partida.</p>
+    <p class="muted center">🤫 ¡Que no te las vean!</p>
+    <p class="muted center">📺 Mirad la tele: cuando acabe la historia, empezará la partida.</p>
     <div style="margin-top:16px">${HOWTO}</div>`;
 }
 
 function handView() {
-  return `<h2>🃏 Les meves cartes</h2><p class="muted">Si algú sospita d'una d'aquestes, li l'hauràs d'ensenyar.</p>
+  return `<h2>🃏 Mis cartas</h2><p class="muted">Si alguien sospecha de una de estas, se la tendrás que enseñar.</p>
     <div class="hand">${S.me.hand.map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>`;
 }
 
@@ -239,23 +246,23 @@ function pickGrid(kind, list, selKey) {
   return `<div class="pick">${list.map((c) => {
     const known = isKnown(c.id), mk = mark(c.id);
     const pl = S.players.find((p) => p.char === c.id);
-    const pic = kind === 'suspect' ? avatar(pl || c.id, photos) : kind === 'room' ? `<span class="rpic">${roomSVG(c.id)}</span>` : `<span class="e">${c.emoji}</span>`;
+    const pic = kind === 'suspect' ? avatar(pl ? { ...pl, mates: undefined } : c.id, photos) : kind === 'room' ? `<span class="rpic">${roomSVG(c.id)}</span>` : `<span class="e">${c.emoji}</span>`;
     return `<button class="pk k-${kind} ${ui.sel[selKey] === c.id ? 'sel' : ''} ${known || mk === '❌' ? 'known' : mk === '❓' ? 'maybe' : mk === '✅' ? 'yes' : ''}" data-sel="${selKey}" data-v="${c.id}">${pic}${esc(c.short || c.name)}</button>`;
   }).join('')}</div>`;
 }
 const roomHead = (room, title) => `<div class="room-head">${roomSVG(room)}<div class="rh-t"><h2>${title}</h2><small>${esc(CARD[room].desc || '')}</small></div></div>`;
 
 function gameView() {
-  const s = S, T = s.turn, m = me();
-  const myTurn = T.pid === pid;
+  const s = S, T = s.turn, m = seat();
+  const myTurn = T.pid === sid();
   const cur = P(T.pid);
   const room = roomOf(m.pos);
 
   // Em toca ensenyar una carta
-  if (T.step === 'refute' && T.refute.who === pid) {
+  if (T.step === 'refute' && T.refute.who === sid()) {
     const R = T.refute;
-    return `<div class="panel hot"><h2>🤫 Has d'ensenyar una carta a ${nm(R.by)}!</h2>
-      <p>${nm(R.by)} sospita: <b>${esc(sugText(R.sug))}</b></p><p>Tens ${R.matches.length === 1 ? 'aquesta carta' : 'aquestes cartes'}. Tria quina li ensenyes (només la veurà al seu mòbil):</p>
+    return `<div class="panel hot"><h2>🤫 ¡Tienes que enseñarle una carta a ${nm(R.by)}!</h2>
+      <p>${nm(R.by)} sospecha: <b>${esc(sugText(R.sug))}</b></p><p>Tienes ${R.matches.length === 1 ? 'esta carta' : 'estas cartas'}. Elige cuál le enseñas (solo la verá en su móvil):</p>
       <div class="hand">${R.matches.map((c) => cardHTML(c, { players: s.players, photos, attrs: `data-refute="${c}" role="button"` })).join('')}</div></div>`;
   }
   // Minijoc (tothom)
@@ -264,69 +271,70 @@ function gameView() {
   if (!myTurn) {
     let what = '';
     switch (T.step) {
-      case 'start': what = 'Està a punt de tirar el dau 🎲'; break;
-      case 'choose': what = `Ha tret un ${T.roll.v} i tria cap a on va`; break;
-      case 'suggest': what = 'Està pensant la seva sospita 🤔'; break;
-      case 'refute': what = `${nm(T.refute.who)} està triant quina carta ensenya 🤫`; break;
-      case 'accuse': what = '⚖️ Està fent una ACUSACIÓ!'; break;
-      case 'pickRoom': case 'pickPlayer': what = 'Està decidint…'; break;
-      case 'end': what = 'Està acabant el seu torn'; break;
+      case 'start': what = 'Está a punto de tirar el dado 🎲'; break;
+      case 'choose': what = `Ha sacado un ${T.roll.v} y elige hacia dónde va`; break;
+      case 'suggest': what = 'Está pensando su sospecha 🤔'; break;
+      case 'refute': what = `${nm(T.refute.who)} está eligiendo qué carta enseña 🤫`; break;
+      case 'accuse': what = '⚖️ ¡Está haciendo una ACUSACIÓN!'; break;
+      case 'pickRoom': case 'pickPlayer': what = 'Está decidiendo…'; break;
+      case 'end': what = 'Está acabando su turno'; break;
     }
-    return `<div class="panel center"><div class="me-av">${avatar(cur, photos)}</div><h2>Torn de ${esc(cur.name)}</h2><p class="muted">${what}</p></div>
-      ${m.out ? "<div class=\"panel\">❌ T'has equivocat en l'acusació: ja no pots guanyar, però continues ensenyant cartes quan te les demanin.</div>" : ''}
-      <p class="muted center">Mira la tele 📺 · Apunta el que descobreixis a la 📒 Llibreta</p>`;
+    return `<div class="panel center"><div class="me-av">${avatar(cur, photos)}</div><h2>Turno de ${esc(cur.name)}</h2><p class="muted">${what}</p></div>
+      ${m.out ? '<div class="panel">❌ Te has equivocado en la acusación: ya no puedes ganar, pero sigues enseñando cartas cuando te las pidan.</div>' : ''}
+      <p class="muted center">Mira la tele 📺 · Apunta lo que descubras en la 📒 Libreta</p>`;
   }
 
   // ---- el meu torn ----
   if (ui.mode === 'pista') {
-    const others = s.players.filter((p) => p.id !== pid && p.handCount > 0);
-    return `<h2>🔍 Fer servir una pista</h2><p>Tria a qui vols espiar. Veuràs en secret una de les seves cartes (si pot ser, una que no hagis vist).</p>
-      <div class="stack">${others.map((p) => `<button class="btn ghost dir-btn" data-pista="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${p.handCount} cartes</small></span></button>`).join('')}
-      <button class="btn ghost" data-act="cancelMode">Tornar</button></div>`;
+    const others = s.players.filter((p) => !p.partnerOf && p.id !== sid() && p.handCount > 0);
+    return `<h2>🔍 Usar una pista</h2><p>Elige a quién quieres espiar. Verás en secreto una de sus cartas (si puede ser, una que no hayas visto).</p>
+      <div class="stack">${others.map((p) => `<button class="btn ghost dir-btn" data-pista="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${p.handCount} cartas</small></span></button>`).join('')}
+      <button class="btn ghost" data-act="cancelMode">Volver</button></div>`;
   }
   if (T.step === 'accuse') {
     const ok = ui.sel.as && ui.sel.ai && ui.sel.ar;
-    return `<div class="panel hot"><h2>⚖️ Acusació final</h2><p>Si l'encertes, <b>guanyes!</b> Si falles, quedes eliminat. Pensa-t'ho bé…</p></div>
-      <h3>Qui?</h3>${pickGrid('suspect', SUSPECTS, 'as')}
-      <h3>On?</h3>${pickGrid('room', ROOMS, 'ar')}
-      <h3>Amb què?</h3>${pickGrid('item', ITEMS, 'ai')}
-      <div class="stack" style="margin-top:16px"><button class="btn red" data-act="accuse" ${ok ? '' : 'disabled'}>⚖️ Acuso!</button>
-      <button class="btn ghost" data-act="accuseCancel">Millor no, tornar</button></div>`;
+    return `<div class="panel hot"><h2>⚖️ Acusación final</h2><p>Si aciertas, <b>¡ganas!</b> Si fallas, quedas eliminado. Piénsatelo bien…</p></div>
+      <h3>¿Quién?</h3>${pickGrid('suspect', SUSPECTS, 'as')}
+      <h3>¿Dónde?</h3>${pickGrid('room', ROOMS, 'ar')}
+      <h3>¿Con qué?</h3>${pickGrid('item', ITEMS, 'ai')}
+      <div class="stack" style="margin-top:16px"><button class="btn red" data-act="accuse" ${ok ? '' : 'disabled'}>⚖️ ¡Acuso!</button>
+      <button class="btn ghost" data-act="accuseCancel">Mejor no, volver</button></div>`;
   }
 
   const extra = () => `<div class="row" style="margin-top:12px">
-      ${!T.usedPista && m.pistas > 0 ? `<button class="btn ghost" data-act="pistaMode">🔍 Fer servir una pista (${m.pistas})</button>` : ''}
+      ${!T.usedPista && m.pistas > 0 ? `<button class="btn ghost" data-act="pistaMode">🔍 Usar una pista (${m.pistas})</button>` : ''}
       ${!m.out ? '<button class="btn ghost" data-act="accuseOpen">⚖️ Acusar</button>' : ''}</div>`;
 
   switch (T.step) {
     case 'start': {
       const passTo = room && PASSAGE_POS[m.pos] !== undefined ? roomOf(PASSAGE_POS[m.pos]) : null;
-      return `${room ? roomHead(room, `Ets ${esc(CARD[room].a)}`) : ''}<div class="panel center"><h2>🎲 Et toca!</h2>
-        ${m.summoned && room ? `<p>T'han portat ${esc(CARD[room].a)}. Pots sospitar aquí sense tirar el dau.</p>` : ''}</div>
-        <div class="stack"><button class="btn" data-act="roll">🎲 Tirar el dau</button>
-        ${m.summoned && room ? `<button class="btn green" data-act="suggestHere">💭 Sospitar aquí (${esc(CARD[room].short)})</button>` : ''}
-        ${passTo ? `<button class="btn ghost" data-act="passage">🚪 Drecera secreta ${esc(CARD[passTo].a.replace(/^a /, 'a ').replace(/^al /, 'al '))}</button>` : ''}</div>${extra()}`;
+      return `${room ? roomHead(room, `Estás ${esc(CARD[room].a)}`) : ''}<div class="panel center"><h2>🎲 ¡Te toca!</h2>
+        ${m.summoned && room ? `<p>Te han llevado ${esc(toRoom(CARD[room].a))}. Puedes sospechar aquí sin tirar el dado.</p>` : ''}
+        ${m.mates?.length ? '<p class="muted">👫 Jugáis en pareja: decididlo juntos, cualquiera de los dos móviles puede jugar.</p>' : ''}</div>
+        <div class="stack"><button class="btn" data-act="roll">🎲 Tirar el dado</button>
+        ${m.summoned && room ? `<button class="btn green" data-act="suggestHere">💭 Sospechar aquí (${esc(CARD[room].short)})</button>` : ''}
+        ${passTo ? `<button class="btn ghost" data-act="passage">🚪 Atajo secreto ${esc(toRoom(CARD[passTo].a))}</button>` : ''}</div>${extra()}`;
     }
     case 'choose':
-      return `<div class="panel center"><div class="big-emoji">🎲</div><h2>Has tret un ${T.roll.v}!</h2><p class="muted">Cap a on vas?</p></div>
+      return `<div class="panel center"><div class="big-emoji">🎲</div><h2>¡Has sacado un ${T.roll.v}!</h2><p class="muted">¿Hacia dónde vas?</p></div>
         <div class="stack">${T.options.map((o, i) => { const L = spaceLabel(s.board, o.to); const r = roomOf(o.to); return `<button class="btn ${r ? 'green' : 'ghost'} dir-btn" data-choose="${i}"><span class="e">${o.dir === 'cw' ? '➡️' : '⬅️'}</span>${r ? `<span class="rpic">${roomSVG(r)}</span>` : `<span class="e">${L.emoji}</span>`}<span>${esc(L.label)}<small>${esc(L.desc || '')}</small></span></button>`; }).join('')}</div>`;
     case 'suggest': {
       const ok = ui.sel.ss && ui.sel.si;
-      return `${roomHead(room, `💭 Ets ${esc(CARD[room].a)}`)}<p class="muted">Fes la teva sospita: els altres t'hauran d'ensenyar una carta si en tenen.</p>
-        <h3>Qui ho ha fet?</h3>${pickGrid('suspect', SUSPECTS, 'ss')}
-        <h3>Amb què?</h3>${pickGrid('item', ITEMS, 'si')}
-        <div class="stack" style="margin-top:16px"><button class="btn green" data-act="suggest" ${ok ? '' : 'disabled'}>💭 ${ok ? `Sospito de ${esc(CARD[ui.sel.ss].short)} ${esc(CARD[ui.sel.si].amb)}` : 'Tria qui i amb què'}</button>
-        <button class="btn ghost sm" data-act="skipSuggest" style="align-self:center">Aquesta vegada no sospito</button></div>`;
+      return `${roomHead(room, `💭 Estás ${esc(CARD[room].a)}`)}<p class="muted">Haz tu sospecha: los demás te tendrán que enseñar una carta si tienen alguna.</p>
+        <h3>¿Quién lo ha hecho?</h3>${pickGrid('suspect', SUSPECTS, 'ss')}
+        <h3>¿Con qué?</h3>${pickGrid('item', ITEMS, 'si')}
+        <div class="stack" style="margin-top:16px"><button class="btn green" data-act="suggest" ${ok ? '' : 'disabled'}>💭 ${ok ? `Sospecho de ${esc(CARD[ui.sel.ss].short)} ${esc(CARD[ui.sel.si].amb)}` : 'Elige quién y con qué'}</button>
+        <button class="btn ghost sm" data-act="skipSuggest" style="align-self:center">Esta vez no sospecho</button></div>`;
     }
     case 'refute':
-      return `<div class="panel center"><h2>⏳ Esperant…</h2><p>${nm(T.refute.who)} està triant quina carta t'ensenya 🤫</p></div>`;
+      return `<div class="panel center"><h2>⏳ Esperando…</h2><p>${nm(T.refute.who)} está eligiendo qué carta te enseña 🤫</p></div>`;
     case 'pickRoom':
-      return `<h2>🚗 A quina estança vols anar?</h2>${pickGrid('room', ROOMS, 'pr')}<div style="margin-top:14px"><button class="btn green" data-act="pickRoom" ${ui.sel.pr ? '' : 'disabled'}>Anar-hi</button></div>`;
+      return `<h2>🚗 ¿A qué habitación quieres ir?</h2>${pickGrid('room', ROOMS, 'pr')}<div style="margin-top:14px"><button class="btn green" data-act="pickRoom" ${ui.sel.pr ? '' : 'disabled'}>Ir allí</button></div>`;
     case 'pickPlayer':
-      return `<h2>🔀 Amb qui et canvies de lloc?</h2><div class="stack">${s.players.filter((p) => p.id !== pid).map((p) => `<button class="btn ghost dir-btn" data-swap="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${esc(spaceLabel(s.board, p.pos).label)}</small></span></button>`).join('')}</div>`;
+      return `<h2>🔀 ¿Con quién te cambias de sitio?</h2><div class="stack">${s.players.filter((p) => !p.partnerOf && p.id !== sid()).map((p) => `<button class="btn ghost dir-btn" data-swap="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${esc(spaceLabel(s.board, p.pos).label)}</small></span></button>`).join('')}</div>`;
     case 'end':
-      return `<div class="panel center"><h2>✅ Res més?</h2><p class="muted">Pots fer servir una pista, acusar o passar el torn.</p></div>
-        <div class="stack"><button class="btn green" data-act="endTurn">👉 Acabar el meu torn</button></div>${extra()}`;
+      return `<div class="panel center"><h2>✅ ¿Nada más?</h2><p class="muted">Puedes usar una pista, acusar o pasar el turno.</p></div>
+        <div class="stack"><button class="btn green" data-act="endTurn">👉 Acabar mi turno</button></div>${extra()}`;
   }
   return '';
 }
@@ -335,25 +343,25 @@ function miniView(M) {
   const end = M.endsAt ? `<p class="center muted">⏱️ <b class="cd" data-end="${M.endsAt}"></b> s</p>` : '';
   const mine = S.me.miniAnswer;
   if (M.kind === 'vote') {
-    return `<div class="panel"><h3 style="margin-top:0">🗳️ Votació familiar</h3><h2>${esc(M.q)}</h2>${end}</div>
-      <div class="pick">${SUSPECTS.map((c) => { const pl = S.players.find((p) => p.char === c.id); return `<button class="pk ${mine === c.id ? 'sel' : ''}" data-vote="${c.id}">${avatar(pl || c.id, photos)}${esc(c.short)}</button>`; }).join('')}</div>
-      <p class="muted center">${mine ? '✅ Vot enviat (el pots canviar)' : 'Toca qui triïs'}</p>`;
+    return `<div class="panel"><h3 style="margin-top:0">🗳️ Votación familiar</h3><h2>${esc(M.q)}</h2>${end}</div>
+      <div class="pick">${SUSPECTS.map((c) => { const pl = S.players.find((p) => p.char === c.id); return `<button class="pk ${mine === c.id ? 'sel' : ''}" data-vote="${c.id}">${avatar(pl ? { ...pl, mates: undefined } : c.id, photos)}${esc(c.short)}</button>`; }).join('')}</div>
+      <p class="muted center">${mine ? '✅ Voto enviado (lo puedes cambiar)' : 'Toca a quien elijas'}</p>`;
   }
   if (M.kind === 'trivia') {
-    return `<div class="panel"><h3 style="margin-top:0">❓ Trivial · el més ràpid guanya!</h3><h2>${esc(M.q)}</h2>${end}</div>
+    return `<div class="panel"><h3 style="margin-top:0">❓ Trivial · ¡el más rápido gana!</h3><h2>${esc(M.q)}</h2>${end}</div>
       <div class="stack">${M.opts.map((o, i) => `<button class="btn ${mine === i ? '' : 'ghost'} ans" data-trivia="${i}" ${mine !== undefined ? 'disabled' : ''}><span class="k">${'ABCD'[i]}</span>${esc(o)}</button>`).join('')}</div>
-      ${mine !== undefined ? '<p class="center muted">✅ Resposta enviada. Mira la tele!</p>' : ''}`;
+      ${mine !== undefined ? '<p class="center muted">✅ Respuesta enviada. ¡Mira la tele!</p>' : ''}`;
   }
   if (M.kind === 'number') {
-    if (mine !== undefined) return `<div class="panel center"><h3 style="margin-top:0">🔢 Més a prop</h3><h2>${esc(M.q)}</h2><p>Has dit: <b>${Number(mine).toLocaleString('ca')}</b></p><p class="muted">✅ Mira la tele!</p>${end}</div>`;
-    return `<div class="panel"><h3 style="margin-top:0">🔢 Més a prop · qui s'acosti més guanya</h3><h2>${esc(M.q)}</h2>${end}</div>
-      <div class="stack"><input id="numIn" class="num-in" type="number" inputmode="decimal" placeholder="Escriu un número" value="${esc(ui.num)}">
+    if (mine !== undefined) return `<div class="panel center"><h3 style="margin-top:0">🔢 Más cerca</h3><h2>${esc(M.q)}</h2><p>Has dicho: <b>${Number(mine).toLocaleString('es')}</b></p><p class="muted">✅ ¡Mira la tele!</p>${end}</div>`;
+    return `<div class="panel"><h3 style="margin-top:0">🔢 Más cerca · gana quien más se acerque</h3><h2>${esc(M.q)}</h2>${end}</div>
+      <div class="stack"><input id="numIn" class="num-in" type="number" inputmode="decimal" placeholder="Escribe un número" value="${esc(ui.num)}">
       <button class="btn green" data-act="number">Enviar</button></div>`;
   }
   if (M.kind === 'reflex') {
-    if (M.early?.[pid]) return `<div class="panel center"><div class="big-emoji">🙈</div><h2>T'has avançat!</h2><p class="muted">Aquesta vegada quedes fora</p></div>`;
-    return `<div class="center"><h2>${M.go ? 'ARA!! PREM!' : '⚡ Espera el verd…'}</h2></div>
-      <button class="tapbtn ${M.go ? 'go' : ''}" data-act="tap">${M.go ? 'PREM!' : 'Espera…'}</button>`;
+    if (M.early?.[sid()]) return `<div class="panel center"><div class="big-emoji">🙈</div><h2>¡Te has adelantado!</h2><p class="muted">Esta vez te quedas fuera</p></div>`;
+    return `<div class="center"><h2>${M.go ? '¡¡YA!! ¡PULSA!' : '⚡ Espera al verde…'}</h2></div>
+      <button class="tapbtn ${M.go ? 'go' : ''}" data-act="tap">${M.go ? '¡PULSA!' : 'Espera…'}</button>`;
   }
   return '';
 }
@@ -361,40 +369,40 @@ function miniView(M) {
 function notesView() {
   const sec = (title, list) => {
     const left = list.filter((c) => !isKnown(c.id) && mark(c.id) !== '❌').length;
-    return `<div class="sec-h"><h3>${title}</h3><span>${left} possible${left === 1 ? '' : 's'}</span></div>${list.map((c) => {
+    return `<div class="sec-h"><h3>${title}</h3><span>${left} posible${left === 1 ? '' : 's'}</span></div>${list.map((c) => {
       const inHand = S.me.hand.includes(c.id), seenFrom = S.me.seen[c.id];
       const known = inHand || seenFrom;
       const mk = mark(c.id);
       return `<div class="note ${known || mk === '❌' ? 'known' : ''}">${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
-        ${known ? `<div class="s">${inHand ? "🃏 La tens tu" : `👁️ Te l'ha ensenyat ${nm(seenFrom)}`}</div>` : ''}</div>
+        ${known ? `<div class="s">${inHand ? '🃏 La tienes tú' : `👁️ Te la ha enseñado ${nm(seenFrom)}`}</div>` : ''}</div>
         ${known ? '<span class="tagm">✗ descartada</span>' : `<button class="mk" data-mark="${c.id}">${mk || '·'}</button>`}</div>`;
     }).join('')}`;
   };
-  return `<h2>📒 La meva llibreta de detectiu</h2><p class="muted">El que saps segur es ratlla sol. Toca el botó per apuntar: ❌ descartat · ❓ dubtós · ✅ crec que és!</p>
-    ${sec('Qui?', SUSPECTS)}${sec('On?', ROOMS)}${sec('Amb què?', ITEMS)}`;
+  return `<h2>📒 Mi libreta de detective</h2><p class="muted">Lo que sabes seguro se tacha solo. Toca el botón para apuntar: ❌ descartado · ❓ dudoso · ✅ ¡creo que es!</p>
+    ${sec('¿Quién?', SUSPECTS)}${sec('¿Dónde?', ROOMS)}${sec('¿Con qué?', ITEMS)}`;
 }
 
 function historyView() {
   const H = S.history.slice().reverse();
   const spied = S.me.priv.filter((r) => r.why !== 'refute');
-  const spiedHTML = spied.length ? `<h3>🔍 Coses que has espiat</h3>${spied.slice().reverse().map((r) => `<div class="hist">${CARD[r.card].emoji} <b>${esc(CARD[r.card].name)}</b> — la té ${nm(r.from)}</div>`).join('')}` : '';
-  if (!H.length) return `<h2>📜 Historial</h2><p class="muted">Encara no hi ha hagut cap sospita.</p>${spiedHTML}`;
-  return `<h2>📜 Historial de sospites</h2><p class="muted">Fixa't en qui ensenya cartes i qui no: dona moltes pistes!</p>${H.map((h) => {
-    const mineReveal = h.by === pid && h.shownBy ? S.me.priv.find((r) => r.why === 'refute' && r.from === h.shownBy && [h.suspect, h.item, h.room].includes(r.card)) : null;
-    return `<div class="hist"><b>${nm(h.by)}</b> va sospitar: ${esc(CARD[h.suspect].short)} · ${CARD[h.room].emoji} ${esc(CARD[h.room].short)} · ${CARD[h.item].emoji} ${esc(CARD[h.item].short)}
-      <div class="r">${h.passed.length ? `No en tenien cap: ${h.passed.map(nm).join(', ')}. ` : ''}${h.shownBy ? `🤫 <b>${nm(h.shownBy)}</b> va ensenyar una carta.` : '😱 Ningú no va ensenyar res!'}
-      ${mineReveal ? `<span class="mine">T'ha ensenyat: ${esc(CARD[mineReveal.card].name)}</span>` : ''}</div></div>`;
+  const spiedHTML = spied.length ? `<h3>🔍 Cosas que has espiado</h3>${spied.slice().reverse().map((r) => `<div class="hist">${CARD[r.card].emoji} <b>${esc(CARD[r.card].name)}</b> — la tiene ${nm(r.from)}</div>`).join('')}` : '';
+  if (!H.length) return `<h2>📜 Historial</h2><p class="muted">Todavía no ha habido ninguna sospecha.</p>${spiedHTML}`;
+  return `<h2>📜 Historial de sospechas</h2><p class="muted">Fíjate en quién enseña cartas y quién no: ¡da muchas pistas!</p>${H.map((h) => {
+    const mineReveal = h.by === sid() && h.shownBy ? S.me.priv.find((r) => r.why === 'refute' && r.from === h.shownBy && [h.suspect, h.item, h.room].includes(r.card)) : null;
+    return `<div class="hist"><b>${nm(h.by)}</b> sospechó: ${esc(CARD[h.suspect].short)} · ${CARD[h.room].emoji} ${esc(CARD[h.room].short)} · ${CARD[h.item].emoji} ${esc(CARD[h.item].short)}
+      <div class="r">${h.passed.length ? `No tenían ninguna: ${h.passed.map(nm).join(', ')}. ` : ''}${h.shownBy ? `🤫 <b>${nm(h.shownBy)}</b> enseñó una carta.` : '😱 ¡Nadie enseñó nada!'}
+      ${mineReveal ? `<span class="mine">Te ha enseñado: ${esc(CARD[mineReveal.card].name)}</span>` : ''}</div></div>`;
   }).join('')}${spiedHTML}`;
 }
 
 function overView() {
   const s = S, w = s.winner && P(s.winner), sol = s.solution;
   return `<div class="center stack" style="margin-top:4vh">
-    <div class="big-emoji">${s.winner === pid ? '🏆' : w ? '👑' : '🤷'}</div>
-    <h1>${s.winner === pid ? 'Has guanyat!' : w ? `Ha guanyat ${esc(w.name)}!` : "Ningú no ho ha resolt"}</h1>
-    <p>Ho va fer <b>${esc(sugText(sol))}</b>.</p>
+    <div class="big-emoji">${s.winner === sid() ? '🏆' : w ? '👑' : '🤷'}</div>
+    <h1>${s.winner === sid() ? '¡Has ganado!' : w ? `¡${gan(w)} ganado ${esc(w.name)}!` : 'Nadie lo ha resuelto'}</h1>
+    <p>Lo hizo <b>${esc(sugText(sol))}</b>.</p>
     <div class="cards-row">${[sol.suspect, sol.room, sol.item].map((c) => cardHTML(c, { players: s.players, photos })).join('')}</div>
-    <button class="btn" data-act="restart">🔁 Jugar una altra partida</button></div>`;
+    <button class="btn" data-act="restart">🔁 Jugar otra partida</button></div>`;
 }
 
 // ---------------- finestra de revelació ----------------
@@ -404,15 +412,15 @@ function renderModal() {
   let h;
   if (r.why === 'wrong') {
     const sol = r.solution;
-    h = `<div class="big-emoji">❌</div><h1>T'has equivocat!</h1><p>En secret, la solució és:</p>
+    h = `<div class="big-emoji">❌</div><h1>¡Te has equivocado!</h1><p>En secreto, la solución es:</p>
       <div class="cards-row">${[sol.suspect, sol.room, sol.item].map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
-      <p class="muted">No diguis res! Continues jugant per ensenyar cartes quan te les demanin.</p>`;
+      <p class="muted">¡No digas nada! Sigues jugando para enseñar cartas cuando te las pidan.</p>`;
   } else {
-    const why = { refute: `${nm(r.from)} t'ensenya en secret…`, pista: `Has espiat ${nm(r.from)} i té…`, imac: `En Joan Anton t'ensenya a l'iMac que ${nm(r.from)} té…`, xafarderia: `Xafarderia: ${nm(r.from)} té…` }[r.why] || '';
-    h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ja ho he apuntat a la teva llibreta 📒</p>`;
+    const why = { refute: `${nm(r.from)} te enseña en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, imac: `🐩 Coco ha olfateado que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
+    h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ya lo he apuntado en tu libreta 📒</p>`;
   }
   const box = $('#modalBox');
-  const html = h + '<button class="btn" id="ackBtn">Entesos</button>';
+  const html = h + '<button class="btn" id="ackBtn">Entendido</button>';
   if (box._h !== html) { box.innerHTML = html; box._h = html; vib(120); }
   $('#modal').classList.remove('hidden');
   $('#ackBtn').onclick = () => {
@@ -471,13 +479,13 @@ function bind() {
         if (pendingPhoto) setTimeout(() => { net.send({ t: 'photo', data: pendingPhoto }); pendingPhoto = null; }, 500);
         return;
       case 'guest': ui.guest = true; lastKey = ''; render(S); return setTimeout(() => $('#gname')?.focus(), 50);
-      case 'joinGuest': { const n = ($('#gname')?.value || '').trim(); if (!n) return toast('Escriu el teu nom'); return act('joinGuest', { name: n }); }
+      case 'joinGuest': { const n = ($('#gname')?.value || '').trim(); if (!n) return toast('Escribe tu nombre'); return act('joinGuest', { name: n }); }
       case 'leave': ui.chosen = null; return act('leave');
       case 'pistaMode': ui.mode = 'pista'; lastKey = ''; return render(S);
       case 'cancelMode': ui.mode = null; lastKey = ''; return render(S);
       case 'suggest': return act('suggest', { suspect: ui.sel.ss, item: ui.sel.si });
       case 'accuse':
-        if (!confirm(`Segur? Acuses ${CARD[ui.sel.as].art}, ${CARD[ui.sel.ar].a}, ${CARD[ui.sel.ai].amb}`)) return;
+        if (!confirm(`¿Seguro? Acusas ${('a ' + CARD[ui.sel.as].art).replace(/^a el /, 'al ')}, ${CARD[ui.sel.ar].a}, ${CARD[ui.sel.ai].amb}`)) return;
         return act('accuse', { suspect: ui.sel.as, item: ui.sel.ai, room: ui.sel.ar });
       case 'accuseOpen': ui.sel = {}; return act('accuseOpen');
       case 'pickRoom': return act('pickRoom', { room: ui.sel.pr });
@@ -489,7 +497,7 @@ function bind() {
 }
 function sendNumber() {
   const v = String($('#numIn')?.value ?? ui.num).replace(',', '.').trim();
-  if (v === '' || !Number.isFinite(Number(v))) return toast('Escriu un número');
+  if (v === '' || !Number.isFinite(Number(v))) return toast('Escribe un número');
   act('number', { v: Number(v) }); vib(30);
 }
 

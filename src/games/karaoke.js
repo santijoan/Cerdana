@@ -22,7 +22,7 @@ function options(G, avoid = []) {
   if (pool.length < 4) pool = KSONGS.filter((v) => !G.used.includes(v.id));
   if (pool.length < 4) pool = [...KSONGS];
   const out = [];
-  for (const lang of shuffle(['ca', 'es', 'en'])) {
+  for (const lang of shuffle(['es', 'es', 'en'])) {
     const l = pool.filter((v) => v.lang === lang && !out.includes(v.id));
     if (l.length) out.push(pick1(l).id);
   }
@@ -135,18 +135,18 @@ function advance(st, now) {
 
 export function act(st, me, team, msg, now) {
   const G = st.party, S = G.step;
-  if (st.phase !== 'party') return err('El joc ja ha acabat');
+  if (st.phase !== 'party') return err('El juego ya ha terminado');
   const mine = team && S.team === team.id;
   switch (msg.op) {
     case 'pick': {
       if (S.k !== 'choose') return ok(); // ja s'ha triat (doble toc o la parella)
-      if (!mine) return err('No us toca triar');
-      if (!S.opts.includes(msg.song)) return err('Aquesta cançó no és a la llista');
+      if (!mine) return err('No os toca elegir');
+      if (!S.opts.includes(msg.song)) return err('Esa canción no está en la lista');
       choose(st, msg.song, false, now);
       return ok();
     }
     case 'reroll': {
-      if (S.k !== 'choose' || !mine) return err('Ara no es pot');
+      if (S.k !== 'choose' || !mine) return err('Ahora no se puede');
       if (S.rerolled) return ok();
       S.opts = options(G, S.opts);
       S.rerolled = true;
@@ -156,16 +156,16 @@ export function act(st, me, team, msg, now) {
     }
     case 'done': {
       if (S.k !== 'sing') return ok();
-      if (!mine) return err('No esteu cantant');
+      if (!mine) return err('No estáis cantando');
       endSing(st, now);
       return ok();
     }
     case 'vote': {
-      if (S.k !== 'vote') return err("Ara no es vota");
-      if (mine) return err('No us podeu votar a vosaltres mateixos 😉');
-      if (!S.voters.includes(me.id)) return err('No pots votar');
+      if (S.k !== 'vote') return err("Ahora no se vota");
+      if (mine) return err('No os podéis votar a vosotros mismos 😉');
+      if (!S.voters.includes(me.id)) return err('No puedes votar');
       const n = Math.round(Number(msg.n));
-      if (!(n >= 1 && n <= 5)) return err('Vot no vàlid');
+      if (!(n >= 1 && n <= 5)) return err('Voto no válido');
       G.votes[me.id + '#'] = n;
       checkEarly(st, now);
       return ok();
@@ -188,7 +188,7 @@ export function tvAct(st, msg, now) {
   if (msg.op === 'left') {
     if (S.k !== 'sing' || msg.id !== S.id) return ok();
     const left = Number(msg.ms);
-    if (!(left > 0 && left < 3600000)) return err('Durada no vàlida');
+    if (!(left > 0 && left < 3600000)) return err('Duración no válida');
     S.endsAt = Math.round(Math.min(S.startAt + KK.SING_MS, Math.max(now + 3000, now + left + 1500)));
     st.timer = { at: S.endsAt, kind: 'party' };
     return ok();

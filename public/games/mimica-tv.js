@@ -15,7 +15,7 @@ const RES = { ok: '✅', pass: '⏭️', time: '⏰' };
 function shell() {
   return `<div class="mmt">
     <div class="mmt-main">
-      <div class="mmt-head"><span class="mmt-kick" id="mmtKick"></span><button class="btn ghost mmt-skip" id="mmtSkip">⏭️ Saltar torn</button></div>
+      <div class="mmt-head"><span class="mmt-kick" id="mmtKick"></span><button class="btn ghost mmt-skip" id="mmtSkip">⏭️ Saltar turno</button></div>
       <div class="mmt-stage" id="mmtStage"></div>
     </div>
     <aside class="mmt-side"><div class="mmt-side-t title-font">🏆 Marcador</div><div id="mmtScore" class="mmt-score"></div></aside>
@@ -26,9 +26,9 @@ function guessLine(s, ctx, T) {
   const G = s.party, tm = ctx.team(T.team);
   if (G.teamMode === 'parelles') {
     const mates = tm.pids.filter((id) => id !== T.actor);
-    return `${mates.length > 1 ? 'Endevinen' : 'Endevina'} ${mates.map((id) => `${av(ctx, id, 'mmt-mini')}<b>${nm(ctx, id)}</b>`).join(' i ')}`;
+    return `${mates.length > 1 ? 'Adivinan' : 'Adivina'} ${mates.map((id) => `${av(ctx, id, 'mmt-mini')}<b>${nm(ctx, id)}</b>`).join(' y ')}`;
   }
-  return '🗣️ Tothom pot endevinar: crideu la resposta!';
+  return '🗣️ Todos pueden adivinar: ¡gritad la respuesta!';
 }
 
 // ---------- etapes ----------
@@ -37,33 +37,33 @@ function introHTML(s, ctx) {
   return `<div class="mmt-intro">
     <div class="mmt-logo">🤫</div><h1 class="title-font">Mímica</h1>
     <div class="mmt-rules">
-      <div><span>📱</span><p>Qui fa mímica veu la paraula al <b>seu mòbil</b>. Ningú més la veu!</p></div>
-      <div><span>🤐</span><p>Prohibit parlar o fer sorolls: només gestos! <b>60 segons</b> per fer-ne endevinar tantes com pugueu.</p></div>
-      <div><span>${solo ? '🙋' : '👫'}</span><p>${solo ? 'Endevina qualsevol: <b>+1</b> per a qui l’encerta i <b>+1</b> per a qui fa la mímica.' : 'Només endevina <b>la teva parella</b>: cada encert, <b>+1</b> per a l’equip.'}</p></div>
-      <div><span>⏭️</span><p>Si una és massa difícil, es pot <b>passar</b> (3 cops per torn).</p></div>
+      <div><span>📱</span><p>Quien hace mímica ve la palabra en <b>su móvil</b>. ¡Nadie más la ve!</p></div>
+      <div><span>🤐</span><p>Prohibido hablar o hacer ruidos: ¡solo gestos! <b>60 segundos</b> para hacer adivinar todas las que podáis.</p></div>
+      <div><span>${solo ? '🙋' : '👫'}</span><p>${solo ? 'Adivina cualquiera: <b>+1</b> para quien la acierta y <b>+1</b> para quien hace la mímica.' : 'Solo adivina <b>tu pareja</b>: cada acierto, <b>+1</b> para el equipo.'}</p></div>
+      <div><span>⏭️</span><p>Si una es demasiado difícil, se puede <b>pasar</b> (3 veces por turno).</p></div>
     </div>
-    <div class="mmt-first">${nx ? `Comença ${av(ctx, nx.actor, 'mmt-mid')}<b>${nm(ctx, nx.actor)}</b>` : ''} · <span id="mmtIntroCd"></span></div>
+    <div class="mmt-first">${nx ? `Empieza ${av(ctx, nx.actor, 'mmt-mid')}<b>${nm(ctx, nx.actor)}</b>` : ''} · <span id="mmtIntroCd"></span></div>
   </div>`;
 }
 
 function readyHTML(s, ctx) {
   const T = s.party.turn, tm = ctx.team(T.team);
   return `<div class="mmt-ready" style="--tc:${tm.color}">
-    <div class="mmt-ready-l">${av(ctx, T.actor, 'mmt-huge')}<div class="mmt-who"><b>${nm(ctx, T.actor)}</b> fa mímica</div>${s.party.teamMode === 'parelles' ? ctx.teamChip(tm) : ''}<div class="mmt-guess">${guessLine(s, ctx, T)}</div></div>
-    <div class="mmt-ready-r"><div class="mmt-prep title-font">Preparats…</div><div class="mmt-big" id="mmtReadyN"></div><div class="mmt-hush">🤐 Recordeu: sense parlar!</div></div>
+    <div class="mmt-ready-l">${av(ctx, T.actor, 'mmt-huge')}<div class="mmt-who"><b>${nm(ctx, T.actor)}</b> hace mímica</div>${s.party.teamMode === 'parelles' ? ctx.teamChip(tm) : ''}<div class="mmt-guess">${guessLine(s, ctx, T)}</div></div>
+    <div class="mmt-ready-r"><div class="mmt-prep title-font">Preparados…</div><div class="mmt-big" id="mmtReadyN"></div><div class="mmt-hush">🤐 Recordad: ¡sin hablar!</div></div>
   </div>`;
 }
 
 function playHTML(s, ctx) {
   const T = s.party.turn, tm = ctx.team(T.team);
   return `<div class="mmt-play" style="--tc:${tm.color}">
-    <div class="mmt-actor">${av(ctx, T.actor, 'mmt-huge')}<div class="mmt-who"><b>${nm(ctx, T.actor)}</b> fa mímica 🤫</div>${s.party.teamMode === 'parelles' ? ctx.teamChip(tm) : ''}<div class="mmt-guess">${guessLine(s, ctx, T)}</div></div>
+    <div class="mmt-actor">${av(ctx, T.actor, 'mmt-huge')}<div class="mmt-who"><b>${nm(ctx, T.actor)}</b> hace mímica 🤫</div>${s.party.teamMode === 'parelles' ? ctx.teamChip(tm) : ''}<div class="mmt-guess">${guessLine(s, ctx, T)}</div></div>
     <div class="mmt-center">
       <div class="mmt-clock" id="mmtClock"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" class="bg"/><circle cx="50" cy="50" r="45" class="fg" id="mmtRing"/></svg><b id="mmtSec"></b></div>
       <div class="mmt-cat" id="mmtCat"></div>
     </div>
     <div class="mmt-stats">
-      <div class="mmt-hits"><small>Encerts</small><b id="mmtHits">0</b></div>
+      <div class="mmt-hits"><small>Aciertos</small><b id="mmtHits">0</b></div>
       <div class="mmt-pass" id="mmtPass"></div>
       <div class="mmt-pop" id="mmtPop"></div>
     </div>
@@ -78,23 +78,23 @@ function wordCard(w, ctx, k) {
 function recapHTML(s, ctx) {
   const G = s.party, T = G.turn, tm = ctx.team(T.team), nx = G.next;
   const last = !nx;
-  const nextLine = last ? '🏁 Era l’últim torn!' : `Ara toca a ${av(ctx, nx.actor, 'mmt-mid')}<b>${nm(ctx, nx.actor)}</b> · prepara’t! <span id="mmtNextCd"></span>`;
+  const nextLine = last ? '🏁 ¡Era el último turno!' : `Ahora le toca a ${av(ctx, nx.actor, 'mmt-mid')}<b>${nm(ctx, nx.actor)}</b> · ¡prepárate! <span id="mmtNextCd"></span>`;
   if (T.skipped) {
     return `<div class="mmt-recap skip"><div class="mmt-zz">${T.skipped === 'off' ? '😴' : '⏭️'}</div>
-      <h1 class="title-font">${T.skipped === 'off' ? `${nm(ctx, T.actor)} no hi és…` : 'Torn saltat'}</h1>
-      <p class="mmt-sub">Passem al següent!</p><div class="mmt-next">${nextLine}</div></div>`;
+      <h1 class="title-font">${T.skipped === 'off' ? `${nm(ctx, T.actor)} no está…` : 'Turno saltado'}</h1>
+      <p class="mmt-sub">¡Pasamos al siguiente!</p><div class="mmt-next">${nextLine}</div></div>`;
   }
   const words = T.done || [];
   const ok = words.filter((w) => w.res === 'ok').length;
   return `<div class="mmt-recap" style="--tc:${tm.color}">
-    <div class="mmt-rhead">${av(ctx, T.actor, 'mmt-mid')}<div><h1 class="title-font">S'ha acabat el temps!</h1>
-      <p class="mmt-sub"><b>${nm(ctx, T.actor)}</b> ${ok === 0 ? 'no n’ha fet endevinar cap 😅' : `ha fet endevinar <b class="gold">${ok}</b> ${ok === 1 ? 'paraula' : 'paraules'}${ok >= 6 ? ' 🔥' : ''}`}</p></div></div>
-    <div class="mmt-words ${words.length > 10 ? 'many' : ''}">${words.length ? words.map((w, k) => wordCard(w, ctx, k)).join('') : '<p class="mmt-sub">Cap paraula…</p>'}</div>
+    <div class="mmt-rhead">${av(ctx, T.actor, 'mmt-mid')}<div><h1 class="title-font">¡Se acabó el tiempo!</h1>
+      <p class="mmt-sub"><b>${nm(ctx, T.actor)}</b> ${ok === 0 ? 'no ha hecho adivinar ninguna 😅' : `ha hecho adivinar <b class="gold">${ok}</b> ${ok === 1 ? 'palabra' : 'palabras'}${ok >= 6 ? ' 🔥' : ''}`}</p></div></div>
+    <div class="mmt-words ${words.length > 10 ? 'many' : ''}">${words.length ? words.map((w, k) => wordCard(w, ctx, k)).join('') : '<p class="mmt-sub">Ninguna palabra…</p>'}</div>
     <div class="mmt-next">${nextLine}</div></div>`;
 }
 
 function doneHTML() {
-  return `<div class="mmt-intro"><div class="mmt-logo">🥁</div><h1 class="title-font">S'ha acabat la mímica!</h1><p class="mmt-sub">Mirem qui ha guanyat…</p></div>`;
+  return `<div class="mmt-intro"><div class="mmt-logo">🥁</div><h1 class="title-font">¡Se acabó la mímica!</h1><p class="mmt-sub">Vamos a ver quién ha ganado…</p></div>`;
 }
 
 // ---------- marcador ----------
@@ -106,9 +106,9 @@ function scoreHTML(s, ctx) {
 
 function kick(s) {
   const G = s.party, T = G.turn;
-  if (G.stage === 'intro') return `${G.rounds} ${G.rounds > 1 ? 'rondes' : 'ronda'} · ${G.total} torns`;
+  if (G.stage === 'intro') return `${G.rounds} ${G.rounds > 1 ? 'rondas' : 'ronda'} · ${G.total} turnos`;
   if (G.stage === 'done' || !T) return 'Final';
-  return `Ronda ${T.round} de ${G.rounds} · Torn ${T.n + 1} de ${G.total}`;
+  return `Ronda ${T.round} de ${G.rounds} · Turno ${T.n + 1} de ${G.total}`;
 }
 
 // ---------- actualitzacions ----------
@@ -124,14 +124,14 @@ function updPlay(s, ctx, root) {
   const ck = T.picking ? 'picking' : T.cat ? `${T.cat}:${T.nWords}` : 'none';
   if (catEl && ck !== lastCat) {
     lastCat = ck;
-    if (T.picking) catEl.innerHTML = `<div class="mmt-catin pick"><span class="e">🙋</span><div><small>Encertat!</small><b>Qui ho ha endevinat?</b></div></div>`;
+    if (T.picking) catEl.innerHTML = `<div class="mmt-catin pick"><span class="e">🙋</span><div><small>¡Acertado!</small><b>¿Quién lo ha adivinado?</b></div></div>`;
     else if (T.cat) { const c = cat(T.cat); catEl.innerHTML = `<div class="mmt-catin"><span class="e">${c.emoji}</span><div><small>Categoria</small><b>${c.name}</b></div></div>`; }
     else catEl.innerHTML = '';
   }
   const h = root.querySelector('#mmtHits');
   if (h && h.textContent !== String(T.hits)) h.textContent = T.hits;
   const p = root.querySelector('#mmtPass');
-  if (p) { const l = T.maxPass - T.passes; const v = `⏭️ ${l === 0 ? 'Ja no pot passar' : `Pot passar ${l} ${l === 1 ? 'cop' : 'cops'}`}`; if (p.textContent !== v) p.textContent = v; }
+  if (p) { const l = T.maxPass - T.passes; const v = `⏭️ ${l === 0 ? 'Ya no puede pasar' : `Puede pasar ${l} ${l === 1 ? 'vez' : 'veces'}`}`; if (p.textContent !== v) p.textContent = v; }
   // paraules ja resoltes (encertades o passades): xips que van apareixent
   const words = T.done || [];
   const dk = T.id + ':' + words.length;
@@ -150,7 +150,7 @@ function updPlay(s, ctx, root) {
         if (T.hits % 5 === 0) ctx.confetti();
       } else if (lastW.res === 'pass') {
         ctx.SFX.whoosh();
-        if (pop) { pop.innerHTML = '<span class="pass">Passa!</span>'; restart(pop); }
+        if (pop) { pop.innerHTML = '<span class="pass">¡Pasa!</span>'; restart(pop); }
       }
     }
   }
@@ -170,23 +170,23 @@ export function render(s, prev, root, ctx, { tick: isTick }) {
   const stage = root.querySelector('#mmtStage');
   if (sk !== stageKey) {
     stageKey = sk; lastSec = -1; lastCat = ''; doneKey = '';
-    if (G.stage === 'intro') { stage.innerHTML = introHTML(s, ctx); sayOnce(ctx, s.games + ':intro', 'Benvinguts a la mímica! Qui fa mímica no pot parlar ni fer sorolls!'); }
-    else if (G.stage === 'ready') { stage.innerHTML = readyHTML(s, ctx); ctx.SFX.drum(); sayOnce(ctx, T.id + ':ready', 'Preparats…'); }
+    if (G.stage === 'intro') { stage.innerHTML = introHTML(s, ctx); sayOnce(ctx, s.games + ':intro', '¡Bienvenidos a la mímica! ¡Quien hace mímica no puede hablar ni hacer ruidos!'); }
+    else if (G.stage === 'ready') { stage.innerHTML = readyHTML(s, ctx); ctx.SFX.drum(); sayOnce(ctx, T.id + ':ready', 'Preparados…'); }
     else if (G.stage === 'play') {
       stage.innerHTML = playHTML(s, ctx);
       // les paraules que ja hi havia (p. ex. si la tele s'ha recarregat) no fan soroll
       (T.done || []).forEach((_, i) => seenHits.add(T.id + ':' + (i + 1)));
-      if (ctx.now() - T.startAt < 4000) { ctx.SFX.go(); sayOnce(ctx, T.id + ':go', 'Silenci! Comença la mímica!'); }
+      if (ctx.now() - T.startAt < 4000) { ctx.SFX.go(); sayOnce(ctx, T.id + ':go', '¡Silencio! ¡Empieza la mímica!'); }
     } else if (G.stage === 'recap') {
       stage.innerHTML = recapHTML(s, ctx);
-      if (T.skipped) { ctx.SFX.fail(); if (T.skipped === 'off') sayOnce(ctx, T.id + ':off', 'No hi és… passem al següent!'); }
+      if (T.skipped) { ctx.SFX.fail(); if (T.skipped === 'off') sayOnce(ctx, T.id + ':off', 'No está… ¡pasamos al siguiente!'); }
       else {
-        ctx.SFX.slam(); sayOnce(ctx, T.id + ':end', "S'ha acabat el temps!");
-        if (T.hits >= 6) timers.push(setTimeout(() => { ctx.SFX.fanfare(); sayOnce(ctx, T.id + ':great', 'Increïble! Quina màquina!'); }, 2200));
+        ctx.SFX.slam(); sayOnce(ctx, T.id + ':end', '¡Se acabó el tiempo!');
+        if (T.hits >= 6) timers.push(setTimeout(() => { ctx.SFX.fanfare(); sayOnce(ctx, T.id + ':great', '¡Increíble! ¡Qué máquina!'); }, 2200));
       }
-    } else if (G.stage === 'done') { stage.innerHTML = doneHTML(); ctx.SFX.drum(); sayOnce(ctx, s.games + ':done', "S'ha acabat la mímica! Mirem qui ha guanyat!"); }
+    } else if (G.stage === 'done') { stage.innerHTML = doneHTML(); ctx.SFX.drum(); sayOnce(ctx, s.games + ':done', '¡Se acabó la mímica! ¡Vamos a ver quién ha ganado!'); }
     const sb = root.querySelector('#mmtSkip');
-    sb.textContent = G.stage === 'intro' ? '▶️ Començar ja' : G.stage === 'recap' ? '⏭️ Següent' : '⏭️ Saltar torn';
+    sb.textContent = G.stage === 'intro' ? '▶️ Empezar ya' : G.stage === 'recap' ? '⏭️ Siguiente' : '⏭️ Saltar turno';
     sb.style.visibility = G.stage === 'done' ? 'hidden' : '';
   }
   root.querySelector('#mmtKick').textContent = kick(s);
@@ -194,7 +194,7 @@ export function render(s, prev, root, ctx, { tick: isTick }) {
   if (sc !== scoreKey) { scoreKey = sc; root.querySelector('#mmtScore').innerHTML = sc; }
   // rellotges (en pausa queden quiets: res de comptar ni de fer tic-tac darrere la pantalla de pausa)
   if (s.paused) return;
-  if (G.stage === 'intro') { const e = root.querySelector('#mmtIntroCd'); if (e) e.textContent = `comencem en ${secs(G.introEndsAt, ctx)} s`; }
+  if (G.stage === 'intro') { const e = root.querySelector('#mmtIntroCd'); if (e) e.textContent = `empezamos en ${secs(G.introEndsAt, ctx)} s`; }
   else if (G.stage === 'ready') {
     const e = root.querySelector('#mmtReadyN'), n = secs(T.startAt, ctx);
     if (e && e.textContent !== String(n || '🤫')) { e.textContent = n || '🤫'; restart(e); if (n > 0 && n <= 5) ctx.SFX.tick(); }
@@ -209,5 +209,5 @@ export function stop() { timers.forEach(clearTimeout); timers = []; built = ''; 
 export function overBody(s, ctx) {
   const G = s.party;
   const rank = [...G.teams].sort((a, b) => G.score[b.id] - G.score[a.id]);
-  return `<div class="pt-rank">${rank.map((t) => `<div style="--tc:${t.color}"><span>${1 + rank.filter((x) => G.score[x.id] > G.score[t.id]).length}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b><em>${G.score[t.id]} punt${G.score[t.id] === 1 ? '' : 's'}${G.teamMode !== 'parelles' && G.guessed?.[t.pids[0]] ? ` · 🙋 ${G.guessed[t.pids[0]]} endevinad${G.guessed[t.pids[0]] === 1 ? 'a' : 'es'}` : ''}</em></div>`).join('')}</div>`;
+  return `<div class="pt-rank">${rank.map((t) => `<div style="--tc:${t.color}"><span>${1 + rank.filter((x) => G.score[x.id] > G.score[t.id]).length}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b><em>${G.score[t.id]} punto${G.score[t.id] === 1 ? '' : 's'}${G.teamMode !== 'parelles' && G.guessed?.[t.pids[0]] ? ` · 🙋 ${G.guessed[t.pids[0]]} adivinada${G.guessed[t.pids[0]] === 1 ? '' : 's'}` : ''}</em></div>`).join('')}</div>`;
 }

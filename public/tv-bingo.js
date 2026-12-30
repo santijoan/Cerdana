@@ -278,7 +278,7 @@ export function renderBingo(S, H) {
     if (lastBanner.has(b.id)) continue;
     lastBanner.add(b.id);
     if (now - b.ts > 15000) continue;
-    if (b.kind === 'bline') { SFX.magic?.(); flash(root, `🎉 LÍNIA!`, P(b.pid), H); say(N.bingo.line); flashUntil = Date.now() + 4600; }
+    if (b.kind === 'bline') { SFX.magic?.(); flash(root, `🎉 ¡LÍNEA!`, P(b.pid), H); say(N.bingo.line); flashUntil = Date.now() + 4600; }
     if (b.kind === 'bingo') say(N.bingo.win);
   }
 
@@ -289,11 +289,11 @@ export function renderBingo(S, H) {
       const w = P(B.winner);
       root.innerHTML = `<div class="bg-over">
         <div class="bg-big">🏆</div>
-        <div class="kick">${B.byMarks ? (B.num ? "S'han acabat les boles" : B.pelis ? "S'han acabat les pel·lícules" : "S'han acabat les cançons") : 'BINGO!'}</div>
-        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">${esc((B.winners || [B.winner]).map((id) => P(id)?.name).filter(Boolean).join(' i '))} ${(B.winners || []).length > 1 ? 'guanyen' : 'guanya'} el bingo!</h1>` : '<h1 class="title-font gold">Fi del bingo</h1>'}
-        ${B.line ? `<p class="bg-sub">🎉 Línia: ${esc(P(B.line)?.name || '')}</p>` : ''}
+        <div class="kick">${B.byMarks ? (B.num ? 'Se han acabado las bolas' : B.pelis ? 'Se han acabado las películas' : 'Se han acabado las canciones') : '¡BINGO!'}</div>
+        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">¡${esc((B.winners || [B.winner]).map((id) => P(id)?.name).filter(Boolean).join(' y '))} ${(B.winners || []).length > 1 ? 'ganan' : 'gana'} el bingo!</h1>` : '<h1 class="title-font gold">Fin del bingo</h1>'}
+        ${B.line ? `<p class="bg-sub">🎉 Línea: ${esc(P(B.line)?.name || '')}</p>` : ''}
         <div class="bg-played">${B.played.map((id) => B.num ? `<span class="chip">${id}</span>` : `<span class="chip">${SONG[id]?.emoji || '🎵'} ${esc(SONG[id]?.title || '')}</span>`).join('')}</div>
-        <button class="btn big" id="bgAgain">🔁 Tornar al menú</button></div>`;
+        <button class="btn big" id="bgAgain">🔁 Volver al menú</button></div>`;
       $('#bgAgain').onclick = () => net.act('restart');
       overDone = k; // només quan s'ha pogut dibuixar
       playOnce('victory'); confetti();
@@ -329,23 +329,23 @@ export function renderBingo(S, H) {
   const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || BINGO_SONG_MS))) : 0;
   const song = cur?.id ? SONG[cur.id] : null;
   const main = !started
-    ? `<div class="bg-howto"><div class="bg-big">${B.video ? '🎬' : '🎵'}</div><h1 class="title-font gold">${B.video ? 'Bingo de videoclips!' : 'Bingo musical!'}</h1>
-        ${B.video ? '<p class="bg-vsub">🎧 En Coco DJ us presenta cada cançó · 📱 marqueu-la al mòbil · 🎉 línia i bingo!</p>' : `<ol><li>Cadascú té un cartró amb 12 cançons al mòbil.</li><li>Escolteu la tele: si la reconeixeu, toqueu-la al mòbil. Si no la marqueu vosaltres, no es marca: estigueu atents! Les que ja han sortit les podeu marcar més tard.</li>
-        <li>Si marqueu una cançó que no ha sonat, quedeu bloquejats 5 segons 🙈</li><li>Fila o columna sencera = <b>LÍNIA</b>. Totes 12 = <b>BINGO!</b></li></ol>`}
-        <div class="bg-count">Comença en ${left}…</div></div>`
-    : introPh ? `<div class="bg-stage dj-stage"><div class="bg-num">Cançó ${cur.n} de ${B.total}</div><div class="dj-spot"></div><div class="dj-onair">🎙️ EN DIRECTE · COCO DJ</div></div>`
+    ? `<div class="bg-howto"><div class="bg-big">${B.video ? '🎬' : '🎵'}</div><h1 class="title-font gold">${B.video ? '¡Bingo de videoclips!' : '¡Bingo musical!'}</h1>
+        ${B.video ? '<p class="bg-vsub">🎧 Coco DJ os presenta cada canción · 📱 marcadla en el móvil · 🎉 ¡línea y bingo!</p>' : `<ol><li>Cada uno tiene un cartón con 12 canciones en el móvil.</li><li>Escuchad la tele: si la reconocéis, tocadla en el móvil. Si no la marcáis vosotros, no se marca: ¡estad atentos! Las que ya han salido las podéis marcar más tarde.</li>
+        <li>Si marcáis una canción que no ha sonado, os quedáis bloqueados 5 segundos 🙈</li><li>Fila o columna entera = <b>LÍNEA</b>. Las 12 = <b>¡BINGO!</b></li></ol>`}
+        <div class="bg-count">Empieza en ${left}…</div></div>`
+    : introPh ? `<div class="bg-stage dj-stage"><div class="bg-num">Canción ${cur.n} de ${B.total}</div><div class="dj-spot"></div><div class="dj-onair">🎙️ EN DIRECTO · COCO DJ</div></div>`
     : `<div class="bg-stage ${song ? 'revealed' : 'playing'}">
-        <div class="bg-num">Cançó ${cur.n} de ${B.total}</div>
+        <div class="bg-num">Canción ${cur.n} de ${B.total}</div>
         <div class="vinyl ${song ? '' : 'spin'}"><div class="lbl">${song ? song.emoji : '🎵'}</div></div>
         ${song ? `<div class="bg-title"><small>Era…</small>${song.emoji} ${esc(song.title)}</div>`
-               : `<div class="eq">${Array.from({ length: 14 }, (_, i) => `<span style="animation-delay:${(i * 0.13) % 0.9}s"></span>`).join('')}</div><div class="bg-q">Quina cançó és? 🤔 <b>${left}</b></div><div class="bg-hint" style="visibility:${prog > 0.45 ? 'visible' : 'hidden'}">💡 Pista: ${esc(SONG[cur.audio]?.hint || '')}</div>`}
+               : `<div class="eq">${Array.from({ length: 14 }, (_, i) => `<span style="animation-delay:${(i * 0.13) % 0.9}s"></span>`).join('')}</div><div class="bg-q">¿Qué canción es? 🤔 <b>${left}</b></div><div class="bg-hint" style="visibility:${prog > 0.45 ? 'visible' : 'hidden'}">💡 Pista: ${esc(SONG[cur.audio]?.hint || '')}</div>`}
         <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
-        <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Tornar-la a sonar</button><button class="btn ghost" id="bgNext">⏭️ Següent cançó</button></div>
+        <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Volver a ponerla</button><button class="btn ghost" id="bgNext">⏭️ Siguiente canción</button></div>
       </div>`;
-  const side = `<div class="bg-side"><h3>Jugadors ${B.line ? `<span class="chip">🎉 Línia: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
-      ${S.players.map((p) => { const m = B.counts[p.id] || []; const n = m.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
+  const side = `<div class="bg-side"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+      ${S.players.filter((p) => !p.partnerOf).map((p) => { const m = B.counts[p.id] || []; const n = m.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
         <div class="mini9">${m.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</div><span class="n">${n}/12</span></div>`; }).join('')}
-      <h3>Ja han sonat</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${SONG[id].emoji} ${esc(SONG[id].title)}</span>`).join('') || '<span class="muted">Cap encara</span>'}</div></div>`;
+      <h3>Ya han sonado</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${SONG[id].emoji} ${esc(SONG[id].title)}</span>`).join('') || '<span class="muted">Ninguna todavía</span>'}</div></div>`;
   const html = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
   // redibuixa sense perdre l'animació del disc si només canvia el comptador
   const sig = [S.phase, cur?.n, cur?.rep, !!song, B.played.length, JSON.stringify(B.counts), B.line, started, introPh].join('|');
@@ -357,7 +357,7 @@ export function renderBingo(S, H) {
   } else {
     const q = root.querySelector('.bg-q b'); if (q) q.textContent = left;
     const hn = root.querySelector('.bg-hint'); if (hn) hn.style.visibility = prog > 0.45 ? 'visible' : 'hidden';
-    const c = root.querySelector('.bg-count'); if (c) c.textContent = `Comença en ${left}…`;
+    const c = root.querySelector('.bg-count'); if (c) c.textContent = `Empieza en ${left}…`;
     const bar = root.querySelector('.bg-bar i'); if (bar) bar.style.width = prog * 100 + '%';
   }
 }
@@ -368,17 +368,17 @@ function renderNum(S, H, root, now, P) {
   const left = Math.max(0, Math.ceil((B.startAt - now) / 1000));
   const called = new Set(B.played);
   const main = !cur
-    ? `<div class="bg-howto"><div class="bg-big">🔢</div><h1 class="title-font gold">Bingo!</h1>
-        <ol><li>Cadascú té un cartró amb 15 números al mòbil.</li><li>El narrador va dient números: si el teniu, toqueu-lo!</li>
-        <li>Si marqueu un número que no ha sortit, quedeu bloquejats 5 segons 🙈</li><li>Una fila sencera = <b>LÍNIA</b>. Tot el cartró = <b>BINGO!</b></li></ol>
-        <div class="bg-count">Comença en ${left}…</div></div>`
+    ? `<div class="bg-howto"><div class="bg-big">🔢</div><h1 class="title-font gold">¡Bingo!</h1>
+        <ol><li>Cada uno tiene un cartón con 15 números en el móvil.</li><li>El narrador va cantando números: si lo tenéis, ¡tocadlo!</li>
+        <li>Si marcáis un número que no ha salido, os quedáis bloqueados 5 segundos 🙈</li><li>Una fila entera = <b>LÍNEA</b>. Todo el cartón = <b>¡BINGO!</b></li></ol>
+        <div class="bg-count">Empieza en ${left}…</div></div>`
     : `<div class="bn-stage"><div class="bg-num">Bola ${cur.n} de 90</div>
         <div class="bn-ball" style="--h:${(cur.id * 37) % 360}"><span>${cur.id}</span></div>
         <div class="bn-last">${B.played.slice(-6, -1).reverse().map((n) => `<span>${n}</span>`).join('')}</div>
         <div class="bn-board">${Array.from({ length: 90 }, (_, i) => `<i class="${called.has(i + 1) ? 'on' : ''} ${cur.id === i + 1 ? 'cur' : ''}">${i + 1}</i>`).join('')}</div>
-        <div class="bg-ctl"><button class="btn ghost" id="bnSlow">🐢 Més lent</button><button class="btn ghost" id="bgRep">🔁 Repetir</button><button class="btn ghost" id="bnFast">🐇 Més ràpid</button><span class="muted">cada ${(B.speed / 1000).toFixed(1)} s</span></div></div>`;
-  const side = `<div class="bg-side"><h3>Jugadors ${B.line ? `<span class="chip">🎉 Línia: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
-      ${S.players.map((p) => { const n = (B.counts[p.id] || []).filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b><div class="bn-prog"><i style="width:${n / 15 * 100}%"></i></div><span class="n">${n}/15</span></div>`; }).join('')}</div>`;
+        <div class="bg-ctl"><button class="btn ghost" id="bnSlow">🐢 Más lento</button><button class="btn ghost" id="bgRep">🔁 Repetir</button><button class="btn ghost" id="bnFast">🐇 Más rápido</button><span class="muted">cada ${(B.speed / 1000).toFixed(1)} s</span></div></div>`;
+  const side = `<div class="bg-side"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+      ${S.players.filter((p) => !p.partnerOf).map((p) => { const n = (B.counts[p.id] || []).filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b><div class="bn-prog"><i style="width:${n / 15 * 100}%"></i></div><span class="n">${n}/15</span></div>`; }).join('')}</div>`;
   const sig = ['num', cur?.n, B.speed, JSON.stringify(B.counts), B.line, !!cur].join('|');
   if (root._sig !== sig) {
     root._sig = sig; root.innerHTML = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
@@ -386,7 +386,7 @@ function renderNum(S, H, root, now, P) {
     root.querySelector('#bnSlow')?.addEventListener('click', () => net.act('bspeed', { d: -1 }));
     root.querySelector('#bnFast')?.addEventListener('click', () => net.act('bspeed', { d: 1 }));
     if (cur) H.SFX.ding?.();
-  } else { const c = root.querySelector('.bg-count'); if (c) c.textContent = `Comença en ${left}…`; }
+  } else { const c = root.querySelector('.bg-count'); if (c) c.textContent = `Empieza en ${left}…`; }
 }
 
 function flash(root, txt, p, H) {
@@ -408,22 +408,22 @@ function renderPelis(S, H, root, now, P, cur) {
   const vk = cur ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
   const clue = !!cur && (ytDead === vk || !m?.yt || !H.musicOn());
   const main = !cur
-    ? `<div class="bg-howto"><div class="bg-big">🎬</div><h1 class="title-font gold">Bingo de pel·lícules!</h1>
-        <ol><li>Cadascú té un cartró amb 12 pel·lícules al mòbil.</li><li>A la tele surt un tros d'una pel·lícula: si la reconeixeu, toqueu-la al mòbil. Si no la marqueu vosaltres, no es marca: estigueu atents! Les que ja han sortit les podeu marcar més tard.</li>
-        <li>Si marqueu una pel·lícula que encara no ha sortit, quedeu bloquejats 5 segons 🙈</li><li>Fila o columna sencera = <b>LÍNIA</b>. Totes 12 = <b>BINGO!</b></li></ol>
-        <div class="bg-count">Comença en ${left}…</div></div>`
+    ? `<div class="bg-howto"><div class="bg-big">🎬</div><h1 class="title-font gold">¡Bingo de películas!</h1>
+        <ol><li>Cada uno tiene un cartón con 12 películas en el móvil.</li><li>En la tele sale un trozo de una película: si la reconocéis, tocadla en el móvil. Si no la marcáis vosotros, no se marca: ¡estad atentos! Las que ya han salido las podéis marcar más tarde.</li>
+        <li>Si marcáis una película que todavía no ha salido, os quedáis bloqueados 5 segundos 🙈</li><li>Fila o columna entera = <b>LÍNEA</b>. Las 12 = <b>¡BINGO!</b></li></ol>
+        <div class="bg-count">Empieza en ${left}…</div></div>`
     : `<div class="bg-stage pl-stage ${shown ? 'revealed' : 'playing'}">
-        <div class="bg-num">Pel·lícula ${cur.n} de ${B.total}</div>
+        <div class="bg-num">Película ${cur.n} de ${B.total}</div>
         ${shown ? `<div class="pl-emo">${esc(shown.emoji)}</div><div class="bg-title"><small>Era…</small>${esc(shown.title)} <span class="pl-y">(${shown.year})</span></div>${shown.orig ? `<div class="pl-orig">${esc(shown.orig)}</div>` : ''}`
-          : clue ? `<div class="pl-clap">🎬</div><div class="pl-emo">${esc(m.emoji)}</div><div class="bg-q">Quina pel·lícula és? 🤔 <b>${left}</b></div><div class="bg-hint pl-scene" style="visibility:${prog > 0.35 ? 'visible' : 'hidden'}">💡 ${esc(m.scene)}</div>`
-          : `<div class="pl-clap spin">🎞️</div><div class="bg-q">Quina pel·lícula és? 🤔 <b>${left}</b></div>`}
+          : clue ? `<div class="pl-clap">🎬</div><div class="pl-emo">${esc(m.emoji)}</div><div class="bg-q">¿Qué película es? 🤔 <b>${left}</b></div><div class="bg-hint pl-scene" style="visibility:${prog > 0.35 ? 'visible' : 'hidden'}">💡 ${esc(m.scene)}</div>`
+          : `<div class="pl-clap spin">🎞️</div><div class="bg-q">¿Qué película es? 🤔 <b>${left}</b></div>`}
         <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
-        <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Tornar-la a posar</button><button class="btn ghost" id="bgNext">⏭️ Següent pel·lícula</button></div>
+        <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Volver a ponerla</button><button class="btn ghost" id="bgNext">⏭️ Siguiente película</button></div>
       </div>`;
-  const side = `<div class="bg-side"><h3>Jugadors ${B.line ? `<span class="chip">🎉 Línia: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
-      ${S.players.map((p) => { const c = B.counts[p.id] || []; const n = c.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
+  const side = `<div class="bg-side"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(P(B.line)?.name || '')}</span>` : ''}</h3>
+      ${S.players.filter((p) => !p.partnerOf).map((p) => { const c = B.counts[p.id] || []; const n = c.filter(Boolean).length; return `<div class="bg-pl">${avatar(p, photos)}<b>${esc(p.name)}</b>
         <div class="mini9">${c.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</div><span class="n">${n}/12</span></div>`; }).join('')}
-      <h3>Ja han sortit</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${esc(firstEmoji(MOVIE[id]?.emoji))} ${esc(MOVIE[id]?.title || '')}</span>`).join('') || '<span class="muted">Cap encara</span>'}</div></div>`;
+      <h3>Ya han salido</h3><div class="bg-played">${B.played.slice().reverse().map((id) => `<span class="chip">${esc(firstEmoji(MOVIE[id]?.emoji))} ${esc(MOVIE[id]?.title || '')}</span>`).join('') || '<span class="muted">Ninguna todavía</span>'}</div></div>`;
   const sig = ['pelis', S.phase, cur?.n, cur?.rep, !!shown, clue, B.played.length, JSON.stringify(B.counts), B.line].join('|');
   if (root._sig !== sig) {
     root._sig = sig; root.innerHTML = `<div class="bg-wrap"><div class="bg-main">${main}</div>${side}</div>`;
@@ -433,7 +433,7 @@ function renderPelis(S, H, root, now, P, cur) {
   } else {
     const q = root.querySelector('.bg-q b'); if (q) q.textContent = left;
     const hn = root.querySelector('.pl-scene'); if (hn) hn.style.visibility = prog > 0.35 ? 'visible' : 'hidden';
-    const c = root.querySelector('.bg-count'); if (c) c.textContent = `Comença en ${left}…`;
+    const c = root.querySelector('.bg-count'); if (c) c.textContent = `Empieza en ${left}…`;
     const bar = root.querySelector('.bg-bar i'); if (bar) bar.style.width = prog * 100 + '%';
   }
 }

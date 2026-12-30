@@ -68,9 +68,9 @@ function nextTurn(st, now) {
 export function act(st, me, team, msg, now) {
   const G = st.party;
   if (msg.op !== 'roll') return err();
-  if (G.winners.length) return err('El joc ja ha acabat');
-  if (G.turn.team !== team.id) return err("No és el vostre torn");
-  if (now < G.busyUntilAt) return err('Espera que acabi la tirada…');
+  if (G.winners.length) return err('El juego ya ha terminado');
+  if (G.turn.team !== team.id) return err("No es vuestro turno");
+  if (now < G.busyUntilAt) return err('Espera a que termine la tirada…');
   roll(st, now);
   return ok();
 }

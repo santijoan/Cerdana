@@ -2,11 +2,11 @@
 import { avatar, esc, colorOf } from '../shared/client.js';
 
 export const PARTY_INFO = {
-  parchis: { emoji: '🎲', name: 'Parxís', min: 2, max: 4, desc: 'De 2 a 4 jugadors o parelles. Cada parella comparteix color i fitxes.' },
-  oca: { emoji: '🪿', name: "L'oca", min: 1, max: 8, desc: "D'oca a oca i tiro perquè em toca! Fins a 8 jugadors o parelles." },
-  karaoke: { emoji: '🎤', name: 'Karaoke', min: 1, max: 12, desc: 'Cada jugador o parella tria una cançó i la canta amb el karaoke (lletra a la tele i música sense veu); els altres el puntuen des del mòbil.' },
-  mimica: { emoji: '🤫', name: 'Mímica', min: 2, max: 12, desc: 'Un fa mímica sense parlar i els altres endevinen. Individual o per parelles!' },
-  dibuix: { emoji: '✏️', name: 'Dibuixa i endevina', min: 2, max: 12, desc: "Com el telèfon: cadascú escriu una cosa, l'altre la dibuixa, el següent l'endevina… i al final es veu la cadena!" },
+  parchis: { emoji: '🎲', name: 'Parchís', min: 2, max: 4, desc: 'De 2 a 4 jugadores o parejas. Cada pareja comparte color y fichas.' },
+  oca: { emoji: '🪿', name: 'La oca', min: 1, max: 8, desc: '¡De oca a oca y tiro porque me toca! Hasta 8 jugadores o parejas.' },
+  karaoke: { emoji: '🎤', name: 'Karaoke', min: 1, max: 12, desc: 'Cada jugador o pareja elige una canción y la canta con el karaoke (letra en la tele y música sin voz); los demás la puntúan desde el móvil.' },
+  mimica: { emoji: '🤫', name: 'Mímica', min: 2, max: 12, desc: 'Uno hace mímica sin hablar y los demás adivinan. ¡Individual o por parejas!' },
+  dibuix: { emoji: '✏️', name: 'Dibuja y adivina', min: 2, max: 12, desc: 'Como el teléfono escacharrado: cada uno escribe algo, otro lo dibuja, el siguiente lo adivina… ¡y al final se ve la cadena!' },
 };
 
 export const P = (s, id) => s.players.find((p) => p.id === id);
@@ -30,16 +30,16 @@ export function overTV(s, photos, body = '') {
   const several = w.length > 1 || w.some((t) => t.pids.length > 1);
   return `<div class="pt-over">
     <div class="pt-trophy">🏆</div>
-    <h1 class="title-font gold">${w.length ? (several ? 'Han guanyat' : 'Ha guanyat') : 'Fi del joc!'}</h1>
+    <h1 class="title-font gold">${w.length ? (several ? 'Han ganado' : 'Ha ganado') : '¡Fin del juego!'}</h1>
     <div class="pt-winners">${w.map((t) => `<div class="pt-win" style="--tc:${t.color}">${teamAvs(s, t, photos, 'big')}<b>${esc(t.name)}</b></div>`).join('')}</div>
     ${body}
-    <button class="btn big" id="ptAgain">🔁 Tornar a la sala</button></div>`;
+    <button class="btn big" id="ptAgain">🔁 Volver a la sala</button></div>`;
 }
 export function overPhone(s, pid, photos) {
   const w = (s.party.winners || []).map((id) => team(s, id)).filter(Boolean);
   const mine = w.some((t) => t.pids.includes(pid));
   return `<div class="center" style="margin-top:12vh"><div class="big-emoji">${mine ? '🏆' : '👏'}</div>
-    <h1>${mine ? 'Heu guanyat!' : w.length ? `Ha guanyat ${esc(w.map((t) => t.name).join(', '))}` : 'Fi del joc!'}</h1>
+    <h1>${mine ? '¡Habéis ganado!' : w.length ? `Ha ganado ${esc(w.map((t) => t.name).join(', '))}` : '¡Fin del juego!'}</h1>
     <p class="muted">Mira la tele 📺</p></div>`;
 }
 export { avatar, esc, colorOf };

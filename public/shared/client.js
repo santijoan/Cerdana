@@ -12,7 +12,7 @@ export function connect(code, role, pid, handlers) {
   let ws, alive = false, timer, retry = 0, closedByUs = false;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const api = {
-    send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); else handlers.onError?.('Sense connexió… reconnectant'); },
+    send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); else handlers.onError?.('Sin conexión… reconectando'); },
     act(a, extra = {}) { api.send({ t: 'act', a, ...extra }); },
     get connected() { return alive; },
     close() { closedByUs = true; ws?.close(); },
@@ -52,13 +52,20 @@ export function connect(code, role, pid, handlers) {
 }
 
 export const colorOf = (p) => (typeof p === 'object' && p?.color) || SUS[typeof p === 'string' ? p : p?.char]?.color || '#555';
+// Seients de joc: en parelles (Misteri, bingos, trivial) només compta el primer de cada parella
+export const seats = (s) => s.players.filter((p) => !p.partnerOf);
 export function avatar(p, photos, cls = '') {
+  if (typeof p === 'object' && p?.mates?.length) { // parella: les cares partides dins del mateix cercle
+    const all = [{ ...p, mates: undefined }, ...p.mates];
+    const n = all.length;
+    return `<span class="av duo ${cls}" style="--c:${colorOf(p)};--n:${n}">${all.map((x) => `<span class="h">${avatar(x, photos)}</span>`).join('')}</span>`;
+  }
   const charId = typeof p === 'string' ? p : p.char;
   const photo = typeof p === 'object' && photos?.[p.id];
   const style = `--c:${colorOf(p)}`;
   if (photo) return `<span class="av ${cls}" style="${style}"><img src="${photo}" alt=""></span>`;
   if (typeof p === 'object' && p.guest) { // invitat: inicial del nom sobre el seu color
-    const ini = esc((p.name || '?').trim().charAt(0).toUpperCase());
+    const ini = esc((p.ownName || p.name || '?').trim().charAt(0).toUpperCase());
     return `<span class="av ${cls}" style="${style}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${colorOf(p)}"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="Fredoka, sans-serif" font-weight="700" font-size="52" fill="#fff">${ini}</text></svg></span>`;
   }
   return `<span class="av ${cls}" style="${style}">${faceSVG(charId)}</span>`;
@@ -79,7 +86,7 @@ export function cardHTML(id, opts = {}) {
 
 export function spaceLabel(board, i) {
   const sp = board[i];
-  if (sp.type === 'room') return { emoji: CARD[sp.room].emoji, label: CARD[sp.room].name, room: true, desc: 'Aquí pots fer una sospita!' };
+  if (sp.type === 'room') return { emoji: CARD[sp.room].emoji, label: CARD[sp.room].name, room: true, desc: '¡Aquí puedes hacer una sospecha!' };
   const info = SPACE_INFO[sp.type];
   return { emoji: info.emoji, label: info.label, room: false, desc: info.desc };
 }

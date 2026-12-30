@@ -15,11 +15,11 @@ export default {
         const r = await stub.fetch(`https://do/init?code=${code}`, { method: 'POST' });
         if (r.ok) return Response.json({ code });
       }
-      return Response.json({ error: 'No queden codis lliures' }, { status: 500 });
+      return Response.json({ error: 'No quedan códigos libres' }, { status: 500 });
     }
     const m = url.pathname.match(/^\/ws\/([A-Z]{4})$/);
     if (m) {
-      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Calia un WebSocket', { status: 426 });
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Hacía falta un WebSocket', { status: 426 });
       const stub = env.GAME.get(env.GAME.idFromName(m[1]));
       return stub.fetch(req);
     }
@@ -37,9 +37,9 @@ async function serveStatic(env, req, path) {
   let key = decodeURIComponent(path).replace(/^\/+/, '');
   if (key === '' || key.endsWith('/')) key += 'index.html';
   if (!key.includes('.')) key += '.html';
-  if (key.includes('..')) return new Response('No trobat', { status: 404 });
+  if (key.includes('..')) return new Response('No encontrado', { status: 404 });
   const obj = await env.FILES.get(key);
-  if (!obj) return new Response('No trobat', { status: 404 });
+  if (!obj) return new Response('No encontrado', { status: 404 });
   const ext = key.split('.').pop();
   const long = /^(audio|shared\/fonts)\//.test(key);
   return new Response(obj.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache', etag: obj.httpEtag } });
@@ -64,7 +64,7 @@ export class GameRoom extends DurableObject {
       await this.save();
       return new Response('ok');
     }
-    if (!this.st) return new Response('La partida no existeix', { status: 404 });
+    if (!this.st) return new Response('La partida no existe', { status: 404 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -150,8 +150,8 @@ export class GameRoom extends DurableObject {
       return this.send(ws, { t: 'draws', draws });
     }
     if (msg.t === 'act' && msg.a === 'g' && msg.img !== undefined) {
-      if (att.role !== 'player' || typeof msg.img !== 'string' || msg.img.length > 250000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.img)) return this.send(ws, { t: 'error', error: 'El dibuix no s\'ha pogut enviar' });
-      if (this.st.phase !== 'party' || this.st.party?.stage !== 'draw' || this.st.paused) return this.send(ws, { t: 'error', error: this.st.paused ? 'La partida està en pausa' : 'Ja hem passat a una altra cosa' });
+      if (att.role !== 'player' || typeof msg.img !== 'string' || msg.img.length > 250000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.img)) return this.send(ws, { t: 'error', error: 'No se ha podido enviar el dibujo' });
+      if (this.st.phase !== 'party' || this.st.party?.stage !== 'draw' || this.st.paused) return this.send(ws, { t: 'error', error: this.st.paused ? 'La partida está en pausa' : 'Ya hemos pasado a otra cosa' });
       const tm = this.st.party.teams.find((t) => t.pids.includes(att.pid));
       if (!tm || this.st.party.done?.[tm.id]) return; // ja l'havien enviat (doble toc): no cal desar-lo
       const key = 'draw:' + (this.st.games || 0) + ':' + Math.random().toString(36).slice(2, 10);
@@ -175,7 +175,7 @@ export class GameRoom extends DurableObject {
       const target = this.st.players.find((p) => p.id === msg.target);
       const mine = this.st.players.find((p) => p.id === att.pid);
       const busy = target && this.ctx.getWebSockets().some((s) => s !== ws && (s.deserializeAttachment() || {}).pid === target.id);
-      if (!target || mine || busy) return this.send(ws, { t: 'error', error: busy ? 'Aquest jugador està connectat en un altre mòbil' : 'No es pot' });
+      if (!target || mine || busy) return this.send(ws, { t: 'error', error: busy ? 'Este jugador está conectado en otro móvil' : 'No se puede' });
       this.st.alias = { ...(this.st.alias || {}), [att.dev || att.pid]: target.id };
       ws.serializeAttachment({ ...att, pid: target.id });
       this.refreshConnected();
@@ -189,7 +189,7 @@ export class GameRoom extends DurableObject {
       try { res = handle(this.st, att, msg, Date.now()); } catch (e) {
         console.error('handle', e);
         this.st = (await this.ctx.storage.get('state')) || this.st; // torna a l'últim estat bo
-        return this.send(ws, { t: 'error', error: 'Error inesperat' });
+        return this.send(ws, { t: 'error', error: 'Error inesperado' });
       }
       if (!res.ok) {
         this.send(ws, { t: 'error', error: res.error });
@@ -206,7 +206,7 @@ export class GameRoom extends DurableObject {
         // sólo cambia algo privado de este jugador
         for (const s of this.ctx.getWebSockets()) {
           const a = s.deserializeAttachment() || {};
-          if (a.role === 'player' && a.pid === res.silentFor) this.send(s, { t: 'state', s: this.viewFor(a) });
+          if (a.role === 'player' && [].concat(res.silentFor).includes(a.pid)) this.send(s, { t: 'state', s: this.viewFor(a) });
         }
       } else this.broadcast();
     }

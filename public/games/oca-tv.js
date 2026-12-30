@@ -22,10 +22,10 @@ function boardHTML() {
   const cells = COORD.map(([x, y], n) => {
     const info = cellInfo(n);
     const cls = n === 0 ? 'start' : n === OCA_END ? 'end' : OQUES.includes(n) ? 'oca' : SPECIAL[n] ? 'sp' : '';
-    return `<div class="oc ${cls}" style="grid-column:${x + 1};grid-row:${y + 1}"><span class="n">${n === 0 ? '' : n}</span>${info ? `<span class="e">${info.emoji}</span>` : ''}${info && n !== 0 && !OQUES.includes(n) ? `<span class="nm">${info.name}</span>` : n === 0 ? '<span class="nm">Sortida</span>' : ''}</div>`;
+    return `<div class="oc ${cls}" style="grid-column:${x + 1};grid-row:${y + 1}"><span class="n">${n === 0 ? '' : n}</span>${info ? `<span class="e">${info.emoji}</span>` : ''}${info && n !== 0 && !OQUES.includes(n) ? `<span class="nm">${info.name}</span>` : n === 0 ? '<span class="nm">Salida</span>' : ''}</div>`;
   }).join('');
   return `<div class="oca-wrap"><div class="oca-board" id="ocaBoard">${cells}
-      <div class="oca-center" style="grid-column:3/8;grid-row:3/6"><div class="oca-goose">🪿</div><div class="title-font gold">L'oca</div><small>D'oca a oca i tiro perquè em toca!</small></div>
+      <div class="oca-center" style="grid-column:3/8;grid-row:3/6"><div class="oca-goose">🪿</div><div class="title-font gold">La oca</div><small>¡De oca a oca y tiro porque me toca!</small></div>
       <div id="ocaTokens"></div></div>
     <div class="oca-side"><div id="ocaTurn"></div><div id="ocaDice"></div><div id="ocaMsg" class="oca-msg"></div><div id="ocaTeams"></div></div></div>`;
 }
@@ -61,7 +61,7 @@ function sideHTML(s, ctx) {
   const G = s.party;
   const rank = [...G.teams].sort((a, b) => G.pos[b.id] - G.pos[a.id]);
   return rank.map((t) => `<div class="oteam ${G.turn.team === t.id ? 'cur' : ''}" style="--tc:${t.color}">${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b>
-    <span class="op">${G.pos[t.id] === 0 ? 'Sortida' : 'Casella ' + G.pos[t.id]}</span>${G.skip[t.id] ? `<span class="osk">⏳ ${G.skip[t.id]} torn${G.skip[t.id] > 1 ? 's' : ''}</span>` : ''}</div>`).join('');
+    <span class="op">${G.pos[t.id] === 0 ? 'Salida' : 'Casilla ' + G.pos[t.id]}</span>${G.skip[t.id] ? `<span class="osk">⏳ ${G.skip[t.id]} turno${G.skip[t.id] > 1 ? 's' : ''}</span>` : ''}</div>`).join('');
 }
 
 function animate(s, ctx, L) {
@@ -87,7 +87,7 @@ function animate(s, ctx, L) {
       const say = L.events.filter((e) => e.kind !== 'back').map((e) => e.text)[0];
       if (say) ctx.say(say);
       if (L.win) ctx.SFX.fanfare(); else if (L.again) ctx.SFX.magic(); else if (L.skip || L.end === 0) ctx.SFX.fail();
-    } else msg.innerHTML = `<div class="oev">${ctx.esc(t?.name || '')} ${t && t.pids.length > 1 ? 'avancen' : 'avança'} fins a la ${L.end}</div>`;
+    } else msg.innerHTML = `<div class="oev">${ctx.esc(t?.name || '')} ${t && t.pids.length > 1 ? 'avanzan' : 'avanza'} hasta la ${L.end}</div>`;
   }, tEnd));
 }
 
@@ -99,8 +99,8 @@ export function render(s, prev, root, ctx, { force, tick }) {
   const cur = ctx.team(G.turn.team);
   const wait = ctx.now() < G.busyUntilAt && !G.last;
   document.getElementById('ocaTurn').innerHTML = wait
-    ? `<div class="okick">Com es juga</div><p class="ohow">Tireu el dau des del mòbil quan sigui el vostre torn. Si caieu en una 🪿 oca, salteu a la següent i torneu a tirar. Cal arribar just a la 63!</p>`
-    : `<div class="okick">Torn ${G.turnN}</div>${ctx.teamChip(cur)}<div class="osub">${ctx.now() < G.busyUntilAt ? '🎲 Tirant el dau…' : 'Tira el dau des del mòbil 🎲'}</div>`;
+    ? `<div class="okick">Cómo se juega</div><p class="ohow">Tirad el dado desde el móvil cuando sea vuestro turno. Si caéis en una 🪿 oca, saltáis a la siguiente y volvéis a tirar. ¡Hay que llegar justo a la 63!</p>`
+    : `<div class="okick">Turno ${G.turnN}</div>${ctx.teamChip(cur)}<div class="osub">${ctx.now() < G.busyUntilAt ? '🎲 Tirando el dado…' : 'Tira el dado desde el móvil 🎲'}</div>`;
   document.getElementById('ocaTeams').innerHTML = sideHTML(s, ctx);
   if (G.last && G.last.id !== shownRoll) { shownRoll = G.last.id; animate(s, ctx, G.last); }
   if (!G.last && !document.getElementById('ocaDice').innerHTML) document.getElementById('ocaDice').innerHTML = `<div class="dice">${ctx.dicePips(6)}</div>`;
@@ -112,5 +112,5 @@ export function stop() { animT.forEach(clearTimeout); animT = []; built = ''; }
 export function overBody(s, ctx) {
   const G = s.party;
   const rank = [...G.teams].sort((a, b) => G.pos[b.id] - G.pos[a.id]);
-  return `<div class="pt-rank">${rank.map((t, i) => `<div style="--tc:${t.color}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b><em>${G.pos[t.id] === 63 ? '🏆 63' : 'casella ' + G.pos[t.id]}</em></div>`).join('')}</div>`;
+  return `<div class="pt-rank">${rank.map((t, i) => `<div style="--tc:${t.color}"><span>${i + 1}</span>${ctx.teamAvs(t)}<b>${ctx.esc(t.name)}</b><em>${G.pos[t.id] === 63 ? '🏆 63' : 'casilla ' + G.pos[t.id]}</em></div>`).join('')}</div>`;
 }

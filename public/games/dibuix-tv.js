@@ -5,18 +5,18 @@ export const tick = true;
 let built = '', shownRev = null, said = new Set(), doneSeen = new Set(), lastTick = -1;
 
 const TITLES = {
-  write: ['✍️ Escriviu una cosa!', 'Cadascú escriu al mòbil una cosa perquè la dibuixin els altres'],
-  draw: ['🎨 A dibuixar!', 'Dibuixeu al mòbil el que us ha tocat. Res de lletres!'],
-  guess: ['🤔 Què és això?', 'Mireu el dibuix que us ha tocat i escriviu què creieu que és'],
+  write: ['✍️ ¡Escribid algo!', 'Cada uno escribe en el móvil algo para que lo dibujen los demás'],
+  draw: ['🎨 ¡A dibujar!', 'Dibujad en el móvil lo que os ha tocado. ¡Nada de letras!'],
+  guess: ['🤔 ¿Qué es esto?', 'Mirad el dibujo que os ha tocado y escribid qué creéis que es'],
 };
-const SAYS = { write: 'Escriviu una cosa perquè la dibuixin els altres!', draw: 'A dibuixar!', guess: 'Ara toca endevinar què és!' };
+const SAYS = { write: '¡Escribid algo para que lo dibujen los demás!', draw: '¡A dibujar!', guess: '¡Ahora toca adivinar qué es!' };
 const DOODLES = ['✏️', '🖍️', '🎨', '🖌️', '⭐', '🎁', '🚲', '☃️', '🐶', '🎄'];
 
 function sayOnce(ctx, key, text) { if (said.has(key)) return; said.add(key); ctx.say(text); }
 
 // imatges: <img data-k="draw:…"> s'omplen quan arriben
 function img(key, cls = '') {
-  return key ? `<img class="${cls}" data-k="${key}" alt="">` : `<div class="${cls} dbt-blank">🫥<small>En blanc</small></div>`;
+  return key ? `<img class="${cls}" data-k="${key}" alt="">` : `<div class="${cls} dbt-blank">🫥<small>En blanco</small></div>`;
 }
 function fillImgs(root, ctx) {
   root.querySelectorAll('img[data-k]').forEach((el) => { const d = ctx.drawCache[el.dataset.k]; if (d && el.getAttribute('src') !== d) el.src = d; });
@@ -31,11 +31,11 @@ function doodleBg() {
 function playHTML(s, ctx) {
   const G = s.party, [t, sub] = TITLES[G.stage];
   const how = G.stage === 'write'
-    ? `<div class="dbt-how"><b>Com es juga?</b> És com el joc del telèfon: el que escriviu el dibuixarà un altre equip, el següent haurà d'endevinar què és, un altre ho tornarà a dibuixar… i al final veurem com ha acabat cada cadena! 😂</div>`
-    : `<div class="dbt-how">${G.stage === 'draw' ? '🎨 Cap equip toca mai la seva pròpia cadena. Dibuixeu tan bé com pugueu!' : "🔎 No sabeu què és? Inventeu-vos-ho: com més divertit, millor!"}</div>`;
+    ? `<div class="dbt-how"><b>¿Cómo se juega?</b> Es como el teléfono escacharrado: lo que escribáis lo dibujará otro equipo, el siguiente tendrá que adivinar qué es, otro lo volverá a dibujar… ¡y al final veremos cómo ha acabado cada cadena! 😂</div>`
+    : `<div class="dbt-how">${G.stage === 'draw' ? '🎨 Ningún equipo toca nunca su propia cadena. ¡Dibujad lo mejor que podáis!' : '🔎 ¿No sabéis qué es? Inventáoslo: ¡cuanto más divertido, mejor!'}</div>`;
   return `<div class="dbt">${doodleBg()}
     <div class="dbt-top">
-      <div class="dbt-kick">${G.stage === 'write' ? 'Dibuixa i endevina' : `Pas ${G.step} de ${G.nSteps}`}</div>
+      <div class="dbt-kick">${G.stage === 'write' ? 'Dibuja y adivina' : `Paso ${G.step} de ${G.nSteps}`}</div>
       <h1 class="title-font">${t}</h1><p class="dbt-sub">${sub}</p>
     </div>
     <div class="dbt-clock"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" class="bg"/><circle cx="50" cy="50" r="45" class="fg" id="dbtRing"/></svg><b id="dbtCd"></b></div>
@@ -68,7 +68,7 @@ function clock(s, ctx, root) {
 // ---------- revelació ----------
 function itemHTML(it, ctx, big) {
   const tm = ctx.team(it.by);
-  const who = `<div class="dbr-who">${ctx.teamChip(tm)}${it.auto ? '<span class="dbr-auto">😴 no hi era</span>' : ''}</div>`;
+  const who = `<div class="dbr-who">${ctx.teamChip(tm)}${it.auto ? '<span class="dbr-auto">😴 no estaba</span>' : ''}</div>`;
   if (it.t === 'text') return `<div class="dbr-item text ${big ? 'big' : ''}"><div class="dbr-bubble">${big ? '' : ''}«${ctx.esc(it.v)}»</div>${who}</div>`;
   return `<div class="dbr-item draw ${big ? 'big' : ''}"><div class="dbr-frame">${img(it.v, 'dbr-img')}</div>${who}</div>`;
 }
@@ -77,15 +77,15 @@ function revealHTML(s, ctx) {
   const last = R.i === items.length - 1;
   let center;
   if (R.i < 0) {
-    center = `<div class="dbr-intro"><div class="dbr-num">Cadena ${R.c + 1} de ${G.chains.length}</div><h1 class="title-font">La cadena de</h1>${ctx.teamChip(owner)}<p>Mirem què ha passat amb aquesta cadena! 👀</p></div>`;
+    center = `<div class="dbr-intro"><div class="dbr-num">Cadena ${R.c + 1} de ${G.chains.length}</div><h1 class="title-font">La cadena de</h1>${ctx.teamChip(owner)}<p>¡Vamos a ver qué ha pasado con esta cadena! 👀</p></div>`;
   } else {
     const it = items[R.i];
-    const lead = R.i === 0 ? 'Ho va escriure' : it.t === 'draw' ? 'I ho van dibuixar així…' : 'I van endevinar…';
+    const lead = R.i === 0 ? 'Lo escribió' : it.t === 'draw' ? 'Y lo dibujaron así…' : 'Y adivinaron…';
     center = `<div class="dbr-lead">${lead}</div>${itemHTML(it, ctx, true)}`;
     if (last) {
       const firstT = items[0].v, lastT = [...items].reverse().find((x) => x.t === 'text').v;
       const same = norm(firstT) === norm(lastT) && items.length > 2;
-      center += `<div class="dbr-end ${same ? 'ok' : ''}">${items.length > 2 ? (same ? '🎉 Ha arribat sencera!' : `Va començar com «${ctx.esc(firstT)}» i ha acabat com «${ctx.esc(lastT)}» 🤣`) : `Era «${ctx.esc(firstT)}»!`}</div>`;
+      center += `<div class="dbr-end ${same ? 'ok' : ''}">${items.length > 2 ? (same ? '🎉 ¡Ha llegado entera!' : `Empezó como «${ctx.esc(firstT)}» y ha acabado como «${ctx.esc(lastT)}» 🤣`) : `¡Era «${ctx.esc(firstT)}»!`}</div>`;
     }
   }
   const strip = items.map((it, i) => {
@@ -95,7 +95,7 @@ function revealHTML(s, ctx) {
   }).join('');
   return `<div class="dbr">
     <div class="dbr-head"><span class="dbr-kick">Cadena ${R.c + 1}/${G.chains.length}</span>${ctx.teamChip(owner)}
-      <span class="dbr-btns"><button class="btn" id="dbrNext">⏭️ Següent</button><button class="btn ghost" id="dbrPause">⏸️</button></span></div>
+      <span class="dbr-btns"><button class="btn" id="dbrNext">⏭️ Siguiente</button><button class="btn ghost" id="dbrPause">⏸️</button></span></div>
     <div class="dbr-stage">${center}</div>
     <div class="dbr-strip">${strip}</div></div>`;
 }
@@ -112,7 +112,7 @@ function voteHTML(s, ctx) {
   let cols = 1, sz = 0;
   for (let c = 1; c <= Math.max(1, D.length); c++) { const rows = Math.ceil(D.length / c); const z = Math.min(92 / c - 1.2, 40 / rows - 3.2, 22); if (z > sz) { sz = z; cols = c; } }
   return `<div class="dbt dbv">${doodleBg()}
-    <div class="dbt-top"><div class="dbt-kick">Votació</div><h1 class="title-font">🗳️ El dibuix més divertit</h1><p class="dbt-sub">Voteu des del mòbil · <span id="dbvCount"></span></p></div>
+    <div class="dbt-top"><div class="dbt-kick">Votación</div><h1 class="title-font">🗳️ El dibujo más divertido</h1><p class="dbt-sub">Votad desde el móvil · <span id="dbvCount"></span></p></div>
     <div class="dbt-clock small"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" class="bg"/><circle cx="50" cy="50" r="45" class="fg" id="dbtRing"/></svg><b id="dbtCd"></b></div>
     <div class="dbv-grid" style="--cols:${cols};--sz:${sz.toFixed(1)}rem">${D.map((d, k) => `<div class="dbv-card" style="--tc:${ctx.team(d.by)?.color};animation-delay:${k * 0.08}s">${img(d.key, 'dbv-img')}<small>${ctx.esc(d.prompt)}</small></div>`).join('')}</div></div>`;
 }
@@ -136,14 +136,14 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
       fetchKeys(ctx, [R.c, R.c + 1].filter((c) => c < G.chains.length).flatMap((c) => G.chains[c].items.filter((x) => x.t === 'draw' && x.v).map((x) => x.v)));
       if (shownRev !== R.id) {
         shownRev = R.id;
-        if (R.i < 0) { sayOnce(ctx, `${s.games}:rev:${R.c}`, R.c === 0 ? 'Mirem què ha passat amb aquesta cadena!' : ['Mirem què ha passat amb aquesta cadena!', 'Ui, ui, ui…'][R.c % 2]); ctx.SFX.drum(); }
+        if (R.i < 0) { sayOnce(ctx, `${s.games}:rev:${R.c}`, R.c === 0 ? '¡Vamos a ver qué ha pasado con esta cadena!' : ['¡Vamos a ver qué ha pasado con esta cadena!', 'Uy, uy, uy…'][R.c % 2]); ctx.SFX.drum(); }
         else {
           const items = G.chains[R.c].items;
           ctx.SFX.whoosh();
           if (R.i === items.length - 1 && items.length > 2) {
             const lastT = [...items].reverse().find((x) => x.t === 'text').v;
             const same = norm(items[0].v) === norm(lastT);
-            setTimeout(() => { if (shownRev === R.id) { if (same) { ctx.SFX.fanfare(); ctx.confetti(); ctx.say('Increïble! Ha arribat sencera!'); } else { ctx.SFX.fail(); ctx.say(R.c % 2 ? 'Quin embolic més divertit!' : 'Ui, ui, ui…'); } } }, 900);
+            setTimeout(() => { if (shownRev === R.id) { if (same) { ctx.SFX.fanfare(); ctx.confetti(); ctx.say('¡Increíble! ¡Ha llegado entera!'); } else { ctx.SFX.fail(); ctx.say(R.c % 2 ? '¡Qué lío más divertido!' : 'Uy, uy, uy…'); } } }, 900);
           }
         }
       }
@@ -152,7 +152,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
     } else {
       root.innerHTML = voteHTML(s, ctx);
       fetchKeys(ctx, allDrawings(G).map((d) => d.key));
-      sayOnce(ctx, `${s.games}:vote`, 'Ara voteu el dibuix més divertit!');
+      sayOnce(ctx, `${s.games}:vote`, '¡Ahora votad el dibujo más divertido!');
     }
   }
   fillImgs(root, ctx);
@@ -161,7 +161,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
     if (!isTick) fetchKeys(ctx, allDrawings(G).map((d) => d.key)); // per si s'havia perdut la connexió
     clock(s, ctx, root);
     const c = root.querySelector('#dbvCount');
-    if (c) c.textContent = `${(G.voted || []).length} vot${(G.voted || []).length === 1 ? '' : 's'}`;
+    if (c) c.textContent = `${(G.voted || []).length} voto${(G.voted || []).length === 1 ? '' : 's'}`;
   }
   void force;
 }
@@ -177,8 +177,8 @@ export function overBody(s, ctx) {
   const rest = top.filter((d) => !win.includes(d)).slice(0, 4);
   fetchKeys(ctx, [...win, ...rest].map((d) => d.key));
   const im = (d) => { const src = ctx.drawCache[d.key]; return src ? `<img src="${src}" alt="">` : '<div class="dbt-blank">…</div>'; };
-  if (!win.length) return `<p class="dbo-none">Ningú ha votat… tots els artistes guanyen! 🎨</p>`;
+  if (!win.length) return `<p class="dbo-none">Nadie ha votado… ¡todos los artistas ganan! 🎨</p>`;
   return `<div class="dbo">
-    <div class="dbo-win">${win.map((d) => `<div class="dbo-card" style="--tc:${ctx.team(d.by)?.color}">${im(d)}<b>«${ctx.esc(d.prompt)}»</b><span>⭐ ${T[d.id]} vot${T[d.id] === 1 ? '' : 's'}</span></div>`).join('')}</div>
+    <div class="dbo-win">${win.map((d) => `<div class="dbo-card" style="--tc:${ctx.team(d.by)?.color}">${im(d)}<b>«${ctx.esc(d.prompt)}»</b><span>⭐ ${T[d.id]} voto${T[d.id] === 1 ? '' : 's'}</span></div>`).join('')}</div>
     ${rest.length ? `<div class="dbo-rest">${rest.map((d) => `<div class="dbo-mini" style="--tc:${ctx.team(d.by)?.color}">${im(d)}<span>⭐ ${T[d.id]}</span></div>`).join('')}</div>` : ''}</div>`;
 }

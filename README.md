@@ -1,48 +1,41 @@
-# Misteri a la Cerdanya 🕵️🏔️
+# Misterio en Úbeda 🕵️🫒
 
-Joc de detectius per a tota la família (qui ho ha fet, on i amb què?) ambientat a la casa del poble de la Cerdanya: tres plantes de pedra, el jacuzzi del porxo i La Trapa al costat.
-El narrador és **en Joan Anton**, que ho veu tot des del seu iMac al costat de la finestra… i ja sap qui ha estat.
-La **tele** (un ordinador connectat) mostra el tauler, el plànol del pis, les escenes animades, la música i el narrador.
-Cada jugador fa servir el seu **mòbil**. Tot s'actualitza a l'instant per WebSocket.
+Juego de detectives para toda la familia (¿quién lo ha hecho, dónde y con qué?) ambientado en el piso de Úbeda.
+Coco, el caniche, también es sospechoso.
+La **tele** (un ordenador conectado) muestra el tablero, el plano del piso, las escenas, la música y el narrador.
+Cada jugador usa su **móvil**. Todo se actualiza al instante por WebSocket.
 
-## Com es juga
-1. Obre la pàgina principal a l'ordinador de la tele i prem **Crear una partida**.
-2. Tria el cas i qui juga (toca un personatge per activar-lo o desactivar-lo).
-3. Cada persona escaneja el QR amb el mòbil (o entra al web i escriu el codi de 4 lletres) i tria qui és.
-4. **Començar la investigació**: primer surten les instruccions a la tele i als mòbils.
+Además del misterio: bingo de videoclips (con canciones de TikTok), bingo de películas, bingo de números, trivial familiar, parchís, la oca, karaoke, mímica y dibuja y adivina.
 
-**Pausa i continuar un altre dia:** botó ⏸️ a la tele. Tot queda guardat al servidor durant 60 dies.
-Per continuar, obre la mateixa adreça `/tv/CODI` (la pàgina principal també ho recorda).
-Si algú canvia de mòbil, entra al codi i toca el seu personatge ("Sóc jo!").
+## Cómo se juega
+1. Abre la página principal en el ordenador de la tele y pulsa **Crear una partida**.
+2. Elige el juego, el caso y quién juega.
+3. Cada persona escanea el QR con el móvil (o entra en la web y escribe el código de 4 letras) y elige quién es. Los invitados entran con su nombre.
+4. **Empezar**: primero salen las instrucciones en la tele.
+
+**Pausa y continuar otro día:** botón ⏸️ en la tele. Todo queda guardado 60 días; para continuar, abre la misma dirección `/tv/CÓDIGO`.
 
 ## Estructura
-- `src/game.js`: regles del joc (pures, es poden provar amb node)
-- `src/index.js`: Worker de Cloudflare + Durable Object (una partida = un objecte, WebSockets i estat guardat)
-- `public/`: `tv.html` (tele), `play.html` (mòbil), `index.html` (inici), `shared/` (dades, cares, habitacions, narrador)
-- `public/audio/`: música (generada amb `tools/music.py`) i veu del narrador (generada amb `tools/voice.py`)
-- `trailer/trailer.mp4`: tràiler (`trailer/trailer.html` + `tools/trailer_audio.py` + `tools/trailer_render.mjs`)
-- `NOTAS.md` i `referencia/`: tot el que ens ha explicat la família (personatges, gossos, casa, fotos i plànols)
+- `src/game.js`: reglas del juego · `src/index.js`: Worker de Cloudflare + Durable Object · `src/party.js`, `src/games/`: juegos de fiesta
+- `public/`: `tv.html` (tele), `play.html` (móvil), `index.html` (inicio), `shared/` (datos, caras, habitaciones, narrador)
+- `public/audio/`: música (`tools/music.py`) y voz del narrador (`tools/voice.py`)
+- `NOTAS.md` y `referencia/`: la familia y el plano de la casa
 
-## Desenvolupament
+## Desarrollo
 ```
 npm install
 npx wrangler dev          # http://localhost:8787
-npx wrangler deploy       # publica a Cloudflare
 ```
-Veu: Matxa-TTS v2 del BSC (`BSC-LT/matxa-tts-v2-ca-multiaccent-graphemes`, ús no comercial).
-`MATXA_MODEL=ruta/model.onnx python3 tools/voice.py --force`
-
-## Tràiler
+Voz (Piper TTS, voces de https://huggingface.co/rhasspy/piper-voices):
 ```
-MATXA_MODEL=ruta/model.onnx python3 tools/trailer_audio.py     # veu d'en Joan Anton i la iaia Rosita + música
-python3 -m http.server 8811 &                                   # des de l'arrel del repo
-node tools/trailer_render.mjs http://localhost:8811/trailer/trailer.html
+pip install piper-tts
+PIPER_VOICES=carpeta_con_las_voces python3 tools/voice.py --force
 ```
 
-## Publicació (Cloudflare)
-Els fitxers de `public/` es desen al bucket R2 `misteri-cerdanya` i el Worker els serveix d'allà.
+## Publicación (Cloudflare)
+Los ficheros de `public/` se guardan en el bucket R2 `misterio-ubeda` y el Worker los sirve desde allí.
 ```
-CLOUDFLARE_ACCOUNT_ID=... npm run upload     # puja public/ a R2
+CLOUDFLARE_ACCOUNT_ID=... npm run upload     # sube public/ a R2
 npx wrangler deploy -c wrangler.prod.jsonc   # publica el Worker
 ```
-Adreça: https://misteri-cerdanya.jsantisteban.workers.dev/tv
+Dirección: https://misterio-ubeda.jsantisteban.workers.dev/

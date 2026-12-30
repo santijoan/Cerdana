@@ -26,11 +26,11 @@ h1 { margin: 0; font-size: 5rem; }
 .slot { display: flex; align-items: center; gap: 1rem; padding: .9rem 1.1rem; border-radius: 1.2rem; background: var(--panel); border: 1px dashed var(--line); transition: all .3s; }
 .slot .av { width: 3.8rem; height: 3.8rem; filter: grayscale(1) brightness(.6); opacity: .5; }
 .slot .nm { font-size: 1.3rem; font-weight: 600; color: var(--muted); }
-.slot .st { font-size: .95rem; color: var(--muted); }
+.slot .sst { font-size: .95rem; color: var(--muted); }
 .slot.in { border-style: solid; border-color: color-mix(in srgb, var(--c) 70%, transparent); background: color-mix(in srgb, var(--c) 18%, transparent); animation: pop .5s; }
 .slot.in .av { filter: none; opacity: 1; }
 .slot.in .nm { color: var(--text); }
-.slot.in .st { color: var(--green); }
+.slot.in .sst { color: var(--green); }
 .slot .off { color: var(--red) !important; }
 .lobby-actions { display: flex; align-items: center; gap: 2rem; }
 .btn.big { font-size: 1.7rem; padding: 1.2rem 2.4rem; border-radius: 1.4rem; }
@@ -214,7 +214,7 @@ h1 { margin: 0; font-size: 5rem; }
 .slots-h span { color: var(--muted); font-weight: 400; font-size: 1rem; margin-left: .6rem; }
 .slot { cursor: pointer; }
 .slot.disabled { opacity: .28; border-style: dotted; }
-.slot.disabled .st { color: var(--muted); }
+.slot.disabled .sst { color: var(--muted); }
 .case-kicker { font-size: 1.5rem; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); font-weight: 700; margin-bottom: 1.4rem; }
 .case-emoji { font-size: 9rem; text-align: center; animation: floaty 3s ease-in-out infinite; margin-bottom: 1rem; }
 .envelope-wrap { display: flex !important; flex-direction: column; align-items: center; }
@@ -494,7 +494,7 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 .slots.many .slot { padding: .35rem .6rem; gap: .6rem; }
 .slots.many .slot .av { width: 2.4rem; height: 2.4rem; }
 .slots.many .slot .nm { font-size: 1.1rem; }
-.slots.many .slot .st { font-size: .8rem; }
+.slots.many .slot .sst { font-size: .8rem; }
 .lobby-left { overflow-y: auto; max-height: 100vh; }
 /* invitats: el nom llarg no ha de quedar sota la creu */
 .slot.guest { padding-right: 3rem; }
@@ -513,3 +513,53 @@ body:has(.bg-flash) #djbox { visibility: hidden; }
 #ytwrap.pelis.guess .ytcap { display: none; }
 /* pel·lícules: el reproductor s'amplia una mica perquè no es vegi la barra del títol de YouTube ni el logotip */
 #ytwrap.pelis #ytp, #ytwrap.pelis iframe { transform: scale(1.22); transform-origin: 50% 50%; }
+/* Úbeda: 11 personatges al lobby → 4 columnes i targetes més petites */
+.slots { grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1.2rem; }
+.slot { padding: .45rem .7rem; gap: .6rem; }
+.slot .av { width: 3rem; height: 3rem; }
+.slot .nm { font-size: 1.15rem; }
+.slot .sst { font-size: .8rem; }
+.logo-title { font-size: 4.4rem; }
+
+/* sala: parelles */
+.teams .pairs { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.teams .pair { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .45rem .2rem .3rem; border-radius: 99rem; background: #ffffff10; border: 1px solid var(--line); }
+.teams .pair em { font-style: normal; font-size: .8rem; color: var(--gold); font-weight: 700; min-width: 1rem; text-align: center; }
+.teams .pair.lone { border-style: dashed; }
+.teams .pair small { flex-basis: auto; font-size: .75rem; margin-left: .2rem; }
+.teams .pp { cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; border: 2px solid transparent; background: none; color: var(--text); font: 600 .95rem 'Fredoka'; padding: .1rem .35rem .1rem .1rem; border-radius: 99rem; }
+.teams .pp + .pp::before { content: '+'; color: var(--muted); margin: 0 .2rem 0 -.15rem; }
+.teams .pp .av { width: 1.9rem; height: 1.9rem; box-shadow: 0 0 0 2px var(--c); }
+.teams .pp b { max-width: 6.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teams .pp.sel { border-color: var(--gold); background: #f5c45133; }
+.teams .tm.sm { padding: .25rem .8rem; font-size: .95rem; }
+/* moltes persones al tauler */
+.plist.tons { grid-template-columns: 1fr 1fr; gap: .3rem; }
+.plist.tons .pl { padding: .25rem .4rem; }
+.plist.tons .pl > .av { width: 2.2rem; height: 2.2rem; }
+.plist.tons .pl .nm { font-size: .95rem; }
+.plist.tons .pl .meta { font-size: .75rem; }
+.chips.tight { gap: .3rem; }
+.chips.tight .chip { padding: .15rem .45rem; font-size: .9rem; }
+.chips.tight .chip .av { width: 1.7rem; height: 1.7rem; }
+/* sala plena (molts jugadors o parelles) */
+.lobby.crowd .logo-title { font-size: 3rem; margin: 0 0 .5rem; }
+.lobby.crowd .logo-title br { display: none; }
+.lobby.crowd .modes .mode { padding: .3rem .4rem; font-size: .9rem; }
+.lobby.crowd .modes .mode span { font-size: 1.25rem; }
+.lobby.crowd .cases { margin-bottom: .5rem; }
+.lobby.crowd .case { padding: .3rem .25rem; font-size: .78rem; }
+.lobby.crowd .case .e { font-size: 1.2rem; }
+.lobby.crowd .slots { gap: .4rem; margin-bottom: .7rem; }
+.lobby.crowd .slots-h { margin-bottom: .4rem; font-size: 1.1rem; }
+.lobby.crowd .teams small { font-size: .85rem; }
+.lobby.crowd .teams .pairs { gap: .3rem; }
+.lobby.crowd2 .slots { grid-template-columns: repeat(5, 1fr); }
+.lobby.crowd2 .slot { padding: .25rem .45rem; gap: .4rem; }
+.lobby.crowd2 .slot .av { width: 2rem; height: 2rem; }
+.lobby.crowd2 .slot .nm { font-size: .95rem; }
+.lobby.crowd2 .slot .sst { display: none; }
+.lobby.crowd2 .teams .pp .av { width: 1.6rem; height: 1.6rem; }
+.lobby.crowd2 .teams .pp { font-size: .85rem; }
+.lobby.crowd2 .teams .pair { padding: .1rem .35rem .1rem .25rem; }
+.lobby.crowd2 .case { font-size: .72rem; }

@@ -24,62 +24,62 @@ export function view(S, ctx) {
   const G = S.party, my = ctx.my || {}, T = my.task, esc = ctx.esc;
   const stage = G.stage;
   if (stage === 'write' || stage === 'draw' || stage === 'guess') {
-    if (!T) return waitHTML('Un moment…');
+    if (!T) return waitHTML('Un momento…');
     forTask(T.id);
     const n = G.order.length, nd = G.done.length;
     if (T.sent) {
-      const what = T.kind === 'draw' ? 'dibuix' : 'resposta';
+      const what = T.kind === 'draw' ? 'dibujo' : 'respuesta';
       return `<div class="center db-wait">
         <div class="db-big">${T.byMate ? '👍' : '✅'}</div>
-        <h2>${T.byMate ? 'El teu company ja ho ha enviat ✅' : `${T.kind === 'write' ? 'Fet!' : `${what[0].toUpperCase() + what.slice(1)} enviat${T.kind === 'draw' ? '' : 'a'}!`}`}</h2>
+        <h2>${T.byMate ? 'Tu compañero ya lo ha enviado ✅' : `${T.kind === 'write' ? '¡Hecho!' : `¡${what[0].toUpperCase() + what.slice(1)} enviad${T.kind === 'draw' ? 'o' : 'a'}!`}`}</h2>
         ${T.mine && T.kind === 'write' ? `<p class="db-mine">«${esc(T.mine)}»</p>` : ''}
-        <p class="muted">Esperant els altres… (${nd}/${n})</p>
+        <p class="muted">Esperando a los demás… (${nd}/${n})</p>
         <p class="muted">⏱️ ${cd(G.endsAt)} s</p></div>`;
     }
-    if (M.sentTask === T.id && Date.now() - M.sentAt < 6000) return waitHTML('Enviant…');
-    const pair = ctx.myTeam && ctx.myTeam.pids.length > 1 ? `<p class="muted db-pair">👫 Ho podeu fer qualsevol ${ctx.myTeam.pids.length > 2 ? 'de vosaltres' : 'dels dos'}: compta el primer que ho envia.</p>` : '';
-    const head = `<div class="db-head"><span class="db-step">${T.kind === 'write' ? '✍️ Escriu' : T.kind === 'draw' ? '🎨 Dibuixa' : '🤔 Endevina'}${G.step ? ` · pas ${G.step}/${G.nSteps}` : ''}</span><span class="db-cd">⏱️ ${cd(G.endsAt)}</span></div>`;
+    if (M.sentTask === T.id && Date.now() - M.sentAt < 6000) return waitHTML('Enviando…');
+    const pair = ctx.myTeam && ctx.myTeam.pids.length > 1 ? `<p class="muted db-pair">👫 Lo puede hacer cualquiera ${ctx.myTeam.pids.length > 2 ? 'de vosotros' : 'de los dos'}: cuenta el primero que lo envíe.</p>` : '';
+    const head = `<div class="db-head"><span class="db-step">${T.kind === 'write' ? '✍️ Escribe' : T.kind === 'draw' ? '🎨 Dibuja' : '🤔 Adivina'}${G.step ? ` · paso ${G.step}/${G.nSteps}` : ''}</span><span class="db-cd">⏱️ ${cd(G.endsAt)}</span></div>`;
     if (T.kind === 'write') {
       return `${head}<div class="panel db-panel">
-        <h3>Escriu una cosa perquè la dibuixin els altres</h3>
-        <input id="dbText" class="db-input" maxlength="40" autocomplete="off" placeholder="Per exemple: un gos amb barret">
+        <h3>Escribe algo para que lo dibujen los demás</h3>
+        <input id="dbText" class="db-input" maxlength="40" autocomplete="off" placeholder="Por ejemplo: un perro con sombrero">
         <div class="db-chips">${(my.sugg || []).map((w) => `<button class="db-chip" data-dbs="${esc(w)}">${esc(w)}</button>`).join('')}</div>
         <button class="btn green" data-db="send">Enviar ✅</button></div>${pair}`;
     }
     if (T.kind === 'draw') {
-      return `${head}<div class="db-prompt"><small>Dibuixa:</small><b>${esc(T.prompt || '???')}</b></div>
+      return `${head}<div class="db-prompt"><small>Dibuja:</small><b>${esc(T.prompt || '???')}</b></div>
         <div class="db-cwrap"><canvas id="dbCanvas" width="${SIDE}" height="${SIDE}"></canvas></div>
         <div class="db-tools">
           <div class="db-colors">${COLORS.map((c) => `<button class="db-col" data-dbc="${c}" style="--c:${c}" aria-label="color"></button>`).join('')}</div>
-          <div class="db-row">${SIZES.map((s, i) => `<button class="db-size" data-dbz="${i}" aria-label="gruix"><i style="width:${6 + i * 7}px;height:${6 + i * 7}px"></i></button>`).join('')}
+          <div class="db-row">${SIZES.map((s, i) => `<button class="db-size" data-dbz="${i}" aria-label="grosor"><i style="width:${6 + i * 7}px;height:${6 + i * 7}px"></i></button>`).join('')}
             <button class="db-tool" data-db="eraser" aria-label="goma">🧽</button>
-            <button class="db-tool" data-db="undo" aria-label="desfer">↩️</button>
-            <button class="db-tool" data-db="clear" aria-label="esborrar">🗑️</button></div>
+            <button class="db-tool" data-db="undo" aria-label="deshacer">↩️</button>
+            <button class="db-tool" data-db="clear" aria-label="borrar">🗑️</button></div>
         </div>
-        <button class="btn green" data-db="send">Enviar el dibuix ✅</button>${pair}`;
+        <button class="btn green" data-db="send">Enviar el dibujo ✅</button>${pair}`;
     }
     // endevinar
     const key = T.prompt;
     if (key) ctx.getDraws([key]);
     const img = key ? ctx.drawCache[key] : null;
-    return `${head}<div class="db-gimg">${!key ? '<div class="db-blank">🫥<br>El dibuix ha quedat en blanc… inventa-t\'ho!</div>' : img ? `<img src="${img}" alt="dibuix">` : '<div class="db-blank db-load">Carregant el dibuix…</div>'}</div>
-      <div class="panel db-panel"><h3>Què és això?</h3>
-        <input id="dbText" class="db-input" maxlength="40" autocomplete="off" placeholder="Escriu què hi veus">
+    return `${head}<div class="db-gimg">${!key ? '<div class="db-blank">🫥<br>El dibujo se ha quedado en blanco… ¡invéntatelo!</div>' : img ? `<img src="${img}" alt="dibujo">` : '<div class="db-blank db-load">Cargando el dibujo…</div>'}</div>
+      <div class="panel db-panel"><h3>¿Qué es esto?</h3>
+        <input id="dbText" class="db-input" maxlength="40" autocomplete="off" placeholder="Escribe lo que ves">
         <button class="btn green" data-db="send">Enviar ✅</button></div>${pair}`;
   }
   if (stage === 'reveal') {
     return `<div class="center db-wait"><div class="db-big db-tv">📺</div><h2>Mira la tele</h2>
-      <p class="muted">Ara es veu què ha passat amb cada cadena…</p>
-      <button class="btn ghost" data-db="next">⏭️ Següent</button></div>`;
+      <p class="muted">Ahora se ve qué ha pasado con cada cadena…</p>
+      <button class="btn ghost" data-db="next">⏭️ Siguiente</button></div>`;
   }
   if (stage === 'vote' || stage === 'done') {
     const D = [];
     (G.chains || []).forEach((ch, c) => ch.items.forEach((it, i) => { if (it.t === 'draw' && it.v && it.by !== ctx.myTeam?.id) D.push({ id: c + ':' + i, key: it.v }); }));
     for (let i = 0; i < D.length; i += 8) ctx.getDraws(D.slice(i, i + 8).map((d) => d.key));
     const mv = my.myVote;
-    if (!D.length) return waitHTML('No hi ha dibuixos per votar 😅');
-    return `<div class="db-head"><span class="db-step">🗳️ Vota el dibuix més divertit</span>${G.endsAt ? `<span class="db-cd">⏱️ ${cd(G.endsAt)}</span>` : ''}</div>
-      <p class="muted center">${mv ? 'Vot enviat! Pots canviar-lo fins que s\'acabi el temps.' : 'Toca el que t\'agradi més (no pots votar els vostres).'}</p>
+    if (!D.length) return waitHTML('No hay dibujos para votar 😅');
+    return `<div class="db-head"><span class="db-step">🗳️ Vota el dibujo más divertido</span>${G.endsAt ? `<span class="db-cd">⏱️ ${cd(G.endsAt)}</span>` : ''}</div>
+      <p class="muted center">${mv ? '¡Voto enviado! Puedes cambiarlo hasta que se acabe el tiempo.' : 'Toca el que más te guste (no puedes votar los vuestros).'}</p>
       <div class="db-grid">${D.map((d) => `<button class="db-thumb ${mv === d.id ? 'on' : ''}" data-dbv="${d.id}">${ctx.drawCache[d.key] ? `<img src="${ctx.drawCache[d.key]}" alt="">` : '<span>…</span>'}${mv === d.id ? '<em>⭐</em>' : ''}</button>`).join('')}</div>`;
   }
   return waitHTML('Mira la tele 📺');
@@ -176,12 +176,12 @@ export function bind(S, ctx) {
   if (send && T) send.onclick = () => {
     if (T.kind === 'draw') {
       const cv = ctx.$('#dbCanvas');
-      if (!hasInk()) return ctx.toast('Dibuixa alguna cosa primer! ✏️');
+      if (!hasInk()) return ctx.toast('¡Dibuja algo primero! ✏️');
       paint(cv);
       ctx.act('draw', { img: exportImg(cv) });
     } else {
       const v = (inp?.value || M.text).trim();
-      if (!v) return ctx.toast(T.kind === 'write' ? 'Escriu alguna cosa (o tria un suggeriment)' : 'Escriu què creus que és!');
+      if (!v) return ctx.toast(T.kind === 'write' ? 'Escribe algo (o elige una sugerencia)' : '¡Escribe qué crees que es!');
       ctx.act(T.kind, { text: v.slice(0, 40) });
     }
     ctx.vib(40);

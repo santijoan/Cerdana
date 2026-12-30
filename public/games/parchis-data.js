@@ -5,20 +5,20 @@ export const GOAL = 71;
 export const CORR0 = 64;
 // Colors del tauler (índex de color): 0 groc, 1 blau, 2 vermell, 3 verd
 export const COLS = [
-  { name: 'groc', pl: 'grogues', hex: '#f2c12e', dark: '#b8860b' },
-  { name: 'blau', pl: 'blaves', hex: '#1c7ed6', dark: '#0b4f8a' },
-  { name: 'vermell', pl: 'vermelles', hex: '#e03131', dark: '#8f1515' },
-  { name: 'verd', pl: 'verdes', hex: '#2f9e44', dark: '#1b5e28' },
+  { name: 'amarillo', pl: 'amarillas', hex: '#f2c12e', dark: '#b8860b' },
+  { name: 'azul', pl: 'azules', hex: '#1c7ed6', dark: '#0b4f8a' },
+  { name: 'rojo', pl: 'rojas', hex: '#e03131', dark: '#8f1515' },
+  { name: 'verde', pl: 'verdes', hex: '#2f9e44', dark: '#1b5e28' },
 ];
 export const EXIT = [5, 22, 39, 56];
 export const ENTRY = [68, 17, 34, 51];
 export const SAFE = new Set([5, 12, 17, 22, 29, 34, 39, 46, 51, 56, 63, 68]);
 
 export const SAY = [
-  'Menjada! Cap a casa, i vint caselles de premi.',
-  'Una fitxa arriba a la meta! Deu caselles de premi.',
-  'Tres sisos! La fitxa torna cap a casa.',
-  'Tenim guanyador del parxís! Totes les fitxes a la meta!',
+  '¡Comida! A casa, y veinte casillas de premio.',
+  '¡Una ficha llega a la meta! Diez casillas de premio.',
+  '¡Tres seises! La ficha vuelve a casa.',
+  '¡Tenemos ganador del parchís! ¡Todas las fichas en la meta!',
 ];
 
 export const ringSq = (c, p) => ((EXIT[c] - 1 + p) % RING) + 1;
@@ -32,8 +32,8 @@ export function cellOf(c, p) {
 // Text curt per al mòbil
 export function placeName(c, p) {
   if (p < 0) return 'casa';
-  if (p < CORR0) return 'casella ' + ringSq(c, p);
-  if (p < GOAL) return 'passadís ' + (p - CORR0 + 1);
+  if (p < CORR0) return 'casilla ' + ringSq(c, p);
+  if (p < GOAL) return 'pasillo ' + (p - CORR0 + 1);
   return '🏁 meta';
 }
 

@@ -29,7 +29,7 @@ export function partyView(S, PH) {
   const M = MODS[S.party?.kind];
   if (!M) return '';
   if (S.phase === 'partyOver') return overPhone(S, PH.pid, PH.photos);
-  if (!teamOf(S, PH.pid)) return '<div class="center muted" style="margin-top:25vh">Aquesta partida ja ha començat sense tu. Mira la tele! 📺</div>';
+  if (!teamOf(S, PH.pid)) return '<div class="center muted" style="margin-top:25vh">Esta partida ya ha empezado sin ti. ¡Mira la tele! 📺</div>';
   return M.view(S, ctxFor(S, PH));
 }
 export function partyBind(S, PH) {

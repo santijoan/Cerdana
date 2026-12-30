@@ -125,16 +125,16 @@ export function act(st, me, team, msg, now) {
   const G = st.party, T = G.turn;
   const op = msg.op;
   if (!['hit', 'pass', 'who', 'cancel'].includes(op)) return err();
-  if (G.stage !== 'play' || !T) return err('Ara no es pot');
-  if (T.actor !== me.id) return err('No et toca fer mímica 🤫');
+  if (G.stage !== 'play' || !T) return err('Ahora no se puede');
+  if (T.actor !== me.id) return err('No te toca hacer mímica 🤫');
   const w = curWord(T);
   // msg.k = número de la paraula que veu el mòbil: dos tocs seguits no compten dues vegades
   if (!w || Number(msg.k) !== T.words.length - 1 || w.res) return ok({ stale: true });
-  if (now >= (T.graceAt || T.endsAt) + 300) return err("S'ha acabat el temps");
+  if (now >= (T.graceAt || T.endsAt) + 300) return err('Se ha acabado el tiempo');
   const solo = G.teamMode !== 'parelles';
   if (op === 'hit') {
     if (T.picking) return ok({ stale: true });
-    if (now >= T.endsAt + 300) return err("S'ha acabat el temps");
+    if (now >= T.endsAt + 300) return err('Se ha acabado el tiempo');
     if (solo) { T.picking = true; return ok(); }
     w.res = 'ok'; T.hits++; G.score[T.team]++;
   } else if (op === 'cancel') {
@@ -146,14 +146,14 @@ export function act(st, me, team, msg, now) {
     if (!T.picking) return ok({ stale: true });
     const pid = String(msg.pid || '');
     const gt = G.teams.find((t) => t.pids.includes(pid));
-    if (!gt || gt.id === T.team) return err('Tria qui ho ha endevinat');
+    if (!gt || gt.id === T.team) return err('Elige quién lo ha adivinado');
     w.res = 'ok'; w.by = pid; T.picking = false; T.hits++;
     G.score[T.team]++; G.score[gt.id]++;
     G.guessed[pid] = (G.guessed[pid] || 0) + 1;
   } else if (op === 'pass') {
     if (T.picking) return ok({ stale: true });
-    if (T.passes >= MAX_PASS) return err('Ja no pots passar més 😅');
-    if (now >= T.endsAt + 300) return err("S'ha acabat el temps");
+    if (T.passes >= MAX_PASS) return err('Ya no puedes pasar más 😅');
+    if (now >= T.endsAt + 300) return err('Se ha acabado el tiempo');
     w.res = 'pass'; T.passes++;
   }
   if (T.graceAt || now >= T.endsAt) { T.graceAt = null; endTurn(st, now); return ok(); }
@@ -177,7 +177,7 @@ export function tvAct(st, msg, now) {
     if (G.turn.id !== msg.id || now - (G.turn.recapAt || 0) < 1500) return ok({ stale: true });
     beginTurn(st, now); return ok();
   }
-  return err('Ara no');
+  return err('Ahora no');
 }
 function forceEnd(st, now) { const T = st.party.turn; T.picking = false; T.graceAt = null; endTurn(st, now); }
 

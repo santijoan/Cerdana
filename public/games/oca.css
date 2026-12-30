@@ -29,7 +29,7 @@
 .oca-msg { min-height: 4rem; font-size: 1.5rem; text-align: center; }
 .oev { padding: .5rem .8rem; border-radius: .8rem; background: #ffffff12; margin-bottom: .4rem; animation: pop .4s; }
 .oev.oca, .oev.win { background: #f5c45133; color: #ffe08a; }
-.oev.calavera, .oev.pou, .oev.presó, .oev.posada { background: #ff6b6b33; }
+.oev.calavera, .oev.pozo, .oev.cárcel, .oev.posada { background: #ff6b6b33; }
 #ocaTeams { display: flex; flex-direction: column; gap: .5rem; overflow: auto; }
 .oteam { display: flex; align-items: center; gap: .7rem; padding: .5rem .7rem; border-radius: 1rem; background: #ffffff0c; border-left: .4rem solid var(--tc); flex-wrap: wrap; }
 .oteam.cur { background: color-mix(in srgb, var(--tc) 25%, transparent); }
