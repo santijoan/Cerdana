@@ -807,6 +807,10 @@ export function render(s, prev, root, ctx) {
   } else if (G.stage === 'play') {
     if (!sim || sim.key !== s.games + ':' + G.round) {
       newSim(s, ctx, G.round, false);
+      // la tele s'ha recarregat a mitja ronda: la ronda torna a començar però amb el rellotge on anava,
+      // perquè acabi abans que el servidor la doni per empatada (FALLBACK_MS)
+      const late = (ctx.now() - (G.roundAt || 0) - COUNT_MS) / 1000;
+      if (G.roundAt && late > 5) sim.t = Math.min(late, (ROUND_MS - 20000) / 1000);
       if (G.round === 1 && !said.has(s.games + ':go1')) ctx.stopVoice?.(); // si s'han saltat les instruccions, el narrador calla
       sayOnce(s.games + ':go' + G.round, SAY[5]);
     }

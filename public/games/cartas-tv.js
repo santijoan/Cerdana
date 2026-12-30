@@ -162,7 +162,7 @@ function updTable(s, ctx, root) {
       badge.innerHTML = U ? (U.called ? '¡ÚLTIMA!' : '⚠️ ¡1 carta!') : el.classList.contains('off') ? '😴 juega solo' : '';
     }
     const cur = T && ctx.team(T.team);
-    root.querySelector('#ctvTurn').innerHTML = cur ? `<span class="ctv-tl">Le toca a</span>${ctx.teamAvs(cur)}<b style="color:${cur.color}">${nm(ctx, cur)}</b>${T.drawn ? '<em>ha robado… ¿la tira?</em>' : ''}<span class="ctv-tsec" id="ctvTsec"></span>` : '';
+    root.querySelector('#ctvTurn').innerHTML = cur ? `<span class="ctv-tl">Le toca a</span>${ctx.teamAvs(cur)}<b style="color:${cur.color}">${nm(ctx, cur)}</b>${T.drawn ? (cur.pids.length > 1 ? '<em>han robado… ¿la tiran?</em>' : '<em>ha robado… ¿la tira?</em>') : ''}<span class="ctv-tsec" id="ctvTsec"></span>` : '';
   }
   // rellotge del torn
   if (T && !s.paused) {
@@ -227,11 +227,12 @@ function bumpSeat(root, tid, cls) {
 }
 function logLine(s, ctx, e) {
   const t = (id) => `<b style="color:${ctx.team(id)?.color}">${nm(ctx, ctx.team(id))}</b>`;
+  const n = (id, one, many) => (ctx.team(id)?.pids.length > 1 ? many : one); // parelles: verb en plural
   switch (e.k) {
-    case 'play': return `${t(e.team)} tira ${cardName(e.card)}${!e.card.c ? ` → ${COLORS[e.color].short}` : ''}`;
-    case 'draw': return e.why === 'turn' || e.why === 'time' ? `${t(e.team)} roba ${e.count === 1 ? 'una carta' : e.count}` : e.why === 'catch' ? `${t(e.team)} roba 2 (¡pillado!)` : `${t(e.team)} roba ${e.count}`;
-    case 'pass': return e.why === 'pass' || e.why === 'nofit' ? `${t(e.team)} pasa` : '';
-    case 'catch': return `😱 ${t(e.by)} ha pillado a ${t(e.team)}`;
+    case 'play': return `${t(e.team)} ${n(e.team, 'tira', 'tiran')} ${cardName(e.card)}${!e.card.c ? ` → ${COLORS[e.color].short}` : ''}`;
+    case 'draw': return e.why === 'turn' || e.why === 'time' ? `${t(e.team)} ${n(e.team, 'roba', 'roban')} ${e.count === 1 ? 'una carta' : e.count}` : e.why === 'catch' ? `${t(e.team)} ${n(e.team, 'roba 2 (¡pillado!)', 'roban 2 (¡pillados!)')}` : `${t(e.team)} ${n(e.team, 'roba', 'roban')} ${e.count}`;
+    case 'pass': return e.why === 'pass' || e.why === 'nofit' ? `${t(e.team)} ${n(e.team, 'pasa', 'pasan')}` : '';
+    case 'catch': return `😱 ${t(e.by)} ${n(e.by, 'ha', 'han')} pillado a ${t(e.team)}`;
     case 'ultima': return e.pre ? '' : `📣 ${t(e.team)}: ¡Última!`;
     case 'shuffle': return '🔀 Se baraja el montón';
     case 'timeout': return `⏰ ${t(e.team)}: se acabó el tiempo`;
@@ -268,7 +269,7 @@ function handleEvents(s, ctx, root, fresh) {
       k++;
     } else if (e.k === 'skip') {
       bumpSeat(root, e.team, 'skipped');
-      banner(root, `<span class="big">⦸</span><small>¡Salta turno! ${nm(ctx, ctx.team(e.team))} no juega</small>`, 'skip', 2000);
+      banner(root, `<span class="big">⦸</span><small>¡Salta turno! ${nm(ctx, ctx.team(e.team))} ${ctx.team(e.team)?.pids.length > 1 ? 'no juegan' : 'no juega'}</small>`, 'skip', 2000);
       ctx.SFX.fail(); sayOnce(ctx, 'ev:' + e.n, '¡Salta turno!');
     } else if (e.k === 'rev') {
       banner(root, `<span class="big">⇄</span><small>¡Cambio de sentido!${G.order.length === 2 ? ' Vuelve a tirar' : ''}</small>`, 'rev', 2000);
@@ -289,7 +290,7 @@ function handleEvents(s, ctx, root, fresh) {
       }
     } else if (e.k === 'catch') {
       bumpSeat(root, e.team, 'hit');
-      banner(root, `<span class="big">😱 ¡PILLADO!</span><small>${nm(ctx, ctx.team(e.by))} ha pillado a ${nm(ctx, ctx.team(e.team))}: ${ctx.team(e.team)?.pids.length > 1 ? 'roban' : 'roba'} 2</small>`, 'catch', 2600);
+      banner(root, `<span class="big">😱 ¡PILLADO!</span><small>${nm(ctx, ctx.team(e.by))} ${ctx.team(e.by)?.pids.length > 1 ? 'han' : 'ha'} pillado a ${nm(ctx, ctx.team(e.team))}: ${ctx.team(e.team)?.pids.length > 1 ? 'roban' : 'roba'} 2</small>`, 'catch', 2600);
       ctx.SFX.fail(); sayOnce(ctx, 'ev:' + e.n, '¡Pillado! Roba dos cartas.');
     } else if (e.k === 'shuffle') {
       SND.shuffle(); sayOnce(ctx, 'ev:' + e.n, 'Barajamos las cartas del montón.');
