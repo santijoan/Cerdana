@@ -259,7 +259,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
       m.querySelectorAll('[data-kkskip]').forEach((b) => (b.onclick = () => { ctx.SFX.blip(); ctx.act('skip', { id: S.id }); }));
     }
     const sk = sideHTML(s, ctx);
-    if (sk !== sideKey) { sideKey = sk; root.querySelector('#kkSide').innerHTML = sk; }
+    if (sk !== sideKey) { sideKey = sk; const el = root.querySelector('#kkSide'); el.innerHTML = sk; const n = s.party.teams.length; el.classList.toggle('n7', n > 6 && n <= 9); el.classList.toggle('n10', n > 9); }
     if (S.id !== lastStep) { const first = !lastStep; lastStep = S.id; if (!first || S.k !== 'reveal' || now < S.endsAt - KK_REV_LATE) onStep(s, ctx, S); }
     // vídeo: títol i rètol de qui canta
     const t = ctx.team(S.team), v = KSONG[S.song];

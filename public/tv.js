@@ -20,9 +20,11 @@ const nm = (id) => esc(P(id)?.name || '?');
 const CASE = () => CASES.find((c) => c.id === S.caseId) || CASES[0];
 // narrador: la família té les frases gravades; els invitats i les parelles es diuen pel nom
 const solo = (p) => p && !p.guest && !p.mates?.length && CARD[p.char];
-const sayName = (p) => (!p ? '' : solo(p) ? N.name(p.char) : p.name);
-const sayTurn = (p) => (!p ? '' : solo(p) ? N.turn(p.char) : `Turno de ${p.name}.`);
-const sayWin = (p) => (solo(p) ? N.win(p.char) : `¡${p.name} ${p.mates?.length ? 'han' : 'ha'} resuelto el misterio! ¡Muy bien, detectives!`);
+// parella/grup només de la família: [char, char…] (les parelles de dos estan gravades)
+const famGroup = (p) => (p && !p.guest && p.mates?.length && CARD[p.char] && p.mates.every((m) => !m.guest && CARD[m.char]) ? [p.char, ...p.mates.map((m) => m.char)] : null);
+const sayName = (p) => (!p ? '' : solo(p) ? N.name(p.char) : famGroup(p) ? N.group(famGroup(p)) : p.name);
+const sayTurn = (p) => (!p ? '' : solo(p) ? N.turn(p.char) : famGroup(p) ? N.turnGroup(famGroup(p)) : `Turno de ${p.name}.`);
+const sayWin = (p) => (solo(p) ? N.win(p.char) : famGroup(p) ? N.winGroup(famGroup(p)) : `¡${p.name} ${p.mates?.length ? 'han' : 'ha'} resuelto el misterio! ¡Muy bien, detectives!`);
 let pairSel = null;
 const face = (p) => (p && p.mates ? { ...p, mates: undefined, name: p.ownName || p.name } : p); // la cara d'una sola persona (sospitós) // sala: primera persona tocada per canviar de parella
 
@@ -65,7 +67,7 @@ $('#bSound').onclick = () => { prefs.sound = !prefs.sound; localStorage.tvSound 
 $('#bVoice').onclick = () => { setVoice(!audioPrefs.voice); setBtn(); };
 $('#bMusic').onclick = () => { setMusic(!audioPrefs.music); setBtn(); if (S) musicFor(); };
 $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
-$('#bSkip').onclick = () => { if (S?.phase === 'party' && confirm('¿Quieres terminar este juego y volver a la sala?')) return net.act('restart', { force: true }); if (S?.phase === 'turn' && confirm('¿Quieres saltar el turno actual? (solo si alguien se ha quedado colgado)')) net.act('forceSkip'); };
+$('#bSkip').onclick = () => { if (['party', 'bingo', 'quiz'].includes(S?.phase) && confirm('¿Quieres terminar este juego y volver a la sala?')) return net.act('restart', { force: true }); if (S?.phase === 'turn' && confirm('¿Quieres saltar el turno actual? (solo si alguien se ha quedado colgado)')) net.act('forceSkip'); };
 $('#bPause').onclick = () => { if (['turn', 'bingo', 'quiz', 'party'].includes(S?.phase)) net.act('pause'); };
 $('#bResume').onclick = () => { audio(); if (S?.paused) net.act('pause'); };
 setBtn();
@@ -106,7 +108,7 @@ function render(prev, force = false) {
   if (s.phase === 'lobby') { show('s-lobby'); renderLobby(prev); }
   else if (s.phase === 'intro') { show('s-intro'); renderIntro(prev); }
   else if (s.phase === 'turn') { show('s-game'); renderGame(prev, force); }
-  else if (s.phase === 'bingo' || s.phase === 'bingoOver') { show('s-bingo'); renderBingo(s, BH); if (s.bingo?.pelUsed?.length) try { localStorage.pelisSeen = JSON.stringify(s.bingo.pelUsed); } catch {} }
+  else if (s.phase === 'bingo' || s.phase === 'bingoOver') { show('s-bingo'); renderBingo(s, BH); if (s.bingo?.pelUsed?.length) try { localStorage.pelisSeen = JSON.stringify(s.bingo.pelUsed); } catch {} if (s.bingo?.vidUsed?.length) try { localStorage.vidSeen = JSON.stringify(s.bingo.vidUsed); } catch {} }
   else if (s.phase === 'quiz' || s.phase === 'quizOver') { show('s-quiz'); renderQuiz(s, BH); if (s.quiz?.seen?.length) try { localStorage.quizSeen = JSON.stringify(s.quiz.seen); } catch {} }
   else if (s.phase === 'party' || s.phase === 'partyOver') { show('s-party'); renderParty(s, prev, BH); prevParty = s; }
   else if (s.phase === 'over') {
@@ -198,7 +200,7 @@ function renderLobby() {
   const ready = duo && n > 1 ? `${n} jugadores · ${Math.max(1, Math.floor(n / 2))} equipo${Math.floor(n / 2) === 1 ? '' : 's'} listos` : `${n} jugador${n === 1 ? '' : 'es'} listo${n === 1 ? '' : 's'}`;
   $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Hace falta al menos 1 jugador' : `Hacen falta al menos ${minP} jugadores${duo ? ' (por parejas)' : ''}`) : maxT && nT > maxT ? `⚠️ Como mucho ${maxT} ${duo ? 'parejas' : 'jugadores'} en este juego${duo ? '' : ': ¡probad por parejas!'}` : ready;
 }
-$('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} let pel = []; try { pel = JSON.parse(localStorage.pelisSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : S?.mode === 'pelis' ? { seen: pel } : {}); };
+$('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} let pel = []; try { pel = JSON.parse(localStorage.pelisSeen || '[]'); } catch {} let vid = []; try { vid = JSON.parse(localStorage.vidSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : S?.mode === 'pelis' ? { seen: pel } : S?.mode === 'videos' ? { seen: vid } : {}); };
 
 // ---------- INTRO ----------
 let howtoTimers = [];
@@ -418,7 +420,7 @@ function renderStage(prev, force) {
       const R = T.refute;
       h = `<div class="kick">Sospecha de ${nm(R.by)}</div><div class="cards">${[R.sug.suspect, R.sug.room, R.sug.item].map((c) => cardHTML(c, { players: s.players, photos })).join('')}</div>
         <div class="sub">Esperando a que <b>${nm(R.who)}</b> elija qué carta enseña… 🤫</div>
-        ${R.passed.length ? `<div class="chips">${R.passed.map((id) => `<span class="chip no">${avatar(P(id), photos)} no tiene ninguna</span>`).join('')}</div>` : ''}`;
+        ${R.passed.length ? `<div class="chips">${R.passed.map((id) => `<span class="chip no">${avatar(P(id), photos)} ${nm(id)}: ${P(id)?.mates?.length ? 'no tienen' : 'no tiene'} ninguna</span>`).join('')}</div>` : ''}`;
       break;
     }
     case 'mini': h = miniStage(M); break;
@@ -523,7 +525,7 @@ function turnEffects(prev) {
     const wn = M.kind === 'vote' ? (M.prize ? T.pid : null) : M.winner;
     const wp = wn && P(wn);
     if (M.kind === 'trivia') say(N.answerWas, M.opts[M.correct]);
-    say(wp ? [sayName(wp), wp.mates?.length ? '¡ganan una pista!' : N.miniWin] : N.miniNone);
+    say(wp ? [sayName(wp), wp.mates?.length ? N.miniWinMates : N.miniWin] : N.miniNone);
   }
 }
 

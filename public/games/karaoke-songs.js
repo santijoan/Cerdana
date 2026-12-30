@@ -1,7 +1,7 @@
 // Karaoke: versions KARAOKE de YouTube (instrumental sense la veu principal + lletra a la pantalla).
 // Cada id s'ha comprovat amb l'oEmbed de YouTube i la pàgina /embed (es pot incrustar) i el títol diu karaoke/instrumental;
 // com a principal (yt) va, quan s'ha pogut, el que s'ha vist reproduir-se en un reproductor incrustat de debò.
-// yt: vídeo principal · alt: vídeo de recanvi (un altre canal) si el primer falla · lang: es, ca, en · tag: nadal | disney
+// yt: vídeo principal · alt: vídeo de recanvi (un altre canal) si el primer falla · lang: es, en · tag: nadal | disney
 // Els vídeos de karaoke tenen compte enrere al principi: es reprodueixen des del segon 0.
 export const KSONGS = [
   { id: 'hijodelaluna', yt: 'CxtHYMMMk_M', alt: 'VjNhDWjZnVY', title: 'Hijo de la luna', artist: 'Mecano', year: 1986, lang: 'es' },  // PARTY TYME KARAOKE EN ESPAÑOL
@@ -40,7 +40,6 @@ export const KSONGS = [
   { id: 'soldadito', yt: 'VmyxJilvHuc', alt: '7IKmSiyqcrg', title: 'Soldadito marinero', artist: 'Fito & Fitipaldis', year: 2003, lang: 'es' },  // KaraokeMedia
   { id: 'mediterraneo', yt: 'sGrSpE9bhSs', alt: 'dMyHzRjXRek', title: 'Mediterráneo', artist: 'Joan Manuel Serrat', year: 1971, lang: 'es' },  // PARTY TYME KARAOKE EN ESPAÑOL
   { id: 'wakawaka', yt: '3h8SMu6lPzI', alt: 'FDaE9SgBtB4', title: 'Waka Waka (Esto es África)', artist: 'Shakira', year: 2010, lang: 'es' },  // KaraokeMedia
-  { id: 'amigos', yt: '-1iEOi59cvI', alt: 'k-PVrlqOqMU', title: 'Amigos para siempre', artist: 'Los Manolos', year: 1992, lang: 'es' },  // KaraokeMedia
   { id: 'fiesta', yt: 'jzUN4ZFl2E4', alt: 'i7c3PQuRx6A', title: 'Fiesta', artist: 'Raffaella Carrà', year: 1977, lang: 'es' },  // PARTY TYME KARAOKE EN ESPAÑOL
   { id: 'luchagigantes', yt: 'aJ2khzyz8Hs', alt: 'pP-IAIlS560', title: 'Lucha de gigantes', artist: 'Nacha Pop', year: 1987, lang: 'es' },  // Karaoke All Stars
   { id: 'dancingqueen', yt: 'a3vO3thiYV4', alt: 'qjMSGIfB1j8', title: 'Dancing Queen', artist: 'ABBA', year: 1976, lang: 'en' },  // Zoom Karaoke Official

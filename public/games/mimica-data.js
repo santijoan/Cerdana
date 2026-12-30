@@ -76,7 +76,7 @@ export const WORDS = [
   ...L('nadal', [
     ['Los Reyes Magos', '👑'], ['Tocar la zambomba', '🥁'], ['Montar el belén', '🐑'], ['El roscón de Reyes', '🥯'], ['Encontrar el haba del roscón', '🫘'],
     ['Turrón', '🍫'], ['Papá Noel', '🎅'], ['Un reno', '🦌'], ['Decorar el árbol de Navidad', '🎄'], ['Las doce campanadas', '🔔'],
-    ['Comerse las uvas en Nochevieja', '🍇'], ['Brindar con cava', '🥂'], ['Pavo de Nochebuena', '🍗'], ['Comer polvorones', '🍪'], ['Cantar villancicos', '🎤'],
+    ['Comerse las uvas en Nochevieja', '🍇'], ['Brindar con champán', '🥂'], ['Pavo de Nochebuena', '🍗'], ['Comer polvorones', '🍪'], ['Cantar villancicos', '🎤'],
     ['Escribir la carta a los Reyes', '✉️'], ['La cabalgata de Reyes', '🐫'], ['Un ángel', '👼'], ['El buey y la mula', '🐂'], ['Un pastorcillo', '🧑‍🌾'],
     ['Envolver regalos', '🎁'], ['Comer mazapán', '🍬'], ['La lotería de Navidad', '🎟️'], ['Cantar el Gordo de la lotería', '💰'], ['Una estrella fugaz', '🌠'],
     ['Colgar el calcetín', '🧦'], ['Recibir carbón', '⚫'], ['El paje real', '🤴'], ['Pedir caramelos en la cabalgata', '🍬'], ['Un trineo', '🛷'],
@@ -90,9 +90,9 @@ export const WORDS = [
   ]),
   ...L('familia', [
     ['La abuela María cocinando', '👵'], ['La abuela María haciendo unos andrajos', '🥘'], ['Coco pidiendo comida', '🐩'], ['Coco robando un calcetín', '🧦'], ['Pasear a Coco por el centro', '🐕'],
-    ['Joan con la moto', '🏍️'], ['Pau contando un chiste', '🤣'], ['Carlos y Daniel jugando a la consola', '🎮'], ['Las primas haciéndose un selfie', '🤳'],
+    ['Joan bañando a Coco', '🛁'], ['Pau contando un chiste', '🤣'], ['Carlos y Daniel jugando a la consola', '🎮'], ['Las primas haciéndose un selfie', '🤳'],
     ['Laura, Bárbara y Celia bailando sevillanas', '💃'], ['Valeria y María cantando en el coche', '🎤'], ['Tomar el aperitivo en una terraza', '🫒'], ['Ir a por cerveza a la nevera', '🍺'], ['Pasear por la plaza Vázquez de Molina', '🏛️'],
-    ['Llegar a Úbeda y abrir la casa', '🔑'], ['Pedir unas tapas en el bar', '🍤'], ['Una partida de cartas en la sobremesa', '🃏'], ['Echarse la siesta en el sofá', '🛋️'], ['Recoger aceitunas en el olivar', '🫒'],
+    ['Llegar a Úbeda y abrir el piso', '🔑'], ['Pedir unas tapas en el bar', '🍤'], ['Una partida de cartas en la sobremesa', '🃏'], ['Echarse la siesta en el sofá', '🛋️'], ['Recoger aceitunas en el olivar', '🫒'],
     ['Ir de compras a Jaén', '🛍️'], ['Ver una procesión de Semana Santa', '⛪'], ['Mojar pan en aceite de oliva', '🍞'], ['Buscar sitio para aparcar en el centro', '🚗'], ['Pasar calor en agosto', '🥵'],
     ['Comer pipas en el banco del paseo', '🌻'], ['Hacer una foto de familia y que alguien cierre los ojos', '😑'], ['Buscar el mando de la tele', '📺'], ['Hablar todos a la vez en la comida', '🗣️'], ['Cantar el Cumpleaños feliz', '🎂'],
   ]),

@@ -1,9 +1,8 @@
 import { VIDEOS, vTeaser, vHint, vWas } from './videos.js';
-import { SONGS } from './songs.js';
 import { TRIVIA_GEN } from './trivia-extra.js';
 // Frases del narrador (neutre, com a casa dels avis). La tele les reprodueix amb àudio pregravat (veu castellana)
 // i el generador (tools/voice.py) les grava totes a partir d'aquest mateix fitxer.
-import { SUSPECTS, ITEMS, ROOMS, CASES, QUESTIONS, TRIVIA, NUMBERS, SUERTE, CARD } from './data.js';
+import { SUSPECTS, ITEMS, ROOMS, CASES, QUESTIONS, TRIVIA, NUMBERS, SUERTE, CARD, PLAYABLE } from './data.js';
 
 export const hashText = (t) => {
   let h = 5381;
@@ -25,7 +24,7 @@ export const N = {
     ['Todas las demás cartas se reparten entre los jugadores. Cada uno ve las suyas en su móvil.',
       'Muy importante: si una carta la tiene alguien, esa carta no está en el sobre.'],
     ['En el móvil tenéis una libreta de detective.',
-      'Celia tiene a Laura, la habitación 3 y la aceitera. Esas tres cartas ya salen tachadas solas.'],
+      'Celia tiene a Laura, la habitación de la abuela y la aceitera. Esas tres cartas ya salen tachadas solas.'],
     ['Cuando os toque, tirad el dado desde el móvil y avanzad por el pasillo.',
       'Celia saca un cuatro y entra en la cocina.'],
     ['Al entrar en una habitación, hacéis una sospecha.',
@@ -55,6 +54,7 @@ export const N = {
   none: '¡Nadie tiene ninguna de estas cartas! Muy sospechoso…',
   mini: { vote: '¡Votación familiar! Todos al móvil.', trivia: '¡Pregunta de trivial para todos!', number: '¿Quién se acerca más? Escribid un número en el móvil.', reflex: '¡Reflejos! ¡Cuando la pantalla se ponga verde, pulsad el botón!' },
   miniWin: '¡gana una pista!',
+  miniWinMates: '¡ganan una pista!',
   miniNone: 'Esta vez nadie gana la pista.',
   answerWas: 'La respuesta correcta era…',
   suerte: '¡Carta de la suerte!',
@@ -105,7 +105,7 @@ export const N = {
       '¡Coged el micrófono imaginario!',
       '¡Y ahora, una sorpresa!',
       '¡Guau, guau! ¡Que suene!',
-      '¡Esta es de TikTok, primas!',
+      '¡Primas, esta es para vosotras!',
     ],
     party: [
       '¡Venga, que no os veo bailar ni cantar!',
@@ -127,7 +127,12 @@ export const N = {
   name: (id) => CARD[id].art,          // "la abuela María"
   room: (id) => CARD[id].a,            // "en la cocina"
   item: (id) => CARD[id].amb,          // "con el abanico de la abuela"
+  // parelles (o grups) de la família: "la abuela María y Laura"
+  group: (chars) => cap(joinNames(chars.map((c) => CARD[c].art))),
+  turnGroup: (chars) => `Turno de ${joinNames(chars.map((c) => CARD[c].art))}.`,
+  winGroup: (chars) => `¡${cap(joinNames(chars.map((c) => CARD[c].art)))} han resuelto el misterio! ¡Muy bien, detectives!`,
 };
+function joinNames(n) { return n.length > 2 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : n.join(' y '); }
 // Totes les frases del tutorial, seguides (es graven com la resta)
 N.howto = N.tutorial.flat();
 
@@ -142,8 +147,9 @@ export function hypeTexts() {
 // Totes les frases que es poden dir (per gravar-les)
 export function allTexts() {
   const t = [N.welcome, ...N.howto, N.caseEnd, N.start, N.sug, N.think, N.shown, N.none, ...Object.values(N.mini), N.miniWin, N.miniNone, N.answerWas,
-    N.suerte, N.coco, ...Object.values(N.bingo), ...SONGS.flatMap((x) => [x.title, x.hint]), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, N.quizWin, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
+    N.miniWinMates, N.suerte, N.coco, ...Object.values(N.bingo).flat(), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, N.quizWin, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
   for (const s of SUSPECTS) t.push(N.turn(s.id), N.win(s.id), N.name(s.id));
+  for (const a of PLAYABLE) for (const b of PLAYABLE) if (a !== b) t.push(N.group([a, b]), N.turnGroup([a, b]), N.winGroup([a, b]));
   for (const r of ROOMS) t.push(N.room(r.id));
   for (const i of ITEMS) t.push(N.item(i.id));
   for (const c of CASES) t.push(c.speech);

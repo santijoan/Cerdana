@@ -110,6 +110,12 @@
 .mmt-words.many .mmt-w { padding: .4rem .8rem; }
 .mmt-words.many .mmt-w .e { font-size: 1.8rem; }
 .mmt-words.many .mmt-w .t { font-size: 1.3rem; }
+.mmt-words.many .mmt-w .by { font-size: 0; } /* moltes paraules: només la cara de qui l'ha endevinada */
+.mmt-words.lots { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.mmt-words.lots .mmt-w { padding: .25rem .6rem; gap: .4rem; }
+.mmt-words.lots .mmt-w .e { font-size: 1.5rem; }
+.mmt-words.lots .mmt-w .t { font-size: 1.15rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mmt-words.lots .mmt-w .r { font-size: 1.4rem; }
 .mmt-next { font-size: 1.9rem; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: .2rem; background: #ffffff10; border-radius: 99rem; padding: .5rem 1.6rem; }
 #mmtNextCd { opacity: .75; margin-left: .4rem; }
 .mmt-recap.skip { justify-content: center; }

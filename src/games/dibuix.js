@@ -18,18 +18,29 @@ const randWord = () => WORDS[Math.floor(Math.random() * WORDS.length)];
 export function start(st, now) {
   const G = st.party;
   const n = G.teams.length;
+  G.nSteps = Math.min(n - 1, MAX_STEPS);
+  // amb pocs equips les cadenes són molt curtes: es juguen més rondes (cada ronda, cadenes noves)
+  G.rounds = n <= 2 ? 3 : n === 3 ? 2 : 1;
+  G.round = 0;
+  G.chains = [];
+  G.votes = {};
+  G.tally = null;
+  newRound(st, now);
+}
+
+function newRound(st, now) {
+  const G = st.party, n = G.teams.length;
+  G.round++;
+  G.base = G.chains.length; // les cadenes d'aquesta ronda són G.chains[base .. base+n-1]
+  G.order = pick(G.teams.map((t) => t.id), n); // ordre de la rotació (a l'atzar)
+  G.chains.push(...G.order.map((id) => ({ owner: id, items: [] })));
+  G.sugg = Object.fromEntries(G.teams.map((t) => [t.id, pick(WORDS, 3)]));
   G.stage = 'write';
   G.step = 0;
-  G.nSteps = Math.min(n - 1, MAX_STEPS);
-  G.order = pick(G.teams.map((t) => t.id), n); // ordre de la rotació (a l'atzar)
-  G.chains = G.order.map((id) => ({ owner: id, items: [] }));
-  G.sugg = Object.fromEntries(G.teams.map((t) => [t.id, pick(WORDS, 3)]));
   G.done = {};
   G.stepAt = now;
   G.endsAt = now + T_WRITE;
   G.rev = null;
-  G.votes = {};
-  G.tally = null;
   schedule(st, now);
 }
 
@@ -39,7 +50,7 @@ export const stepKind = (k) => (k === 0 ? 'write' : k % 2 === 1 ? 'draw' : 'gues
 function chainFor(G, teamId) {
   const n = G.order.length, ti = G.order.indexOf(teamId);
   if (ti < 0) return -1;
-  return ((ti - G.step) % n + n) % n;
+  return (G.base || 0) + ((ti - G.step) % n + n) % n;
 }
 
 const isOn = (st, pid) => st.players.find((p) => p.id === pid)?.connected !== false;
@@ -61,7 +72,7 @@ function endStep(st, now) {
   const n = G.order.length;
   for (let c = 0; c < n; c++) {
     const by = G.order[handlerIdx(n, c, G.step)];
-    const items = G.chains[c].items;
+    const items = G.chains[(G.base || 0) + c].items;
     if (items.length > G.step) continue;
     if (G.stage === 'write') items.push({ t: 'text', v: randWord(), by, auto: true });
     else if (G.stage === 'draw') items.push({ t: 'draw', v: null, by, auto: true });
@@ -80,7 +91,8 @@ function startReveal(st, now) {
   const G = st.party;
   G.stage = 'reveal';
   G.endsAt = null;
-  G.rev = { c: 0, i: -1, id: 1, sinceAt: now, nextAt: now + REV_INTRO };
+  G.revSeq = (G.revSeq || 0) + 1;
+  G.rev = { c: G.base || 0, i: -1, id: G.revSeq * 1000, sinceAt: now, nextAt: now + REV_INTRO };
   st.timer = { at: G.rev.nextAt, kind: 'party' };
 }
 
@@ -97,6 +109,7 @@ function revNext(st, now) {
   R.id++;
   if (R.i < items.length - 1) R.i++;
   else if (R.c < G.chains.length - 1) { R.c++; R.i = -1; }
+  else if (G.round < G.rounds) return newRound(st, now);
   else return startVote(st, now);
   R.sinceAt = now;
   R.nextAt = now + revDur(G);
@@ -222,7 +235,7 @@ export function timer(st, now) {
 
 export function pub(st) {
   const G = st.party;
-  const out = { stage: G.stage, step: G.step, nSteps: G.nSteps, order: G.order, endsAt: G.endsAt, stepAt: G.stepAt, done: Object.keys(G.done) };
+  const out = { stage: G.stage, step: G.step, nSteps: G.nSteps, round: G.round || 1, rounds: G.rounds || 1, base: G.base || 0, order: G.order, endsAt: G.endsAt, stepAt: G.stepAt, done: Object.keys(G.done) };
   if (['reveal', 'vote', 'done'].includes(G.stage)) { out.chains = G.chains; out.rev = G.rev; }
   if (G.stage === 'vote') out.voted = Object.keys(G.votes);
   if (G.stage === 'done') { out.tally = G.tally; out.teamVotes = G.teamVotes; out.voted = Object.keys(G.votes); }

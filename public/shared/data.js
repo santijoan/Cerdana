@@ -114,7 +114,7 @@ export const CASES = [
     id: 'foto', emoji: '📸', title: 'La foto de las primas',
     crime: 'ha borrado del móvil la foto de las primas con la abuela',
     intro: [
-      'Había una foto preciosa: <b>Laura, Bárbara, Celia, la abuela María, María y Valeria</b>, todas juntas en el puente.',
+      'Había una foto preciosa: <b>Laura, Bárbara, Celia, la abuela María, María y Valeria</b>, todas juntas.',
       'Pero hoy alguien ha cogido el móvil y… <b>¡la foto ha desaparecido!</b> 😱',
       'Alguien la ha borrado. ¿Habrá sido Coco pisando la pantalla? 🐾'
     ],
@@ -180,7 +180,7 @@ export const QUESTIONS = [
   '¿Quién tarda más en el baño (y eso que hay dos)?',
   '¿Quién se hace más selfies?',
   '¿Quién sale siempre con los ojos cerrados en las fotos?',
-  '¿Quién es el nieto o la nieta favorita de la abuela?',
+  '¿Quién es el ojito derecho de la abuela?',
   '¿Quién se ríe más fuerte?',
   '¿Quién está más enganchado al móvil?',
   '¿Quién se sabe más bailes de TikTok?',
@@ -230,7 +230,7 @@ export const TRIVIA = [
   ['¿De quién es Coco?', 'De Joan', 'De la abuela María', 'De Carlos', 'De Valeria'],
   ['¿Qué tiene el piso además del baño?', 'Un aseo', 'Una piscina', 'Un garaje', 'Una bodega'],
   ['¿Cuántas habitaciones para dormir tiene el piso?', '4', '3', '5', '2'],
-  ['¿Qué estancia está al fondo del pasillo?', 'El salón', 'La cocina', 'La habitación 1', 'Un baño'],
+  ['¿Qué estancia está al fondo del pasillo?', 'El salón', 'La cocina', 'La habitación de los primos', 'El baño'],
   ['¿Qué habitación está pegada al baño y al aseo?', 'La de la abuela María', 'La de los primos', 'La de José', 'La de las primas'],
   ['¿Qué hay justo entre la habitación de José y la de la abuela María?', 'La cocina', 'El salón', 'El balcón', 'La entrada'],
   ['¿Qué hay a la derecha del salón y de la habitación de las primas?', 'El balcón', 'La cocina', 'El aseo', 'La entrada'],
@@ -242,8 +242,8 @@ export const TRIVIA = [
   ['¿Desde dónde se retransmiten las campanadas más famosas de España?', 'La Puerta del Sol', 'La plaza Mayor de Salamanca', 'La Giralda', 'La Alhambra'],
   ['¿Cómo se llama el sorteo de lotería del 22 de diciembre?', 'El Gordo de Navidad', 'El Niño', 'La Primitiva', 'El Euromillón'],
   ['¿Cómo se llaman los tres Reyes Magos?', 'Melchor, Gaspar y Baltasar', 'Melchor, José y Baltasar', 'Gaspar, Pedro y Baltasar', 'Melchor, Gaspar y Juan'],
-  ['¿Qué dulce navideño se deshace en la boca y es típico de Andalucía?', 'El polvorón', 'El panellet', 'La ensaimada', 'El tortell'],
-  ['¿Qué instrumento hecho con una botella de anís se toca en los villancicos?', 'La botella de anís (con una cuchara)', 'El violín', 'La trompeta', 'El piano'],
+  ['¿Qué dulce navideño se deshace en la boca y es típico de Andalucía?', 'El polvorón', 'El turrón duro', 'El roscón de Reyes', 'El mazapán'],
+  ['¿Qué botella se rasca con una cuchara para acompañar los villancicos?', 'La botella de anís', 'La botella de aceite', 'La botella de vino', 'La botella de agua'],
   // cultura general
   ['¿Cuántas patas tiene una araña?', '8', '6', '10', '12'],
   ['¿Qué planeta es conocido como el planeta rojo?', 'Marte', 'Júpiter', 'Venus', 'Saturno'],

@@ -1,15 +1,14 @@
 // Trivial general: [pregunta, correcta, incorrecta1, incorrecta2, incorrecta3]
 export const TRIVIA_GEN = [
-  // Úbeda, Jaén i Andalusia
+  // Úbeda, Jaén y Andalucía
   ["¿En qué provincia está Úbeda?", "Jaén", "Granada", "Córdoba", "Almería"],
   ["¿Qué dos ciudades de Jaén son Patrimonio de la Humanidad por su conjunto renacentista?", "Úbeda y Baeza", "Jaén y Linares", "Úbeda y Cazorla", "Baeza y Andújar"],
-  ["¿En qué año declaró la UNESCO a Úbeda y Baeza Patrimonio de la Humanidad?", "2003", "1992", "2010", "1985"],
   ["¿Por qué estilo arquitectónico son famosas Úbeda y Baeza?", "El Renacimiento", "El gótico", "El modernismo", "El románico"],
   ["¿Qué arquitecto levantó muchos de los grandes monumentos renacentistas de Úbeda?", "Andrés de Vandelvira", "Juan de Herrera", "Diego Velázquez", "Santiago Calatrava"],
   ["¿Cómo se llama la gran capilla renacentista de Úbeda, en la plaza Vázquez de Molina?", "La Sacra Capilla del Salvador", "La Capilla Sixtina", "La Capilla Real", "La Capilla del Obispo"],
   ["¿En qué palacio está hoy el Ayuntamiento de Úbeda?", "El Palacio de las Cadenas", "El Palacio del Deán Ortega", "La Casa de las Torres", "El Palacio de Jabalquinto"],
   ["¿Cómo se llama la gran plaza monumental de Úbeda?", "Plaza Vázquez de Molina", "Plaza del Pópulo", "Plaza de Oriente", "Plaza de la Virgen"],
-  ["¿Qué cantautor nació en Úbeda en 1949?", "Joaquín Sabina", "Joan Manuel Serrat", "Raphael", "Miguel Ríos"],
+  ["¿Qué cantautor nació en Úbeda en 1949?", "Joaquín Sabina", "Víctor Manuel", "Raphael", "Miguel Ríos"],
   ["¿Qué canción de Joaquín Sabina dice «y nos dieron las diez y las once, las doce y la una…»?", "Y nos dieron las diez", "19 días y 500 noches", "Princesa", "Calle Melancolía"],
   ["¿Qué escritor nacido en Úbeda escribió «El jinete polaco»?", "Antonio Muñoz Molina", "Arturo Pérez-Reverte", "Javier Marías", "Miguel Delibes"],
   ["¿Cómo se llama la ciudad imaginaria, inspirada en Úbeda, de las novelas de Muñoz Molina?", "Mágina", "Macondo", "Vetusta", "Comala"],
@@ -20,7 +19,7 @@ export const TRIVIA_GEN = [
   ["¿De qué color es el vidriado típico de la alfarería tradicional de Úbeda?", "Verde", "Azul", "Rojo", "Amarillo"],
   ["¿En qué barrio de Úbeda tienen sus talleres los alfareros tradicionales?", "San Millán", "Triana", "El Albaicín", "Santa Cruz"],
   ["¿Qué guiso típico de Jaén lleva trozos de masa de harina y tiene nombre de trapos viejos?", "Los andrajos", "Las migas", "El potaje", "La fabada"],
-  ["¿Cómo se llama la ensalada fría típica de Jaén con tomate, pimiento y aceite de oliva?", "La pipirrana", "La escalivada", "El pisto", "La ensaladilla rusa"],
+  ["¿Cómo se llama la ensalada fría típica de Jaén con tomate, pimiento y aceite de oliva?", "La pipirrana", "El gazpacho", "El pisto", "La ensaladilla rusa"],
   ["¿Qué son los ochíos?", "Un bollo de pan típico de Úbeda y Baeza", "Un dulce de almendra", "Un queso de cabra", "Un embutido de cerdo"],
   ["¿Cómo se llama la comarca de Úbeda y Baeza?", "La Loma", "La Alpujarra", "La Axarquía", "Las Villuercas"],
   ["¿Qué gran río andaluz nace en la Sierra de Cazorla?", "El Guadalquivir", "El Guadiana", "El Tajo", "El Ebro"],
@@ -28,7 +27,6 @@ export const TRIVIA_GEN = [
   ["¿Qué festival internacional se celebra cada año en Úbeda?", "El de Música y Danza", "El de Cine fantástico", "El de Cómic", "El de Teatro clásico"],
   ["¿En qué provincia se libró la batalla de las Navas de Tolosa, en 1212?", "Jaén", "Burgos", "Toledo", "Badajoz"],
   ["¿Cuál es la capital de Andalucía?", "Sevilla", "Granada", "Málaga", "Córdoba"],
-  ["¿Cuántas provincias tiene Andalucía?", "8", "6", "7", "9"],
   ["¿Qué día se celebra el Día de Andalucía?", "El 28 de febrero", "El 12 de octubre", "El 6 de diciembre", "El 2 de mayo"],
   ["¿Cuál es el pico más alto de la península ibérica?", "El Mulhacén", "El Teide", "El Aneto", "El Veleta"],
 
@@ -69,7 +67,7 @@ export const TRIVIA_GEN = [
   ["¿En qué año empezó la Primera Guerra Mundial?", "1914", "1918", "1939", "1905"],
   ["¿Qué ciudad romana quedó sepultada por el Vesubio?", "Pompeya", "Roma", "Ostia", "Siracusa"],
   ["¿Qué reyes conquistaron Granada en 1492?", "Los Reyes Católicos", "Felipe II e Isabel de Valois", "Carlos V e Isabel de Portugal", "Alfonso X y Violante de Aragón"],
-  ["¿Quién pintó el «Guernica»?", "Pablo Picasso", "Salvador Dalí", "Joan Miró", "Francisco de Goya"],
+  ["¿Quién pintó el «Guernica»?", "Pablo Picasso", "Diego Velázquez", "El Greco", "Francisco de Goya"],
 
   // Ciència, natura, cos humà i animals
   ["¿Cuál es el planeta más grande del sistema solar?", "Júpiter", "Saturno", "Neptuno", "La Tierra"],
@@ -107,7 +105,7 @@ export const TRIVIA_GEN = [
   ["¿Cuántas cuerdas tiene una guitarra clásica?", "6", "4", "5", "8"],
   ["¿Quién compuso «Para Elisa»?", "Beethoven", "Mozart", "Bach", "Chopin"],
   ["¿Quién compuso «Las cuatro estaciones»?", "Vivaldi", "Mozart", "Bach", "Händel"],
-  ["¿Qué instrumento tocaba Paco de Lucía?", "La guitarra", "El piano", "El violín", "El cajón"],
+  ["¿Qué instrumento tocaba Paco de Lucía?", "La guitarra", "El piano", "El violín", "La trompeta"],
   ["¿Qué cantante de Linares (Jaén) es famoso por «Mi gran noche»?", "Raphael", "Camilo Sesto", "Julio Iglesias", "Nino Bravo"],
   ["¿Qué grupo cantaba «Hijo de la luna»?", "Mecano", "Hombres G", "Duncan Dhu", "Radio Futura"],
   ["¿Qué cantante almeriense se dio a conocer en Operación Triunfo?", "David Bisbal", "David Bustamante", "Alejandro Sanz", "Pablo Alborán"],
@@ -142,18 +140,18 @@ export const TRIVIA_GEN = [
   ["¿Qué torneo de tenis se juega sobre hierba?", "Wimbledon", "Roland Garros", "El Abierto de Australia", "El Masters de Roma"],
   ["¿De qué país es originario el judo?", "Japón", "China", "Corea", "Tailandia"],
   ["¿Cuántos hoyos tiene un recorrido de golf completo?", "18", "9", "12", "21"],
-  ["¿Cómo se llamaba la mascota de la Expo 92 de Sevilla?", "Curro", "Cobi", "Naranjito", "Petra"],
-  ["¿A qué deporte jugaba Pau Gasol en la NBA?", "Baloncesto", "Balonmano", "Voleibol", "Fútbol americano"],
-  ["¿Qué deporte practica Marc Márquez?", "Motociclismo", "Fórmula 1", "Ciclismo", "Rally"],
+  ["¿Cómo se llamaba la mascota de la Expo 92 de Sevilla?", "Curro", "Naranjito", "Fluvi", "Pancho"],
+  ["¿Qué deporte practica la onubense Carolina Marín, campeona olímpica?", "Bádminton", "Tenis", "Pádel", "Natación"],
+  ["¿En qué competición corre el asturiano Fernando Alonso?", "La Fórmula 1", "El Mundial de motociclismo", "El Tour de Francia", "El Rally Dakar"],
   ["¿Qué tenista español ha ganado Roland Garros más veces que nadie?", "Rafa Nadal", "Carlos Alcaraz", "David Ferrer", "Carlos Moyá"],
   ["¿Cuánto dura un partido de fútbol sin prórroga?", "90 minutos", "60 minutos", "80 minutos", "100 minutos"],
-  ["¿Cómo se llama el estadio del Real Madrid?", "Santiago Bernabéu", "Camp Nou", "Mestalla", "San Mamés"],
+  ["¿Cómo se llama el estadio del Real Madrid?", "Santiago Bernabéu", "Metropolitano", "Mestalla", "San Mamés"],
 
   // Menjar i cuina
   ["¿De qué país es originaria la pizza?", "Italia", "Grecia", "Francia", "España"],
   ["¿Cuál es el ingrediente principal del guacamole?", "El aguacate", "El tomate", "El pimiento", "El pepino"],
   ["¿Qué sopa fría andaluza se hace con tomate, pan, ajo y aceite, y es más espesa que el gazpacho?", "El salmorejo", "El ajoblanco", "La fabada", "El caldo gallego"],
-  ["¿Qué salsa se hace machacando ajo con aceite?", "El alioli", "El romesco", "La bechamel", "La mayonesa de mostaza"],
+  ["¿Qué salsa se hace machacando ajo con aceite?", "El alioli", "La salsa brava", "La bechamel", "La salsa rosa"],
   ["¿Qué se come en España con las doce campanadas de Nochevieja?", "Doce uvas", "Doce aceitunas", "Doce almendras", "Doce garbanzos"],
   ["¿Con qué se suelen mojar los churros?", "Con chocolate caliente", "Con leche fría", "Con zumo de naranja", "Con miel de caña"],
   ["¿De qué país es el queso feta?", "Grecia", "Italia", "Francia", "Suiza"],

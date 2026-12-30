@@ -1,5 +1,5 @@
 // Bingo de videoclips: vídeos oficials de YouTube (s'incrusten amb el reproductor oficial)
-// lang: es (castellà), ca (català), en (anglès), ko (coreà) · alt: vídeo de recanvi si el primer falla
+// lang: es (castellà), en (anglès), ko (coreà) · alt: vídeo de recanvi si el primer falla
 export const VIDEOS = [
   { id: 'despacito', yt: 'kJQP7kiw5Fk', title: 'Despacito', artist: 'Luis Fonsi y Daddy Yankee', year: 2017, lang: 'es', fact: 'Durante años fue el vídeo más visto de la historia de YouTube.' },
   { id: 'gangnam', yt: '9bZkp7q19f0', title: 'Gangnam Style', artist: 'PSY', year: 2012, lang: 'ko', fact: 'Fue el primer vídeo de YouTube en llegar a los mil millones de visualizaciones.' },
@@ -29,10 +29,10 @@ export const VIDEOS = [
   { id: 'vivirmivida', yt: 'YXnjy5YlDwk', title: 'Vivir mi vida', artist: 'Marc Anthony', year: 2013, lang: 'es' },
   { id: 'tusa', yt: 'tbneQDc2H3I', title: 'Tusa', artist: 'Karol G y Nicki Minaj', year: 2019, lang: 'es' },
   { id: 'malamente', yt: 'Rht7rBHuXW8', title: 'Malamente', artist: 'Rosalía', year: 2018, lang: 'es', fact: 'Con esta canción mezcló el flamenco con la música urbana y se hizo famosa en todo el mundo.' },
-  { id: 'quevedo', yt: 'A_g3lMcWVy0', title: 'Quédate (BZRP Session 52)', artist: 'Bizarrap y Quevedo', year: 2022, lang: 'es', fact: 'Quevedo es de las islas Canarias y esta canción fue número uno en España durante semanas.' },
+  { id: 'quevedo', yt: 'A_g3lMcWVy0', title: 'Quédate (BZRP Session 52)', artist: 'Bizarrap y Quevedo', year: 2022, lang: 'es', fact: 'Quevedo se crio en Gran Canaria y esta canción fue número uno en España durante semanas.' },
   { id: 'gozadera', yt: 'VMp55KH_3wo', title: 'La Gozadera', artist: 'Gente de Zona y Marc Anthony', year: 2015, lang: 'es' },
   { id: 'resistire', yt: 'K1rKj6XMt4Q', alt: 'lpR-21mkv4o', title: 'Resistiré', artist: 'Dúo Dinámico', year: 1988, lang: 'es', fact: 'En 2020 se convirtió en el himno de los balcones durante el confinamiento.' },
-  { id: 'asereje', yt: 'CCTZDXQnrm0', alt: 'arZZw8NyPq8', title: 'Aserejé', artist: 'Las Ketchup', year: 2002, lang: 'es', fact: 'Las Ketchup son tres hermanas de Córdoba, hijas del guitarrista El Tomate.' },
+  { id: 'asereje', yt: 'CCTZDXQnrm0', alt: 'arZZw8NyPq8', title: 'Aserejé', artist: 'Las Ketchup', year: 2002, lang: 'es', fact: 'Las Ketchup son hermanas, cordobesas e hijas del guitarrista flamenco El Tomate.' },
   { id: 'laflaca', yt: 'R2rP8ZU52gU', alt: 'r2g0pM3PMNQ', title: 'La flaca', artist: 'Jarabe de Palo', year: 1996, lang: 'es' },
   { id: 'zapatillas', yt: 'nHxam-MQg-o', title: 'Zapatillas', artist: 'El Canto del Loco', year: 2005, lang: 'es', fact: 'El cantante de El Canto del Loco es Dani Martín.' },
   { id: 'despecha', yt: '5g2hT4GmAGU', title: 'Despechá', artist: 'Rosalía', year: 2022, lang: 'es' },
@@ -41,7 +41,7 @@ export const VIDEOS = [
   { id: 'migrannoche', yt: '9yaNPaiO_p4', alt: 'RYx9mb57eyE', title: 'Mi gran noche', artist: 'Raphael', year: 1967, lang: 'es', fact: 'Raphael es de Linares, en Jaén, ¡paisano de Úbeda!, y lleva más de sesenta años cantando.' },
   { id: 'aquienleimporta', yt: '2uQhdDtdXg0', alt: 'T3imOfN_20g', title: 'A quién le importa', artist: 'Alaska y Dinarama', year: 1986, lang: 'es' },
   { id: 'devuelveme', yt: 'vmBHE3NXclA', alt: 'LbXTofEe404', title: 'Devuélveme a mi chica', artist: 'Hombres G', year: 1985, lang: 'es' },
-  { id: 'camaron', yt: 'JmP89cIGJZM', title: 'Como Camarón', artist: 'Estopa', year: 1999, lang: 'es', fact: 'Estopa son dos hermanos de Cornellà de Llobregat.' },
+  { id: 'camaron', yt: 'JmP89cIGJZM', title: 'Como Camarón', artist: 'Estopa', year: 1999, lang: 'es', fact: 'Estopa son dos hermanos, David y José Manuel Muñoz.' },
   { id: 'hijoluna', yt: 'iM9Nx7RYPqs', title: 'Hijo de la luna', artist: 'Mecano', year: 1986, lang: 'es', fact: 'Cuenta la leyenda de una gitana que pide ayuda a la luna.' },
   { id: 'vivaespana', yt: 'ZEF4NCIfbR8', title: 'Que viva España', artist: 'Manolo Escobar', year: 1973, lang: 'es' },
   { id: 'rosas', yt: 'nYnLVWXmRm8', title: 'Rosas', artist: 'La Oreja de Van Gogh', year: 2003, lang: 'es', fact: 'La Oreja de Van Gogh es un grupo de San Sebastián.' },
@@ -126,7 +126,7 @@ export const VIDEOS = [
   { id: 'tt_calmdown', yt: 'WcIcVapfqXw', title: 'Calm Down', artist: 'Rema y Selena Gomez', year: 2022, lang: 'en', tiktok: true },
   { id: 'tt_levitating', yt: 'TUVcZfQe-Kw', title: 'Levitating', artist: 'Dua Lipa', year: 2020, lang: 'en', tiktok: true },
   { id: 'tt_senorita', yt: 'Pkh8UtuejGw', title: 'Señorita', artist: 'Shawn Mendes y Camila Cabello', year: 2019, lang: 'en', tiktok: true },
-  { id: 'tt_oldtownroad', yt: 'r7qovpFAGrQ', title: 'Old Town Road', artist: 'Lil Nas X', year: 2019, lang: 'en', tiktok: true, fact: 'Empezó como un meme de TikTok y acabó siendo la canción que más semanas estuvo en el número 1 en Estados Unidos.' },
+  { id: 'tt_oldtownroad', yt: 'r7qovpFAGrQ', title: 'Old Town Road', artist: 'Lil Nas X', year: 2019, lang: 'en', tiktok: true, fact: 'Empezó como un meme de TikTok y estuvo diecinueve semanas seguidas en el número 1 en Estados Unidos.' },
   { id: 'tt_watermelon', yt: 'E07s5ZYygMg', title: 'Watermelon Sugar', artist: 'Harry Styles', year: 2019, lang: 'en', tiktok: true },
   { id: 'tt_makeba', yt: '59Q_lhgGANc', title: 'Makeba', artist: 'Jain', year: 2015, lang: 'en', tiktok: true, fact: 'Salió en 2015, pero se hizo viral en TikTok años después.' },
   { id: 'tt_cupid', yt: 'Qc7_zRjH808', title: 'Cupid', artist: 'FIFTY FIFTY', year: 2023, lang: 'en', tiktok: true, fact: 'Un grupo de chicas coreanas que se hizo famoso en todo el mundo gracias a TikTok.' },
@@ -141,7 +141,7 @@ export const VIDEOS = [
   { id: 'tt_pepas', yt: 'y8trd3gjJt0', title: 'Pepas', artist: 'Farruko', year: 2021, lang: 'es', tiktok: true },
   { id: 'tt_tacones', yt: 'Qz9gmiLBVFA', title: 'Tacones Rojos', artist: 'Sebastián Yatra', year: 2021, lang: 'es', tiktok: true },
   { id: 'tt_gataonly', yt: '-r687V8yqKY', title: 'Gata Only', artist: 'FloyyMenor y Cris MJ', year: 2024, lang: 'es', tiktok: true },
-  { id: 'tt_columbia', yt: 'QlZNGcVfeF0', title: 'Columbia', artist: 'Quevedo', year: 2023, lang: 'es', tiktok: true, fact: 'Quevedo es canario, de Gran Canaria.' },
+  { id: 'tt_columbia', yt: 'QlZNGcVfeF0', title: 'Columbia', artist: 'Quevedo', year: 2023, lang: 'es', tiktok: true, fact: 'Quevedo se crio en Gran Canaria.' },
   { id: 'tt_ojitos', yt: 'wAjHQXrIj9o', title: 'Ojitos Lindos', artist: 'Bad Bunny y Bomba Estéreo', year: 2022, lang: 'es', tiktok: true },
   { id: 'tt_mamiii', yt: 'flL8ZMqIWGA', title: 'MAMIII', artist: 'Becky G y Karol G', year: 2022, lang: 'es', tiktok: true },
   { id: 'tt_chanel', yt: 'b2wQtu9YnWk', title: 'Chanel', artist: 'Becky G y Peso Pluma', year: 2023, lang: 'es', tiktok: true },
@@ -152,7 +152,7 @@ export const VIDEO_INTRO_MS = 8000, VIDEO_SONG_MS = 20000, VIDEO_REVEAL_MS = 160
 const LANG = { es: 'en castellano', en: 'en inglés', ko: 'en coreano' };
 const DEC = (y) => (y >= 2020 ? 'de los años dos mil veinte' : y >= 2010 ? 'de los años dos mil diez' : y >= 2000 ? 'de los años dos mil' : y >= 1990 ? 'de los años noventa' : y >= 1980 ? 'de los años ochenta' : y >= 1970 ? 'de los años setenta' : 'de los años sesenta');
 const LETTER = { A: 'a', B: 'be', C: 'ce', D: 'de', E: 'e', F: 'efe', G: 'ge', H: 'hache', I: 'i', J: 'jota', K: 'ka', L: 'ele', M: 'eme', N: 'ene', O: 'o', P: 'pe', Q: 'cu', R: 'erre', S: 'ese', T: 'te', U: 'u', V: 'uve', W: 'uve doble', X: 'equis', Y: 'i griega', Z: 'zeta' };
-const first = (a) => a.replace(/^(The|Los|Las|La|El|Els) /, '').normalize('NFD').replace(/[^A-Za-z]/g, '')[0].toUpperCase();
+const first = (a) => a.replace(/^(The|Los|Las|La|El) /, '').normalize('NFD').replace(/[^A-Za-z]/g, '')[0].toUpperCase();
 // frases del narrador per a cada videoclip
 const TPL = [
   (l, d) => `Es una canción ${l} ${d}.`,

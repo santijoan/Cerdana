@@ -37,9 +37,11 @@ export function overTV(s, photos, body = '') {
 }
 export function overPhone(s, pid, photos) {
   const w = (s.party.winners || []).map((id) => team(s, id)).filter(Boolean);
-  const mine = w.some((t) => t.pids.includes(pid));
-  return `<div class="center" style="margin-top:12vh"><div class="big-emoji">${mine ? '🏆' : '👏'}</div>
-    <h1>${mine ? '¡Habéis ganado!' : w.length ? `Ha ganado ${esc(w.map((t) => t.name).join(', '))}` : '¡Fin del juego!'}</h1>
+  const mt = w.find((t) => t.pids.includes(pid));
+  const plural = w.length > 1 || w.some((t) => t.pids.length > 1);
+  const names = w.map((t) => t.name);
+  return `<div class="center" style="margin-top:12vh"><div class="big-emoji">${mt ? '🏆' : '👏'}</div>
+    <h1>${mt ? (mt.pids.length > 1 ? '¡Habéis ganado!' : w.length > 1 ? '¡Has ganado (empate)!' : '¡Has ganado!') : w.length ? `${plural ? 'Han' : 'Ha'} ganado ${esc(names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1] : names[0])}` : '¡Fin del juego!'}</h1>
     <p class="muted">Mira la tele 📺</p></div>`;
 }
 export { avatar, esc, colorOf };

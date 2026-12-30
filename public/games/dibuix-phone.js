@@ -38,7 +38,7 @@ export function view(S, ctx) {
     }
     if (M.sentTask === T.id && Date.now() - M.sentAt < 6000) return waitHTML('Enviando…');
     const pair = ctx.myTeam && ctx.myTeam.pids.length > 1 ? `<p class="muted db-pair">👫 Lo puede hacer cualquiera ${ctx.myTeam.pids.length > 2 ? 'de vosotros' : 'de los dos'}: cuenta el primero que lo envíe.</p>` : '';
-    const head = `<div class="db-head"><span class="db-step">${T.kind === 'write' ? '✍️ Escribe' : T.kind === 'draw' ? '🎨 Dibuja' : '🤔 Adivina'}${G.step ? ` · paso ${G.step}/${G.nSteps}` : ''}</span><span class="db-cd">⏱️ ${cd(G.endsAt)}</span></div>`;
+    const head = `<div class="db-head"><span class="db-step">${T.kind === 'write' ? '✍️ Escribe' : T.kind === 'draw' ? '🎨 Dibuja' : '🤔 Adivina'}${G.step ? ` · paso ${G.step}/${G.nSteps}` : (G.rounds || 1) > 1 ? ` · ronda ${G.round}/${G.rounds}` : ''}</span><span class="db-cd">⏱️ ${cd(G.endsAt)}</span></div>`;
     if (T.kind === 'write') {
       return `${head}<div class="panel db-panel">
         <h3>Escribe algo para que lo dibujen los demás</h3>
@@ -79,7 +79,7 @@ export function view(S, ctx) {
     const mv = my.myVote;
     if (!D.length) return waitHTML('No hay dibujos para votar 😅');
     return `<div class="db-head"><span class="db-step">🗳️ Vota el dibujo más divertido</span>${G.endsAt ? `<span class="db-cd">⏱️ ${cd(G.endsAt)}</span>` : ''}</div>
-      <p class="muted center">${mv ? '¡Voto enviado! Puedes cambiarlo hasta que se acabe el tiempo.' : 'Toca el que más te guste (no puedes votar los vuestros).'}</p>
+      <p class="muted center">${mv ? '¡Voto enviado! Puedes cambiarlo hasta que se acabe el tiempo.' : `Toca el que más te guste (no puedes votar ${(ctx.myTeam?.pids.length || 1) > 1 ? 'los vuestros' : 'el tuyo'}).`}</p>
       <div class="db-grid">${D.map((d) => `<button class="db-thumb ${mv === d.id ? 'on' : ''}" data-dbv="${d.id}">${ctx.drawCache[d.key] ? `<img src="${ctx.drawCache[d.key]}" alt="">` : '<span>…</span>'}${mv === d.id ? '<em>⭐</em>' : ''}</button>`).join('')}</div>`;
   }
   return waitHTML('Mira la tele 📺');

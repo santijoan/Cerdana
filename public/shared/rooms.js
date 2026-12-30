@@ -149,14 +149,29 @@ export const PLAN = {
 const CORRIDOR = [240, 20, 800, 200];
 export function planSVG({ highlight = [], marks = {}, labels = true, uid = 'm' } = {}) {
   const u = uid + '_';
+  // etiquetes grans (es veuen bé a la tele); a les estances baixes, emoji i nom en una sola línia; el balcó (estret), en vertical
   const floor = (id, [x, y, w, h]) => {
     const on = highlight.includes(id);
     const fill = id.startsWith('bano') || id === 'cocina' ? `url(#${u}ptile)` : id === 'balcon' ? `url(#${u}pterra)` : `url(#${u}pparq)`;
-    const nm = CARD[id].short, big = w >= 260 && h >= 260, fs = Math.min(big ? 40 : 32, (w - 18) / (nm.length * .56));
-    const ty = h < 200 ? y + 40 : y + 50;
-    return `<g class="pr ${on ? 'on' : ''}" data-room="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? '#ffd76a55' : 'transparent'}" stroke="#2a1a10" stroke-width="12"/>
-      ${labels ? `<text x="${x + w / 2}" y="${ty}" text-anchor="middle" class="pl-t" font-size="${big ? 40 : 32}">${CARD[id].emoji}</text><text x="${x + w / 2}" y="${ty + 10 + fs}" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${nm}</text>` : ''}</g>`;
+    const nm = CARD[id].short, em = CARD[id].emoji;
+    let lab = '';
+    if (labels) {
+      if (w < 150) {
+        const fs = Math.min(w * 0.62, (h * 0.5) / (nm.length * 0.6));
+        const cy = y + 92 + (nm.length * 0.6 * fs) / 2;
+        lab = `<text x="${x + w / 2}" y="${y + 58}" text-anchor="middle" class="pl-t" font-size="${Math.min(44, w * 0.6).toFixed(1)}">${em}</text><text transform="translate(${x + w / 2 + fs * 0.36} ${cy}) rotate(-90)" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${nm}</text>`;
+      } else if (h < 200) {
+        const fs = Math.min(54, (w - 24) / ((nm.length + 1.7) * 0.58));
+        lab = `<text x="${x + w / 2}" y="${y + fs + 10}" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${em} ${nm}</text>`;
+      } else {
+        const fs = Math.min(58, (w - 24) / (nm.length * 0.58));
+        lab = `<text x="${x + w / 2}" y="${y + 56}" text-anchor="middle" class="pl-t" font-size="44">${em}</text><text x="${x + w / 2}" y="${y + 68 + fs}" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${nm}</text>`;
+      }
+    }
+    return `<g class="pr ${on ? 'on' : ''}" data-room="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? '#ffd76a55' : 'transparent'}" stroke="#2a1a10" stroke-width="12"/>${lab}</g>`;
   };
+  // espai que ocupa l'etiqueta a dalt de cada estància (les fitxes van a sota)
+  const labelH = (id, [, , w, h]) => (!labels ? 10 : w < 150 ? h * 0.62 : h < 200 ? 72 : 140);
   let s = `<svg class="plan" viewBox="-20 -20 1400 780" xmlns="http://www.w3.org/2000/svg"><defs>
     <pattern id="${u}pparq" width="40" height="14" patternUnits="userSpaceOnUse"><rect width="40" height="14" fill="#d79a5a"/><path d="M0 14H40M20 0V14" stroke="#b97a3e" stroke-width="2"/></pattern>
     <pattern id="${u}ptile" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#e9dfcd" stroke="#cbbda3" stroke-width="2"/></pattern>
@@ -165,20 +180,20 @@ export function planSVG({ highlight = [], marks = {}, labels = true, uid = 'm' }
   </defs>
   <rect x="0" y="0" width="1380" height="760" fill="#2a1a10"/>`;
   const [cx, cy, cw, ch] = CORRIDOR;
-  s += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="url(#${u}pcorr)"/><text x="${cx + cw / 2}" y="${cy + 40}" text-anchor="middle" class="pl-n" fill="#6a5440" font-size="28">pasillo</text>`;
+  s += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="url(#${u}pcorr)"/><text x="${cx + cw / 2}" y="${cy + 40}" text-anchor="middle" class="pl-n" fill="#6a5440" font-size="34">pasillo</text>`;
   for (const [id, r] of Object.entries(PLAN)) s += floor(id, r);
   // la puerta de la calle (el cuarto de círculo del dibujo) y las ventanas a la calle
   s += `<path d="M30 30 h70 a70 70 0 0 1 -70 70 z" fill="#f6e7c8" opacity=".6" stroke="#8a5a30" stroke-width="3"/><rect x="0" y="24" width="12" height="76" fill="#8a5a30"/>`;
   s += [20, 250, 480, 710].map((x, i) => `<rect x="${x + 40}" y="736" width="${[140, 140, 140, 250][i]}" height="12" fill="#bfe3f5"/>`).join('') + `<rect x="1364" y="60" width="10" height="640" fill="#9a9a9a"/><rect x="1080" y="736" width="150" height="12" fill="#bfe3f5"/>`;
   // fichas
   const put = (x, y, w, h, list, reserve = 96) => list.slice(0, 12).map((html, i) => {
-    const n = Math.min(list.length, 12), cols = Math.min(n, w > h * 1.6 ? 6 : 3), k = i % cols, r = Math.floor(i / cols);
-    const sz = Math.max(16, Math.min(120, w / cols - 6, (h - reserve) / Math.ceil(n / cols)));
+    const n = Math.min(list.length, 12), cols = w < 150 ? 1 : Math.min(n, w > h * 1.6 ? 6 : 3), k = i % cols, r = Math.floor(i / cols);
+    const sz = Math.max(16, Math.min(120, w / cols - 6, (h - reserve - 8) / Math.ceil(n / cols)));
     return `<foreignObject x="${x + w / 2 - (cols * sz) / 2 + k * sz}" y="${y + h - sz - 8 - r * sz}" width="${sz}" height="${sz}"><div xmlns="http://www.w3.org/1999/xhtml" class="pm">${html}</div></foreignObject>`;
   }).join('');
   for (const [id, list] of Object.entries(marks)) {
     if (id === 'passadis') s += put(cx + 10, cy + 50, cw - 20, ch - 50, list, 0);
-    else if (PLAN[id]) { const [x, y, w, h] = PLAN[id]; s += put(x, y, w, h, list, h < 200 ? 70 : 96); }
+    else if (PLAN[id]) { const [x, y, w, h] = PLAN[id]; s += put(x, y, w, h, list, labelH(id, PLAN[id])); }
   }
   return s + '</svg>';
 }

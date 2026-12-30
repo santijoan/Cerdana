@@ -35,7 +35,7 @@ function playHTML(s, ctx) {
     : `<div class="dbt-how">${G.stage === 'draw' ? '🎨 Ningún equipo toca nunca su propia cadena. ¡Dibujad lo mejor que podáis!' : '🔎 ¿No sabéis qué es? Inventáoslo: ¡cuanto más divertido, mejor!'}</div>`;
   return `<div class="dbt">${doodleBg()}
     <div class="dbt-top">
-      <div class="dbt-kick">${G.stage === 'write' ? 'Dibuja y adivina' : `Paso ${G.step} de ${G.nSteps}`}</div>
+      <div class="dbt-kick">${(G.rounds || 1) > 1 ? `Ronda ${G.round} de ${G.rounds} · ` : ''}${G.stage === 'write' ? 'Dibuja y adivina' : `Paso ${G.step} de ${G.nSteps}`}</div>
       <h1 class="title-font">${t}</h1><p class="dbt-sub">${sub}</p>
     </div>
     <div class="dbt-clock"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" class="bg"/><circle cx="50" cy="50" r="45" class="fg" id="dbtRing"/></svg><b id="dbtCd"></b></div>
@@ -48,7 +48,7 @@ function updatePlay(s, ctx, root) {
     const d = G.done.includes(el.dataset.t);
     if (d && !el.classList.contains('done')) {
       el.classList.add('done');
-      const k = G.step + ':' + el.dataset.t;
+      const k = (G.round || 1) + ':' + G.step + ':' + el.dataset.t;
       if (!doneSeen.has(k)) { doneSeen.add(k); ctx.SFX.ding(); }
     } else if (!d) el.classList.remove('done');
   }
@@ -74,10 +74,11 @@ function itemHTML(it, ctx, big) {
 }
 function revealHTML(s, ctx) {
   const G = s.party, R = G.rev, ch = G.chains[R.c], owner = ctx.team(ch.owner), items = ch.items;
+  const cn = R.c - (G.base || 0) + 1, ct = G.chains.length - (G.base || 0), rnd = (G.rounds || 1) > 1 ? `Ronda ${G.round} · ` : '';
   const last = R.i === items.length - 1;
   let center;
   if (R.i < 0) {
-    center = `<div class="dbr-intro"><div class="dbr-num">Cadena ${R.c + 1} de ${G.chains.length}</div><h1 class="title-font">La cadena de</h1>${ctx.teamChip(owner)}<p>¡Vamos a ver qué ha pasado con esta cadena! 👀</p></div>`;
+    center = `<div class="dbr-intro"><div class="dbr-num">${rnd}Cadena ${cn} de ${ct}</div><h1 class="title-font">La cadena de</h1>${ctx.teamChip(owner)}<p>¡Vamos a ver qué ha pasado con esta cadena! 👀</p></div>`;
   } else {
     const it = items[R.i];
     const lead = R.i === 0 ? 'Lo escribió' : it.t === 'draw' ? 'Y lo dibujaron así…' : 'Y adivinaron…';
@@ -94,7 +95,7 @@ function revealHTML(s, ctx) {
     return `${i ? '<span class="dbs-arr">➜</span>' : ''}<div class="dbs ${vis ? 'vis' : ''} ${i === R.i ? 'cur' : ''}" style="--tc:${ctx.team(it.by)?.color || '#888'}">${inner}</div>`;
   }).join('');
   return `<div class="dbr">
-    <div class="dbr-head"><span class="dbr-kick">Cadena ${R.c + 1}/${G.chains.length}</span>${ctx.teamChip(owner)}
+    <div class="dbr-head"><span class="dbr-kick">${rnd}Cadena ${cn}/${ct}</span>${ctx.teamChip(owner)}
       <span class="dbr-btns"><button class="btn" id="dbrNext">⏭️ Siguiente</button><button class="btn ghost" id="dbrPause">⏸️</button></span></div>
     <div class="dbr-stage">${center}</div>
     <div class="dbr-strip">${strip}</div></div>`;
@@ -120,14 +121,14 @@ function voteHTML(s, ctx) {
 export function render(s, prev, root, ctx, { force, tick: isTick }) {
   const G = s.party;
   const stage = G.stage === 'done' ? 'vote' : G.stage;
-  let key = `dib:${s.games}:${stage}:${G.step}`;
+  let key = `dib:${s.games}:${G.round || 1}:${stage}:${G.step}`;
   if (stage === 'reveal') key += ':' + G.rev.id;
   if (built !== key || !root.querySelector('.dbt, .dbr')) {
     if (isTick && built === key) return;
     built = key;
     if (stage === 'write' || stage === 'draw' || stage === 'guess') {
       root.innerHTML = playHTML(s, ctx); lastTick = -1;
-      sayOnce(ctx, `${s.games}:${G.step}`, SAYS[stage]);
+      sayOnce(ctx, `${s.games}:${G.round || 1}:${G.step}`, SAYS[stage]);
       if (G.step) ctx.SFX.go();
     } else if (stage === 'reveal') {
       root.innerHTML = revealHTML(s, ctx);

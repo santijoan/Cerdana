@@ -89,7 +89,7 @@ function recapHTML(s, ctx) {
   return `<div class="mmt-recap" style="--tc:${tm.color}">
     <div class="mmt-rhead">${av(ctx, T.actor, 'mmt-mid')}<div><h1 class="title-font">¡Se acabó el tiempo!</h1>
       <p class="mmt-sub"><b>${nm(ctx, T.actor)}</b> ${ok === 0 ? 'no ha hecho adivinar ninguna 😅' : `ha hecho adivinar <b class="gold">${ok}</b> ${ok === 1 ? 'palabra' : 'palabras'}${ok >= 6 ? ' 🔥' : ''}`}</p></div></div>
-    <div class="mmt-words ${words.length > 10 ? 'many' : ''}">${words.length ? words.map((w, k) => wordCard(w, ctx, k)).join('') : '<p class="mmt-sub">Ninguna palabra…</p>'}</div>
+    <div class="mmt-words ${words.length > 8 ? 'many' : ''} ${words.length > 14 ? 'lots' : ''}">${words.length ? words.map((w, k) => wordCard(w, ctx, k)).join('') : '<p class="mmt-sub">Ninguna palabra…</p>'}</div>
     <div class="mmt-next">${nextLine}</div></div>`;
 }
 

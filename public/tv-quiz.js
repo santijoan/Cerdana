@@ -20,11 +20,12 @@ export function renderQuiz(S, H) {
     const k = S.games + '|' + Z.winner;
     if (overDone !== k) {
       overDone = k;
-      const w = P(Z.winner);
+      const ws = (Z.winners?.length ? Z.winners : Z.winner ? [Z.winner] : []).map(P).filter(Boolean), w = ws[0];
+      const plural = ws.length > 1 || ws.some((x) => x.mates?.length);
       root.innerHTML = `<div class="bg-over"><div class="bg-big">🏆</div><div class="kick">Fin del trivial</div>
-        ${w ? `${avatar(w, photos, 'bg-win')}<h1 class="title-font gold">¡${esc(w.name)} gana el trivial!</h1>` : ''}
+        ${w ? `<div class="qz-wins" style="display:flex;gap:2rem;justify-content:center;flex-wrap:wrap">${ws.map((x) => avatar(x, photos, 'bg-win')).join('')}</div><h1 class="title-font gold">¡${esc(ws.map((x) => x.name).join(ws.length > 2 ? ', ' : ' y '))} ${plural ? 'ganan' : 'gana'} el trivial!</h1>` : '<h1 class="title-font gold">¡Nadie ha sumado puntos!</h1>'}
         <div class="qz-rank big">${rank.map((p, i) => `<div class="qz-row">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0} puntos</span></div>`).join('')}</div>
-        <button class="btn big" id="qzAgain">🔁 Volver al menú</button></div>`;
+        <button class="btn big" id="qzAgain">🔁 Volver a la sala</button></div>`;
       $('#qzAgain').onclick = () => net.act('restart');
       playOnce('victory'); confetti();
       if (w) say(N.quizWin);

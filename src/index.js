@@ -38,11 +38,18 @@ async function serveStatic(env, req, path) {
   if (key === '' || key.endsWith('/')) key += 'index.html';
   if (!key.includes('.')) key += '.html';
   if (key.includes('..')) return new Response('No encontrado', { status: 404 });
-  const obj = await env.FILES.get(key);
+  const range = req.headers.get('range');
+  const obj = await env.FILES.get(key, range ? { range: req.headers } : undefined);
   if (!obj) return new Response('No encontrado', { status: 404 });
   const ext = key.split('.').pop();
   const long = /^(audio|shared\/fonts)\//.test(key);
-  return new Response(obj.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache', etag: obj.httpEtag } });
+  const headers = { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache', etag: obj.httpEtag, 'accept-ranges': 'bytes' };
+  // peticions parcials (Safari/iPad les necessita per reproduir àudio)
+  if (range && obj.range && obj.body) {
+    const off = obj.range.offset ?? (obj.size - obj.range.suffix), len = obj.range.length ?? (obj.size - off);
+    return new Response(obj.body, { status: 206, headers: { ...headers, 'content-range': `bytes ${off}-${off + len - 1}/${obj.size}`, 'content-length': String(len) } });
+  }
+  return new Response(obj.body, { headers });
 }
 
 export class GameRoom extends DurableObject {

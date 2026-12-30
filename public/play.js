@@ -14,7 +14,7 @@ const ui = { tab: 'joc', chosen: null, sel: {}, mode: null, dismissed: localStor
 let pendingPhoto = null;
 
 const main = $('#main');
-const vib = (p) => { try { navigator.vibrate?.(p); } catch {} };
+const vib = (p) => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(p); } catch {} }; // sense haver tocat la pantalla, el navegador ho bloqueja (i avisa a la consola)
 
 if (!code) {
   main.innerHTML = `<div class="stack center" style="margin-top:18vh"><div class="big-emoji">🕵️</div><h1>Misterio en Úbeda</h1>
@@ -82,6 +82,7 @@ function render(prev) {
   $('#hdr').classList.toggle('hidden', !m);
   if (m) renderHeader();
   notify(prev);
+  if (s.phase === 'over' && prev?.phase !== 'over') ui.tab = 'joc'; // en acabar, tothom veu el final (després pot mirar la libreta i l'historial)
 
   let h;
   if (!m) h = s.phase === 'lobby' ? joinView() : reclaimView();
@@ -91,7 +92,7 @@ function render(prev) {
   else if (s.phase === 'quiz' || s.phase === 'quizOver') h = quizView();
   else if (s.phase === 'lobby') h = lobbyView();
   else if (s.phase === 'intro') h = introView();
-  else if (s.phase === 'over') h = overView();
+  else if (s.phase === 'over' && ui.tab === 'joc') h = overView();
   else h = { joc: gameView, cartes: handView, llibreta: notesView, historial: historyView }[ui.tab]();
   const screenKey = [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === sid()].join('|');
   if (h !== lastKey) {
@@ -158,7 +159,7 @@ function quizView() {
   const Z = S.quiz; if (!Z) return '';
   const rank = S.players.filter((p) => !p.partnerOf).sort((a, b) => (Z.scores[b.id] || 0) - (Z.scores[a.id] || 0));
   const myPts = Z.scores[sid()] || 0, pos = rank.findIndex((p) => p.id === sid()) + 1;
-  if (S.phase === 'quizOver') return `<div class="center"><div class="big-emoji">${Z.winner === sid() ? '🏆' : '❓'}</div><h1>${Z.winner === sid() ? '¡Has ganado el trivial!' : `¡${gan(P(Z.winner))} ganado ${esc(P(Z.winner)?.name || '')}!`}</h1><p class="muted">Has quedado en el puesto ${pos}º con ${myPts} puntos</p></div>`;
+  if (S.phase === 'quizOver') return `<div class="center"><div class="big-emoji">${(Z.winners || [Z.winner]).includes(sid()) ? '🏆' : '❓'}</div><h1>${(Z.winners || [Z.winner]).includes(sid()) ? (P(sid())?.mates?.length ? '¡Habéis ganado el trivial!' : '¡Has ganado el trivial!') : P(Z.winner) ? `¡${gan(P(Z.winner))} ganado ${esc(P(Z.winner).name)}!` : 'Fin del trivial'}</h1><p class="muted">Has quedado en el puesto ${pos}º con ${myPts} puntos</p></div>`;
   const c = Z.cur;
   const head = `<div class="panel center" style="padding:8px"><b>❓ Trivial</b> · ${myPts} puntos · ${pos}º</div>`;
   if (!c) return head + '<p class="center muted" style="margin-top:20vh">Mira la tele: ¡empieza enseguida! 📺</p>';
@@ -187,10 +188,10 @@ function numView(B, my) {
 // ---------------- BINGO MUSICAL ----------------
 function bingoView() {
   const B = S.bingo, my = S.myBingo;
-  if (!B || !my) return `<div class="center" style="margin-top:20vh"><div class="big-emoji">🎵</div><h2>Bingo musical en marcha</h2><p class="muted">Espera a la próxima partida</p></div>`;
+  if (!B || !my) return `<div class="center" style="margin-top:20vh"><div class="big-emoji">🎵</div><h2>Bingo en marcha</h2><p class="muted">Espera a la próxima partida</p></div>`;
   if (S.phase === 'bingoOver') {
-    const w = P(B.winner);
-    return `<div class="center"><div class="big-emoji">${B.winner === sid() ? '🏆' : '🎶'}</div><h1>${B.winner === sid() ? '¡Has ganado el bingo!' : w ? `¡${gan(w)} ganado ${esc(w.name)}!` : 'Fin del bingo'}</h1>
+    const w = P(B.winner), won = (B.winners?.length ? B.winners : [B.winner]).includes(sid());
+    return `<div class="center"><div class="big-emoji">${won ? '🏆' : '🎶'}</div><h1>${won ? (P(sid())?.mates?.length ? '¡Habéis ganado el bingo!' : '¡Has ganado el bingo!') : w ? `¡${gan(w)} ganado ${esc(w.name)}!` : 'Fin del bingo'}</h1>
       <p class="muted">Has marcado ${my.marks.filter(Boolean).length} de ${B.num ? '15 números' : B.pelis ? '12 películas' : '12 canciones'}</p></div>`;
   }
   if (B.num) return numView(B, my);
@@ -416,7 +417,7 @@ function renderModal() {
       <div class="cards-row">${[sol.suspect, sol.room, sol.item].map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
       <p class="muted">¡No digas nada! Sigues jugando para enseñar cartas cuando te las pidan.</p>`;
   } else {
-    const why = { refute: `${nm(r.from)} te enseña en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, imac: `🐩 Coco ha olfateado que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
+    const why = { refute: `${nm(r.from)} te enseña en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, imac: `📸 Has descubierto que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
     h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ya lo he apuntado en tu libreta 📒</p>`;
   }
   const box = $('#modalBox');

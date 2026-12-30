@@ -15,7 +15,7 @@ const isOn = (st, pid) => st.players.find((p) => p.id === pid)?.connected !== fa
 const teamOn = (st, t) => t.pids.some((id) => isOn(st, id));
 const T = (G, id) => G.teams.find((t) => t.id === id);
 
-// 4 cançons que encara no s'han cantat, barrejant idiomes (català, castellà, anglès…)
+// 4 cançons que encara no s'han cantat, barrejant idiomes (castellà i anglès)
 // SING_MS = màxim 4 minuts; la tele avisa quan sap quant dura el vídeo (op 'left') o quan s'acaba ('ended')
 function options(G, avoid = []) {
   let pool = KSONGS.filter((v) => !G.used.includes(v.id) && !avoid.includes(v.id));
