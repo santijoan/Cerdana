@@ -17,8 +17,9 @@ import * as cartas from './games/cartas.js';
 import * as tanques from './games/tanques.js';
 import * as coche from './games/coche.js';
 import * as conquista from './games/conquista.js';
+import * as dj from './games/dj.js';
 
-export const GAMES = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
+export const GAMES = { dj, parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
 export const PARTY_MODES = Object.keys(GAMES);
 export const isParty = (mode) => PARTY_MODES.includes(mode);
 
@@ -133,7 +134,7 @@ export const teamOf = (st, pid) => st.party?.teams.find((t) => t.pids.includes(p
 export function partyAct(st, me, msg, now) {
   if (!st.party || st.phase !== 'party' || !me) return err();
   const team = teamOf(st, me.id);
-  if (!team) return err('No juegas en esta partida');
+  if (!team && !GAMES[st.party.kind].OPEN) return err('No juegas en esta partida'); // (DJ: tothom pot demanar cançons)
   return GAMES[st.party.kind].act(st, me, team, msg, now);
 }
 

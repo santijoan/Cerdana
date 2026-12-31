@@ -54,13 +54,13 @@
 .oteam b{flex:1;font-size:1.2rem}
 .oteam .op{font-size:1.1rem;opacity:.85}
 .oteam .osk{font-size:1rem;color:#ffb4a2;width:100%;padding-left:3.5rem}
-.oca-side:has(.oteam:nth-child(5)){}.oca-side:has(.oteam:nth-child(5)) > * + *{margin-left:.6rem}
+.oca-side:has(.oteam:nth-child(5)){}.oca-side:has(.oteam:nth-child(5)) > * + *{margin-top:.6rem}
 .oca-side:has(.oteam:nth-child(5)) #ocaDice{min-height:7rem}
 .oca-side:has(.oteam:nth-child(5)) #ocaDice .dice{width:6.2rem;height:6.2rem;padding:.8rem;border-radius:1.3rem;margin:.4rem}
 .oca-side:has(.oteam:nth-child(5)) #ocaDice .dice b{width:1.2rem;height:1.2rem}
 .oca-side:has(.oteam:nth-child(5)) .oca-msg{font-size:1.2rem;min-height:3rem}
-.oca-side:has(.oteam:nth-child(5)) #ocaTeams{}.oca-side:has(.oteam:nth-child(5)) #ocaTeams > * + *{margin-left:.3rem}
-.oca-side:has(.oteam:nth-child(5)) .oteam{padding:.25rem .6rem}.oca-side:has(.oteam:nth-child(5)) .oteam > * + *{margin-left:.5rem}
+.oca-side:has(.oteam:nth-child(5)) #ocaTeams{}.oca-side:has(.oteam:nth-child(5)) #ocaTeams > * + *{margin-top:.3rem}
+.oca-side:has(.oteam:nth-child(5)) .oteam{padding:.25rem .6rem}.oca-side:has(.oteam:nth-child(5)) .oteam > *{margin:calc(.5rem / 2) calc(.5rem / 2)}
 .oca-side:has(.oteam:nth-child(5)) .oteam .av{width:2.1rem;height:2.1rem}
 .oca-side:has(.oteam:nth-child(5)) .oteam b{font-size:1.1rem}
 .oca-side:has(.oteam:nth-child(5)) .oteam .op{font-size:1rem}

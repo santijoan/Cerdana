@@ -115,7 +115,7 @@ function controls(G, ctx, practice) {
       <button class="ccp-b hb car-only" data-hold="h">🅿️ Freno de mano<small>para derrapar</small></button>
       <button class="ccp-b car-only" data-hold="k">📣 Claxon</button>
       <button class="ccp-b door" data-tap="e"><span class="car-only">🚪 Bajar del coche</span><span class="foot-only">🚗 Subir al coche</span></button>
-      <div class="ccp-b ccp-smode car-only" role="group" aria-label="Cómo girar">${[["wheel", "🎡", "Volante"], ["arrows", "⬅️➡️", "Flechas"], ["tilt", "📱", "Inclinar"]].map(([k, e, t]) => `<button data-sm="${k}" class="${smode === k ? "sel" : ""}"><span>${e}</span>${t}</button>`).join("")}</div>
+      <div class="ccp-b ccp-smode car-only" role="group" aria-label="Cómo girar">${[["wheel", "☸️", "Volante"], ["arrows", "⬅️➡️", "Flechas"], ["tilt", "📱", "Inclinar"]].map(([k, e, t]) => `<button data-sm="${k}" class="${smode === k ? "sel" : ""}"><span>${e}</span>${t}</button>`).join("")}</div>
     </div>
   </div>`;
 }

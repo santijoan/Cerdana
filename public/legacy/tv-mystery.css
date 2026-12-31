@@ -172,7 +172,7 @@ to{opacity:.9;transform:none}
 .plan .pr.off text{opacity:.3}
 .sc .sc-kick .av.sm{width:3.4rem;height:3.4rem;vertical-align:middle;margin-right:.6rem;box-shadow:0 0 0 .2rem var(--c)}
 .howto-tv.tut .sq[class*=" t-"]{background:var(--sc2);background:linear-gradient(160deg, var(--sc1), var(--sc2));border:2px solid var(--sc)}
-.howto-tv.tut .s8{}.howto-tv.tut .s8 > * + *{margin-left:1.6rem}
+.howto-tv.tut .s8{}.howto-tv.tut .s8 > * + *{margin-top:1.6rem}
 .howto-tv.tut .s8-sq{display:grid;grid-template-columns:repeat(7, 10.4rem);gap:.9rem;justify-content:center}
 .howto-tv.tut .s8-sq .sq.big{width:10.4rem;height:9.6rem}
 .howto-tv.tut .s8-sq .sq.big .e{font-size:3.2rem}
@@ -223,6 +223,10 @@ to{opacity:.9;transform:none}
 .board .sp.room .pass2{left:0;right:0;bottom:0;top:auto;z-index:2;font-size:.74rem;font-weight:700;text-align:center;padding:.08rem .2rem .12rem;border-radius:0;background:#1b130be6;color:#ffd97a;border-top:1px solid #d9ae55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .board.b-rapida .sp.room .pass2{font-size:1rem;padding:.12rem .2rem .18rem}
 .board .sp{transition:opacity .35s}
+.board .sp{contain:layout paint style}
+.board .stage{contain:strict}
+.side .log, .minimap{contain:layout paint}
+.side .plist, .butlerbox{contain:layout}
 .board.choosing .sp:not(.opt):not(.here){opacity:.42}
 .board .sp.opt{outline:.32rem solid #ffd25e;outline-offset:-.05rem;z-index:3;animation:optpulse .8s ease-in-out infinite alternate;box-shadow:none}
 @keyframes optpulse{from{transform:scale(1)}
@@ -244,6 +248,7 @@ to{transform:scale(1.06)}
 50%{transform:translateY(-.5rem)}
 }
 .pawn.hop > .av{animation:hop .24s}
+.pawn.hop2 > .av{animation:hop2 .24s}
 .pawn.out{opacity:.45}
 .stage .turnin{display:flex;flex-direction:column;align-items:center;animation:pop .5s}
 .stage .turnin .who{margin-bottom:.4rem}
@@ -277,7 +282,11 @@ html.lite .board .sp.opt{animation:none}
 html.lite .board .sp{transition:none}
 html.lite .board .stage{box-shadow:none}
 html.lite .pawn.cur > .av{animation:none}
-#s-lobby .lobby{height:100%;grid-template-columns:minmax(0, 1.75fr) minmax(0, 1fr);padding:1.6rem 3.2rem 1.4rem;align-items:center}#s-lobby .lobby > * + *{margin-left:3rem}
+html.lite .plan .pr.on rect:last-of-type{animation:none}
+html.lite .stage-bg .room-ill{filter:none}
+html.lite .stage-bg .room-ill, html.lite .sc-room, html.lite .sc-big, html.lite .stage-bg span{animation:none !important}
+html.lite .spot{animation:none !important;left:22%}
+#s-lobby .lobby{height:100%;grid-template-columns:minmax(0, 1.75fr) minmax(0, 1fr);gap:3rem;padding:1.6rem 3.2rem 1.4rem;align-items:center}
 #s-lobby .lobby-left{max-height:100%;overflow-y:auto;overflow-x:hidden;padding-right:.3rem}
 #s-lobby .logo-title{font-size:3.6rem;margin:0 0 .7rem}
 #s-lobby .logo-title br{display:none}
@@ -291,15 +300,15 @@ html.lite .pawn.cur > .av{animation:none}
 #s-lobby .slot .nm, #s-lobby .slot .sst{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #s-lobby .slot > div{min-width:0}
 #s-lobby .lobby.fit1 .logo-title{font-size:2.8rem;margin-bottom:.4rem}
-#s-lobby .lobby.fit1 .modes{margin-bottom:.5rem}#s-lobby .lobby.fit1 .modes > * + *{margin-left:.45rem}
+#s-lobby .lobby.fit1 .modes{gap:.45rem;margin-bottom:.5rem}
 #s-lobby .lobby.fit1 .modes .mode{padding:.3rem .4rem;font-size:.92rem}
 #s-lobby .lobby.fit1 .modes .mode span{font-size:1.3rem}
 #s-lobby .lobby.fit1 .teams{margin-bottom:.4rem}
-#s-lobby .lobby.fit1 .cases{margin-bottom:.5rem}#s-lobby .lobby.fit1 .cases > * + *{margin-left:.5rem}
+#s-lobby .lobby.fit1 .cases{gap:.5rem;margin-bottom:.5rem}
 #s-lobby .lobby.fit1 .case{padding:.35rem .3rem;font-size:.85rem}
 #s-lobby .lobby.fit1 .case .e{font-size:1.5rem}
 #s-lobby .lobby.fit1 .case.len{padding:.35rem .7rem}
-#s-lobby .lobby.fit1 .slots{margin-bottom:.7rem}#s-lobby .lobby.fit1 .slots > * + *{margin-left:.45rem}
+#s-lobby .lobby.fit1 .slots{gap:.45rem;margin-bottom:.7rem}
 #s-lobby .lobby.fit1 .slot{padding:.35rem .6rem}#s-lobby .lobby.fit1 .slot > * + *{margin-left:.6rem}
 #s-lobby .lobby.fit1 .slot .av{width:2.6rem;height:2.6rem}
 #s-lobby .lobby.fit1 .slots-h{margin-bottom:.35rem}
@@ -311,7 +320,7 @@ html.lite .pawn.cur > .av{animation:none}
 #s-lobby .lobby.fit2 .case{font-size:.76rem}
 #s-lobby .lobby.fit2 .case .e{font-size:1.2rem;margin-bottom:0}
 #s-lobby .lobby.fit2 .case.len small{font-size:.75rem}
-#s-lobby .lobby.fit2 .slots{grid-template-columns:repeat(5, minmax(0, 1fr))}#s-lobby .lobby.fit2 .slots > * + *{margin-left:.35rem}
+#s-lobby .lobby.fit2 .slots{grid-template-columns:repeat(5, minmax(0, 1fr));gap:.35rem}
 #s-lobby .lobby.fit2 .slot{padding:.25rem .45rem}#s-lobby .lobby.fit2 .slot > * + *{margin-left:.45rem}
 #s-lobby .lobby.fit2 .slot .av{width:2.1rem;height:2.1rem}
 #s-lobby .lobby.fit2 .slot .nm{font-size:1rem}
@@ -325,8 +334,12 @@ html.lite .pawn.cur > .av{animation:none}
 .slot.in{border-color:var(--c);background:#ffffff14}
 .howto-tv.tut .tph-top{background:#2a2f55}
 }
-.board:not(.b-rapida) .sp.room .guests{}.board:not(.b-rapida) .sp.room .guests > * + *{margin-left:.1rem}
+.board:not(.b-rapida) .sp.room .guests{}.board:not(.b-rapida) .sp.room .guests > *{margin:calc(.1rem / 2) calc(.1rem / 2)}
 .board:not(.b-rapida) .sp.room .guests .av{width:1.25rem;height:1.25rem;box-shadow:0 0 0 1px var(--c)}
 .board:not(.b-rapida) .sp.room .guests .it{font-size:.95rem}
 .board:not(.b-rapida) .sp.room.haspass .guests{bottom:1.05rem}
 
+.xp-head > * + h1{margin-left:2rem}
+.case.len > * + .e{margin-left:.8rem}
+.stage .chooserow > * + .who{margin-left:2.4rem}
+.stage .chooserow > * + .dice{margin-left:2.4rem}

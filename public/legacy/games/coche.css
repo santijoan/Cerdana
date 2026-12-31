@@ -115,7 +115,7 @@ html.cc-lock, html.cc-lock body{overflow:hidden;overscroll-behavior:none;touch-a
 .ccp-btns{grid-template-columns:1fr 1fr}
 .ccp-b{min-height:52px}
 }
-@media (orientation: landscape){.ccp{padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(5px + env(safe-area-inset-bottom))}.ccp > * + *{margin-left:5px}
+@media (orientation: landscape){.ccp{padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(5px + env(safe-area-inset-bottom))}.ccp > * + *{margin-top:5px}
 .ccp-top{flex-wrap:nowrap;padding:3px 10px}
 .ccp-who{flex:0 1 auto;max-width:28%}
 .ccp-mis{order:0;flex:1 1 auto;font-size:14px;padding:3px 8px}

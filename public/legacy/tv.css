@@ -5,6 +5,7 @@ body{overflow:hidden;height:100vh}
 #snow, #confetti{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:0}
 #confetti{z-index:60}
 .screen{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1}
+#s-game.under-scene{visibility:hidden;content-visibility:hidden}
 .center-col{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}.center-col > * + *{margin-top:1.5rem}
 .huge-emoji{font-size:8rem}
 h1{margin:0;font-size:5rem}
@@ -161,6 +162,9 @@ h1{margin:0;font-size:5rem}
 .pawn.cur .av{animation:floaty 1.2s infinite;box-shadow:0 0 0 .3rem var(--c), 0 0 1.6rem .4rem var(--gold)}
 .pawn.hop .av{animation:hop .22s}
 @keyframes hop{50%{transform:translateY(-1.2rem) scale(1.1)}
+}
+.pawn.hop2 .av{animation:hop2 .22s}
+@keyframes hop2{50%{transform:translateY(-1.2rem) scale(1.1)}
 }
 #banner{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;display:grid;place-items:center;background:#05071acc;backdrop-filter:blur(6px);animation:fadein .3s}
 @keyframes fadein{from{opacity:0}
@@ -539,7 +543,7 @@ to{transform:translateY(-1.5px)}
 .teams .pp b{max-width:6.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .teams .pp.sel{border-color:var(--gold);background:#f5c45133}
 .teams .tm.sm{padding:.25rem .8rem;font-size:.95rem}
-.plist.tons{grid-template-columns:1fr 1fr}.plist.tons > * + *{margin-left:.3rem}
+.plist.tons{grid-template-columns:1fr 1fr;gap:.3rem}
 .plist.tons .pl{padding:.25rem .4rem}
 .plist.tons .pl > .av{width:2.2rem;height:2.2rem}
 .plist.tons .pl .nm{font-size:.95rem}
@@ -554,10 +558,10 @@ to{transform:translateY(-1.5px)}
 .lobby.crowd .cases{margin-bottom:.5rem}
 .lobby.crowd .case{padding:.3rem .25rem;font-size:.78rem}
 .lobby.crowd .case .e{font-size:1.2rem}
-.lobby.crowd .slots{margin-bottom:.7rem}.lobby.crowd .slots > * + *{margin-left:.4rem}
+.lobby.crowd .slots{gap:.4rem;margin-bottom:.7rem}
 .lobby.crowd .slots-h{margin-bottom:.4rem;font-size:1.1rem}
 .lobby.crowd .teams small{font-size:.85rem}
-.lobby.crowd .teams .pairs{}.lobby.crowd .teams .pairs > * + *{margin-left:.3rem}
+.lobby.crowd .teams .pairs{}.lobby.crowd .teams .pairs > *{margin:calc(.3rem / 2) calc(.3rem / 2)}
 .lobby.crowd2 .slots{grid-template-columns:repeat(5, 1fr)}
 .lobby.crowd2 .slot{padding:.25rem .45rem}.lobby.crowd2 .slot > * + *{margin-left:.4rem}
 .lobby.crowd2 .slot .av{width:2rem;height:2rem}
@@ -571,7 +575,7 @@ to{transform:translateY(-1.5px)}
 .bg-side.many > h3, .bg-side.many > .bg-played, .bg-side.many > .qz-rank{grid-column:1 / -1}
 .bg-side.many .bg-pl, .bg-side.many .qz-row{padding:.15rem .5rem}.bg-side.many .bg-pl > * + *,.bg-side.many .qz-row > * + *{margin-left:.5rem}
 .bg-side.many .bg-pl .av, .bg-side.many .qz-row .av{width:2.2rem;height:2.2rem}
-.bg-side.many .qz-rank{}.bg-side.many .qz-rank > * + *{margin-left:.3rem}
+.bg-side.many .qz-rank{}.bg-side.many .qz-rank > * + *{margin-top:.3rem}
 .bg-side.many2{grid-template-columns:1fr 1fr}
 .bg-side.many2 .qz-rank{display:grid;grid-template-columns:1fr 1fr}
 .bg-side.many2 .bg-pl b, .bg-side.many2 .qz-row b{font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -579,8 +583,10 @@ to{transform:translateY(-1.5px)}
 .qz-rank.big.two{display:grid;grid-template-columns:1fr 1fr;min-width:72rem;gap:.4rem .8rem;font-size:1.2rem}
 .qz-rank.big.two .qz-row{padding:.2rem .6rem}
 .qz-rank.big.two .qz-row .av{width:2.2rem;height:2.2rem}
-.bg-over.crowd{}.bg-over.crowd > * + *{margin-left:.4rem}
+.bg-over.crowd{}.bg-over.crowd > * + *{margin-top:.4rem}
 .bg-over.crowd .bg-big{font-size:4rem}
 .bg-over.crowd .bg-win{width:6rem;height:6rem}
 .bg-over.crowd h1{font-size:3.6rem;margin:.2rem 0}
 
+.over > * + h1{margin-top:.7rem}
+.bg-over > * + h1{margin-top:1rem}

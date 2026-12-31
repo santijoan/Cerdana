@@ -227,6 +227,11 @@
 .board.b-rapida .sp.room .pass2 { font-size: 1rem; padding: .12rem .2rem .18rem; }
 /* destins possibles després del dado */
 .board .sp { transition: opacity .35s; }
+/* rendiment: cada casella, l'escenari i els blocs del lateral es calculen i es pinten per separat (un canvi a dins no refà tot el tauler) */
+.board .sp { contain: layout paint style; }
+.board .stage { contain: strict; }
+.side .log, .minimap { contain: layout paint; }
+.side .plist, .butlerbox { contain: layout; }
 .board.choosing .sp:not(.opt):not(.here) { opacity: .42; }
 .board .sp.opt { outline: .32rem solid #ffd25e; outline-offset: -.05rem; z-index: 3; animation: optpulse .8s ease-in-out infinite alternate; box-shadow: none; }
 @keyframes optpulse { from { transform: scale(1); } to { transform: scale(1.06); } }
@@ -246,6 +251,7 @@
 .pawn.cur > .av { box-shadow: 0 0 0 .3rem var(--c), 0 0 0 .58rem #ffd25e; animation: pawnbob 1.1s ease-in-out infinite; }
 @keyframes pawnbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.5rem); } }
 .pawn.hop > .av { animation: hop .24s; }
+.pawn.hop2 > .av { animation: hop2 .24s; }
 .pawn.out { opacity: .45; }
 /* torn: llegenda de caselles i destins (escenari) */
 .stage .turnin { display: flex; flex-direction: column; align-items: center; animation: pop .5s; }
@@ -278,6 +284,14 @@ html.lite .board .sp.opt { animation: none; }
 html.lite .board .sp { transition: none; }
 html.lite .board .stage { box-shadow: none; }
 html.lite .pawn.cur > .av { animation: none; }
+/* plànol: la llum de l'estància actual queda fixa (animar «fill» d'un SVG el repinta sencer a cada fotograma) */
+html.lite .plan .pr.on rect:last-of-type { animation: none; }
+/* el fons de l'estància (una imatge gran que fa zoom): sense filtre a sobre */
+html.lite .stage-bg .room-ill { filter: none; }
+/* animacions decoratives llargues (zoom lent de 9-12 s, focus que escombra): encara que les faci la GPU, mentre duren
+   el navegador recalcula estils i torna a muntar les capes a cada fotograma; a la tele, quietes */
+html.lite .stage-bg .room-ill, html.lite .sc-room, html.lite .sc-big, html.lite .stage-bg span { animation: none !important; }
+html.lite .spot { animation: none !important; left: 22%; }
 
 /* =====================================================================
    SALA D'ESPERA: sempre cap sencera (1920×1080, 1600×900 i 1280×720),

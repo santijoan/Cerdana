@@ -125,6 +125,23 @@ export function roomSVG(id, cls = "room-svg") {
   if (!cache[id]) cache[id] = `<svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${defs.replace(/id="(\w+)"/g, `id="$1-${id}"`)}${SCENES[id]().replace(/url\(#(\w+)\)/g, `url(#$1-${id})`)}</svg>`;
   return cache[id].replace("<svg ", `<svg class="${cls}" `);
 }
+const urls = {};
+export function roomURL(id) {
+  if (!SCENES[id]) return "";
+  if (!urls[id]) {
+    const svg = roomSVG(id, "r");
+    try {
+      urls[id] = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    } catch {
+      urls[id] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+  }
+  return urls[id];
+}
+export function roomImg(id, cls = "") {
+  const u = roomURL(id);
+  return u ? `<img class="room-img${cls ? " " + cls : ""}" src="${u}" alt="" draggable="false">` : "";
+}
 export const PLAN = {
   entrada: [20, 20, 210, 200],
   hab1: [20, 240, 220, 500],

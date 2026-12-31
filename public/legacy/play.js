@@ -136,7 +136,7 @@ const roomOf = (pos) => {
 };
 let lastKey = "";
 function render(prev) {
-  var _a2, _b, _c, _d, _e, _f;
+  var _a2, _b, _c, _d, _e, _f, _g, _h, _i;
   const s = S, m = me();
   $("#hdr").classList.toggle("hidden", !m);
   if (m) renderHeader();
@@ -144,7 +144,7 @@ function render(prev) {
   buzzTurn(prev);
   if (s.phase === "over" && (prev == null ? void 0 : prev.phase) !== "over") ui.tab = "joc";
   let h;
-  if (!m) h = s.phase === "lobby" ? joinView() : reclaimView();
+  if (!m) h = s.phase === "lobby" || s.phase === "party" && ((_a2 = s.party) == null ? void 0 : _a2.kind) === "dj" ? joinView() : reclaimView();
   else if (s.paused && ["turn", "bingo", "quiz", "party"].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Cuando la tele la vuelva a poner en marcha, seguiréis donde estabais. Podéis bloquear el móvil tranquilamente: todo queda guardado.</p></div>`;
   else if (s.phase === "party" || s.phase === "partyOver") h = partyView(S, PH);
   else if (s.phase === "bingo" || s.phase === "bingoOver") h = bingoView();
@@ -155,10 +155,10 @@ function render(prev) {
   else h = { joc: gameView, cartes: handView, llibreta: notesView, historial: historyView }[ui.tab]();
   if (m && s.phase === "turn" && !s.paused && s.turn) h = nowBar() + h;
   const onGameTab = ui.tab === "joc" || ["lobby", "intro", "bingo", "bingoOver", "quiz", "quizOver", "party", "partyOver"].includes(s.phase) || !m;
-  const screenKey = onGameTab ? [s.phase, ui.tab, (_a2 = s.turn) == null ? void 0 : _a2.id, (_b = s.turn) == null ? void 0 : _b.step, ((_c = s.turn) == null ? void 0 : _c.pid) === sid()].join("|") : "tab:" + ui.tab;
+  const screenKey = onGameTab ? [s.phase, ui.tab, (_b = s.turn) == null ? void 0 : _b.id, (_c = s.turn) == null ? void 0 : _c.step, ((_d = s.turn) == null ? void 0 : _d.pid) === sid()].join("|") : "tab:" + ui.tab;
   if (h !== lastKey) {
-    const focused = (_d = document.activeElement) == null ? void 0 : _d.id, y = window.scrollY;
-    const soft = s.phase === "party" && ((_e = S.party) == null ? void 0 : _e.kind) === "conquista" && ((_f = main.firstElementChild) == null ? void 0 : _f.classList.contains("cqp"));
+    const focused = (_e = document.activeElement) == null ? void 0 : _e.id, y = window.scrollY;
+    const soft = s.phase === "party" && (((_f = S.party) == null ? void 0 : _f.kind) === "conquista" && ((_g = main.firstElementChild) == null ? void 0 : _g.classList.contains("cqp")) || ((_h = S.party) == null ? void 0 : _h.kind) === "dj" && ((_i = main.firstElementChild) == null ? void 0 : _i.classList.contains("djp")));
     if (soft) morph(main, h);
     else main.innerHTML = h;
     lastKey = h;

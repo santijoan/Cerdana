@@ -1,7 +1,7 @@
 import { CARD, SPACE_INFO } from "./shared/data.js";
 import { esc, avatar, cardHTML } from "./shared/client.js";
 import { faceSVG } from "./shared/faces.js";
-import { roomSVG } from "./shared/rooms.js";
+import { roomImg } from "./shared/rooms.js";
 import { N } from "./shared/narration.js";
 import { runScenes } from "./tv-howto.js";
 const PL = ["celia", "carlos", "abuela"];
@@ -50,7 +50,7 @@ function scene(d) {
       var _a;
       const [r, c] = coord(i);
       const pos = `grid-row:${r + 1};grid-column:${c + 1}`;
-      if (((_a = CARD[t]) == null ? void 0 : _a.kind) === "room") return `<div class="sp room" data-i="${i}" style="${pos}"><div class="rbg">${roomSVG(t)}</div><div class="l"><span class="re">${CARD[t].emoji}</span> ${esc(CARD[t].short)}</div><div class="guests"></div></div>`;
+      if (((_a = CARD[t]) == null ? void 0 : _a.kind) === "room") return `<div class="sp room" data-i="${i}" style="${pos}"><div class="rbg">${roomImg(t)}</div><div class="l"><span class="re">${CARD[t].emoji}</span> ${esc(CARD[t].short)}</div><div class="guests"></div></div>`;
       const I = SPACE_INFO[t], lab = SQ_SHORT[t] || I.label;
       return `<div class="sp t-${t}${MINI.includes(t) ? " mg" : ""}" data-i="${i}" style="${pos}">${MINI.includes(t) ? '<span class="mgt">JUEGO</span>' : ""}<div class="e">${I.emoji}</div><div class="l${Math.max(...lab.split(" ").map((w) => w.length)) >= 9 ? " lw" : ""}">${esc(lab)}</div></div>`;
     }).join("")}
@@ -251,7 +251,7 @@ const SCENES = [
     emoji: "🤔",
     on: "celia",
     pawns: { celia: 0 },
-    mid: `<div class="xg-sug"><div class="xg-rbg">${roomSVG("cocina")}</div><div class="xg-tag">📍 Celia está en la cocina</div>
+    mid: `<div class="xg-sug"><div class="xg-rbg">${roomImg("cocina")}</div><div class="xg-tag">📍 Celia está en la cocina</div>
       <div class="tsay">${av("celia")}<div class="tsay-b">«Creo que fue <b>Carlos</b>, en <b>la cocina</b>, con <b>el mando</b>»</div></div>
       <div class="xg-row3">${[["carlos", "¿Quién?"], ["cocina", "¿Dónde?"], ["mando", "¿Con qué?"]].map(([c, l]) => `<div class="xg-tri" data-tri="${c}"><small>${l}</small>${card(c, "mini")}</div>`).join("")}</div></div>`,
     ph: { celia: `<div class="xg-t">💭 Tu sospecha</div><div class="xg-pick"><small>¿Quién?</small><span data-pk="carlos">${icon("carlos")} Carlos</span><small>¿Con qué?</small><span data-pk="mando">${icon("mando")} Mando</span></div><button class="xg-btn g" data-sug>💭 Sospecho</button>` },
@@ -398,7 +398,7 @@ const SCENES = [
     emoji: "😮",
     pawns: { celia: 0, carlos: 14 },
     on: "celia",
-    mid: `<div class="xg-sug"><div class="xg-rbg">${roomSVG("salon")}</div><div class="xg-tag">📍 Celia está en el salón</div>
+    mid: `<div class="xg-sug"><div class="xg-rbg">${roomImg("salon")}</div><div class="xg-tag">📍 Celia está en el salón</div>
       <div class="tsay">${av("celia")}<div class="tsay-b">«Creo que fue <b>Pau</b>, en <b>el salón</b>, con <b>el hueso de Coco</b>»</div></div>
       <div class="xg-row3">${SOL.map((c) => `<div class="xg-tri" data-tri="${c}">${card(c, "mini")}</div>`).join("")}</div><div class="stamp xg-stamp" data-stamp>¡MUY SOSPECHOSO!</div></div>`,
     ph: { carlos: `<div class="xg-no" data-no="carlos">✋<b>No tengo ninguna</b></div>`, abuela: `<div class="xg-no" data-no="abuela">✋<b>No tengo ninguna</b></div>` },

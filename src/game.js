@@ -176,7 +176,7 @@ function handleAct(st, from, msg, now) {
       if (!st.allowed.includes(ch.id)) return err(`${ch.short} no juega en esta partida`);
       const taken = st.players.find((p) => p.char === ch.id && p.id !== from.pid);
       if (taken) return err(`${ch.short} ya está cogido`);
-      if (st.phase !== 'lobby') return err('La partida ya ha empezado');
+      if (st.phase !== 'lobby' && !(st.phase === 'party' && st.party?.kind === 'dj')) return err('La partida ya ha empezado'); // (a la festa del DJ s'hi pot entrar quan vulguis)
       if (me) { Object.assign(me, { char: ch.id, name: ch.short, guest: false, color: undefined }); return ok(); }
       if (st.players.length >= MAX_WITH_GUESTS) return err('Ya sois demasiados jugadores');
       st.players.push({
@@ -190,7 +190,7 @@ function handleAct(st, from, msg, now) {
     case 'joinGuest': {
       // invitats: gent de fora de la família, amb el seu nom (només per als bingos i el trivial)
       if (!from.pid) return err('Sin identificador');
-      if (st.phase !== 'lobby') return err('La partida ya ha empezado');
+      if (st.phase !== 'lobby' && !(st.phase === 'party' && st.party?.kind === 'dj')) return err('La partida ya ha empezado'); // (a la festa del DJ s'hi pot entrar quan vulguis)
       let name = String(msg.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
       if (!name) return err('Escribe tu nombre');
       const used = new Set(st.players.filter((p) => p.id !== from.pid).map((p) => p.name.toLowerCase()));
@@ -331,7 +331,7 @@ function handleAct(st, from, msg, now) {
     }
     case 'start': {
       if (st.phase !== 'lobby') return err('Ya ha empezado');
-      if (st.players.length < (st.mode === 'misteri' || !st.mode ? 2 : 1)) return err('Hacen falta al menos 2 jugadores');
+      if (st.players.length < (st.mode === 'misteri' || !st.mode ? 2 : st.mode === 'dj' ? 0 : 1)) return err('Hacen falta al menos 2 jugadores'); // (el DJ pot sonar només amb la tele)
       clearPairs(st);
       if (!isParty(st.mode) && st.teamMode === 'parelles' && PAIR_MODES.includes(st.mode || 'misteri')) {
         applyPairs(st);

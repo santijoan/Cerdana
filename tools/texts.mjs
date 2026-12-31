@@ -8,6 +8,7 @@ for (const f of readdirSync(new URL('../public/games/', import.meta.url))) {
   if (!f.endsWith('-data.js')) continue;
   const m = await import(new URL('../public/games/' + f, import.meta.url));
   if (Array.isArray(m.SAY)) extra.push(...m.SAY);
+  if (Array.isArray(m.SAY_HYPE)) for (const t of m.SAY_HYPE) { extra.push(t); hype.add(t); } // (veu de Coco DJ)
 }
 const out = {};
 for (const t of [...allTexts(), ...extra]) out[hashText(t)] = { t, dark: dark.has(t), hype: hype.has(t) };

@@ -1,6 +1,6 @@
 import { CARD, SUSPECTS, SPACE_INFO, KIND_LABEL, solText } from "./data.js";
 import { faceSVG } from "./faces.js";
-import { roomSVG } from "./rooms.js";
+import { roomImg } from "./rooms.js";
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -101,7 +101,7 @@ export function cardHTML(id, opts = {}) {
   const photo = pl && ((_b = opts.photos) == null ? void 0 : _b[pl.id]);
   let pic;
   if (c.kind === "suspect") pic = photo ? `<img src="${photo}" alt="">` : `<span class="face">${faceSVG(id)}</span>`;
-  else if (c.kind === "room") pic = `<span class="rimg">${roomSVG(id, "rs")}</span>`;
+  else if (c.kind === "room") pic = `<span class="rimg">${roomImg(id)}</span>`;
   else pic = `<span class="emo">${c.emoji}</span>`;
   return `<div class="card k-${c.kind} ${opts.cls || ""}" data-card="${id}" ${opts.attrs || ""}>
     <div class="card-kind">${KIND_LABEL[c.kind]}</div><div class="card-pic">${pic}</div><div class="card-name">${esc(c.name)}</div>${opts.extra || ""}</div>`;

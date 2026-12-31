@@ -111,7 +111,7 @@ nav#tabs button.dot::after{content:'';position:absolute;top:6px;right:calc(50% -
 .ncell.blank{background:#2a2f6b}
 .ncell.on{background:#e0892c;color:#fff;box-shadow:inset 0 0 0 3px #f5c451}
 .qz-ans{background:var(--c) !important;color:#fff !important;text-align:left;display:flex;align-items:center;font-size:17px}.qz-ans > * + *{margin-left:10px}
-.bingo-card{grid-template-columns:repeat(4, 1fr)}.bingo-card > * + *{margin-left:6px}
+.bingo-card{grid-template-columns:repeat(4, 1fr);gap:6px}
 .bcell{font-size:11px;padding:4px}
 .bcell .e{font-size:22px}
 @media (max-height: 700px){.bcell{}

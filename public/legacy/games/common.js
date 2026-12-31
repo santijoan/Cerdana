@@ -1,5 +1,6 @@
 import { avatar, esc, colorOf } from "../shared/client.js";
 export const PARTY_INFO = {
+  dj: { emoji: "🎧", name: "DJ / Fiesta", min: 0, max: 99, desc: "Coco DJ pone videoclips de YouTube y los mezcla. Desde el móvil (QR de la esquina) cualquiera busca canciones en YouTube y las pide: suenan en el siguiente cambio. Si nadie pide nada, pone éxitos para bailar. Funciona solo con la tele, y se puede entrar en cualquier momento." },
   parchis: { emoji: "🎲", name: "Parchís", min: 2, max: 4, desc: "De 2 a 4 jugadores o parejas. Cada pareja comparte color y fichas." },
   oca: { emoji: "🦢", name: "La oca", min: 1, max: 8, desc: "¡De oca a oca y tiro porque me toca! Hasta 8 jugadores o parejas." },
   karaoke: { emoji: "🎤", name: "Karaoke", min: 1, max: 12, desc: "Cada jugador o pareja elige una canción y la canta con el karaoke (letra en la tele y música sin voz); los demás la puntúan desde el móvil." },

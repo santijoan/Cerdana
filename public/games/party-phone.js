@@ -10,7 +10,8 @@ import * as cartas from './cartas-phone.js';
 import * as conquista from './conquista-phone.js';
 
 import * as coche from './coche-phone.js';
-const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
+import * as dj from './dj-phone.js';
+const MODS = { dj, parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
 
 function ctxFor(S, PH) {
   const pid = PH.pid;
@@ -33,11 +34,11 @@ export function partyView(S, PH) {
   const M = MODS[S.party?.kind];
   if (!M) return '';
   if (S.phase === 'partyOver') return overPhone(S, PH.pid, PH.photos);
-  if (!teamOf(S, PH.pid)) return '<div class="center muted" style="margin-top:25vh">Esta partida ya ha empezado sin ti. ¡Mira la tele! 📺</div>';
+  if (!teamOf(S, PH.pid) && !M.open) return '<div class="center muted" style="margin-top:25vh">Esta partida ya ha empezado sin ti. ¡Mira la tele! 📺</div>';
   return M.view(S, ctxFor(S, PH));
 }
 export function partyBind(S, PH) {
   const M = MODS[S.party?.kind];
-  if (!M || S.phase !== 'party' || !teamOf(S, PH.pid)) return;
+  if (!M || S.phase !== 'party' || (!teamOf(S, PH.pid) && !M.open)) return;
   M.bind?.(S, ctxFor(S, PH));
 }

@@ -73,3 +73,4 @@
 .pqp-mv small{display:block;font-size:14px;opacity:.85}
 .pqp-last{font-size:14px}
 
+.pq-diebox > * + .dice{margin-left:1.2rem}

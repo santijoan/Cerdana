@@ -61,6 +61,9 @@ button { font-family: inherit; }
 .card-pic img { width: 74%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 3px var(--k); }
 .card-pic .rimg { width: 92%; aspect-ratio: 1; border-radius: .6em; overflow: hidden; box-shadow: 0 0 0 3px var(--k); display: block; }
 .card-pic .rimg svg { width: 100%; height: 100%; display: block; }
+/* il·lustracions d'estàncies en <img> (rooms.js roomImg) */
+img.room-img { width: 100%; height: 100%; display: block; object-fit: cover; max-width: none; pointer-events: none; }
+.card-pic .rimg img.room-img { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .card-name { font-weight: 600; font-size: .82em; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; margin-bottom: 4px; }
 
 #toast {

@@ -3,7 +3,7 @@
 import { SUSPECTS, ITEMS, ROOMS, CARD, SPACE_INFO, SPACE_ORDER } from './shared/data.js';
 import { esc, avatar, cardHTML } from './shared/client.js';
 import { faceSVG } from './shared/faces.js';
-import { roomSVG } from './shared/rooms.js';
+import { roomImg } from './shared/rooms.js';
 import { N } from './shared/narration.js';
 import { say, stopVoice, isSpeaking, audioPrefs } from './tv-audio.js';
 
@@ -102,7 +102,7 @@ const SCENES = [
         <div class="s4-board"><div class="strip">
           <div class="sq start" data-sq="0"><span class="e">🚶</span><span class="l">Salida</span></div>
           ${sq.map((t, i) => `<div class="sq t-${t}" data-sq="${i + 1}"><span class="e">${SPACE_INFO[t].emoji}</span><span class="l">${esc(SPACE_INFO[t].label)}</span><b class="n">${i + 1}</b></div>`).join('')}
-          <div class="sq room" data-sq="5"><div class="sq-img">${roomSVG('cocina')}</div><span class="l">🍳 Cocina</span><b class="n">4</b></div>
+          <div class="sq room" data-sq="5"><div class="sq-img">${roomImg('cocina')}</div><span class="l">🍳 Cocina</span><b class="n">4</b></div>
         </div><div class="tpawn" style="--c:${CARD.celia.color}">${av(CELIA)}</div></div>
         <div class="tcap" data-cap>🎲 Sacas un 6 y la cocina está a 4 ➜ <b>¡entras igual!</b></div></div>`;
     },
@@ -122,7 +122,7 @@ const SCENES = [
   },
   {
     title: 'La sospecha', emoji: '🤔',
-    render: () => `<div class="s5 roomscene"><div class="rs-bg">${roomSVG('cocina')}</div><div class="rs-tag">📍 Celia está en la cocina</div>
+    render: () => `<div class="s5 roomscene"><div class="rs-bg">${roomImg('cocina')}</div><div class="rs-tag">📍 Celia está en la cocina</div>
       ${bubble(CELIA, '«Creo que fue <b>Carlos</b>, en <b>la cocina</b>, con <b>el mando de la tele</b>»', 'big')}
       <div class="trio">${[['carlos', '¿Quién?'], ['cocina', '¿Dónde?'], ['mando', '¿Con qué?']].map(([c, l]) => `<div class="tri" data-tri="${c}"><div class="tri-l">${l}</div>${card(c)}</div>`).join('')}</div>
       <div class="tcap" data-cap>📍 El sitio es siempre <b>la habitación donde estás</b></div></div>`,
@@ -162,7 +162,7 @@ const SCENES = [
   },
   {
     title: '¿Y si nadie tiene ninguna?', emoji: '😮',
-    render: () => `<div class="s7 roomscene"><div class="rs-bg">${roomSVG('salon')}</div><div class="rs-tag on">📍 Celia está en el salón</div>
+    render: () => `<div class="s7 roomscene"><div class="rs-bg">${roomImg('salon')}</div><div class="rs-tag on">📍 Celia está en el salón</div>
       ${bubble(CELIA, '«Creo que fue <b>Pau</b>, en <b>el salón</b>, con <b>el hueso de Coco</b>»')}
       <div class="trio">${SOL.map((c) => `<div class="tri" data-tri="${c}">${card(c)}</div>`).join('')}</div>
       <div class="s7-no">${[CARLOS, ABUELA].map((p) => `<div class="s7-n" data-no="${p}">${av(p)}<b class="lbl">✋ No tengo ninguna</b></div>`).join('')}</div>

@@ -2,7 +2,7 @@ var _a, _b, _c;
 import { SUSPECTS, CARD, CASES, PLAYABLE, spaceCoord, SPACE_INFO, LENGTHS, solText } from "./shared/data.js";
 import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, SUS, seats, voteOpts } from "./shared/client.js";
 import { faceSVG } from "./shared/faces.js";
-import { roomSVG, planSVG } from "./shared/rooms.js";
+import { roomImg, planSVG } from "./shared/rooms.js";
 import { N } from "./shared/narration.js";
 import { renderBingo, stopBingoAudio } from "./tv-bingo.js";
 import { renderQuiz } from "./tv-quiz.js";
@@ -153,7 +153,7 @@ $("#bResume").onclick = () => {
 };
 setBtn();
 const show = (id) => $$(".screen").forEach((s) => s.classList.toggle("hidden", s.id !== id));
-let net = null;
+let net = null, photoVer = 0;
 if (!code) {
   show("s-start");
   $("#bCreate").onclick = async () => {
@@ -187,6 +187,7 @@ if (!code) {
     },
     onPhotos: (p) => {
       Object.assign(photos, p);
+      photoVer++;
       if (S) render(S, true);
     },
     onDraws: (d) => {
@@ -315,7 +316,7 @@ function renderLobby() {
     $("#qrCode").textContent = code;
     qrDone = true;
   }
-  $("#modes").innerHTML = [["misteri", "🕵️", "Misterio en Úbeda"], ["videos", "🎬", "Bingo de videoclips"], ["pelis", "🍿", "Bingo de películas"], ["numeros", "🔢", "Bingo de números"], ["trivial", "❓", "Trivial familiar"], ...Object.entries(PARTY_INFO).map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) => `<button class="mode ${(s.mode || "misteri") === id ? "on" : ""}" data-mode="${id}"><span>${e}</span>${t}</button>`).join("");
+  $("#modes").innerHTML = [["dj", "🎧", "DJ / Fiesta"], ["misteri", "🕵️", "Misterio en Úbeda"], ["videos", "🎬", "Bingo de videoclips"], ["pelis", "🍿", "Bingo de películas"], ["numeros", "🔢", "Bingo de números"], ["trivial", "❓", "Trivial familiar"], ...Object.entries(PARTY_INFO).filter(([id]) => id !== "dj").map(([id, x]) => [id, x.emoji, x.name])].map(([id, e, t]) => `<button class="mode ${(s.mode || "misteri") === id ? "on" : ""}" data-mode="${id}"><span>${e}</span>${t}</button>`).join("");
   $$("#modes [data-mode]").forEach((b) => b.onclick = () => {
     let seen;
     try {
@@ -379,6 +380,7 @@ function renderLobby() {
   $("#bStart").disabled = n < minP;
   const ready = duo && n > 1 ? `${n} jugadores · ${Math.max(1, Math.floor(n / 2))} equipo${Math.floor(n / 2) === 1 ? "" : "s"} listos` : `${n} jugador${n === 1 ? "" : "es"} listo${n === 1 ? "" : "s"}`;
   $("#lobbyHint").textContent = n < minP ? minP === 1 ? "Hace falta al menos 1 jugador" : `Hacen falta al menos ${minP} jugadores${duo ? " (por parejas)" : ""}` : maxT && nT > maxT ? `⚠️ Como mucho ${maxT} ${duo ? "parejas" : "jugadores"} en este juego${duo ? "" : ": ¡probad por parejas!"}` : mode === "misteri" && !duo && n >= 7 ? `${ready} · 💡 Sois muchos: por parejas irá más rápido` : ready;
+  if (mode === "dj") $("#lobbyHint").textContent = "🎧 Puede sonar solo con la tele: los móviles pueden entrar cuando quieran a pedir canciones";
   if ((party == null ? void 0 : party.teams) === "groups" && n >= 1) {
     const ng = (s.groups || []).filter((g) => g.length).length || 1;
     $("#lobbyHint").textContent = `${n} jugador${n === 1 ? "" : "es"} · ${ng} equipo${ng === 1 ? "" : "s"}`;
@@ -507,8 +509,8 @@ function buildBoard() {
   if (sig === boardSig) return;
   boardSig = sig;
   const b = $("#board");
-  b.style.gridTemplateColumns = `repeat(${D.cols}, 1fr)`;
-  b.style.gridTemplateRows = `repeat(${D.rows}, 1fr)`;
+  b.style.gridTemplateColumns = `repeat(${D.cols}, minmax(0, 1fr))`;
+  b.style.gridTemplateRows = `repeat(${D.rows}, minmax(0, 1fr))`;
   b.classList.toggle("b-rapida", D.cols < 13);
   $("#stageWrap").style.gridArea = `2 / 2 / ${D.rows} / ${D.cols}`;
   $$(".sp", b).forEach((e) => e.remove());
@@ -523,7 +525,7 @@ function buildBoard() {
     if (sp.type === "room") {
       const R2 = CARD[sp.room];
       const pass = PS[sp.i] !== void 0 ? (_a2 = S.board[PS[sp.i]]) == null ? void 0 : _a2.room : null;
-      el.innerHTML = `<div class="rbg">${roomSVG(R2.id)}</div><div class="l${R2.short.length > 9 ? " lw" : ""}"><span class="re">${R2.emoji}</span> ${esc(R2.short)}</div><div class="guests"></div>${pass ? `<span class="pass2" title="Pasadizo secreto: desde aquí se va directo a ${esc(CARD[pass].name)}">🗝️ ➜ ${esc(CARD[pass].short)}</span>` : ""}`;
+      el.innerHTML = `<div class="rbg">${roomImg(R2.id)}</div><div class="l${R2.short.length > 9 ? " lw" : ""}"><span class="re">${R2.emoji}</span> ${esc(R2.short)}</div><div class="guests"></div>${pass ? `<span class="pass2" title="Pasadizo secreto: desde aquí se va directo a ${esc(CARD[pass].name)}">🗝️ ➜ ${esc(CARD[pass].short)}</span>` : ""}`;
     } else {
       const I = SPACE_INFO[sp.type] || SPACE_INFO.suerte;
       const lab = SQ_SHORT[sp.type] || I.label;
@@ -538,12 +540,13 @@ function buildBoard() {
 }
 window.addEventListener("resize", () => {
   cellCache = {};
+  remPx = 0;
   if ((S == null ? void 0 : S.phase) === "turn") placePawns();
 });
 const shownPos = {};
 const walking = {};
 let lastMoveId = null;
-let cellCache = {};
+let cellCache = {}, remPx = 0;
 function cellCenter(i) {
   if (cellCache[i]) return cellCache[i];
   const el = $(`.sp[data-i="${i}"]`);
@@ -555,7 +558,7 @@ function cellCenter(i) {
 function placePawns() {
   var _a2, _b2;
   const s = S;
-  const remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  if (!remPx) remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const layer = $("#pawns");
   const groups = {};
   const D = seats(s);
@@ -629,9 +632,11 @@ function animateMoves() {
         shownPos[p.id] = cur;
         SFX.blip();
         const el = $(`.pawn[data-p="${p.id}"]`);
-        el == null ? void 0 : el.classList.remove("hop");
-        void (el == null ? void 0 : el.offsetWidth);
-        el == null ? void 0 : el.classList.add("hop");
+        if (el) {
+          const odd = el.classList.contains("hop");
+          el.classList.toggle("hop", !odd);
+          el.classList.toggle("hop2", odd);
+        }
         placePawns();
         const target = (_a2 = S.players.find((x) => x.id === p.id)) == null ? void 0 : _a2.pos;
         if (left > 0 && cur !== target) setTimeout(stepFn, 260);
@@ -719,17 +724,25 @@ function renderPlayers() {
     el._h = h;
   }
 }
+let mapKey = "";
 function renderMap() {
-  var _a2, _b2, _c2;
+  var _a2, _b2, _c2, _d, _e;
+  const cur0 = P((_a2 = S.turn) == null ? void 0 : _a2.pid), G0 = (_b2 = S.inGame) == null ? void 0 : _b2.rooms;
+  const key = seats(S).map((p) => {
+    var _a3;
+    return p.id + ":" + ((_a3 = shownPos[p.id]) != null ? _a3 : p.pos) + ":" + (p.out ? 1 : 0) + ":" + (p.char || "") + ":" + p.name + ":" + (p.color || "") + ":" + (p.mates || []).map((m) => m.id + (m.char || "")).join("+");
+  }).join(",") + "|" + (cur0 ? cur0.pos : "") + "|" + (G0 || []).join(",") + "|" + photoVer;
+  if (key === mapKey) return;
+  mapKey = key;
   const marks = {};
   for (const p of seats(S)) {
-    const sp = S.board[(_a2 = shownPos[p.id]) != null ? _a2 : p.pos];
+    const sp = S.board[(_c2 = shownPos[p.id]) != null ? _c2 : p.pos];
     const k = sp.type === "room" ? sp.room : "passadis";
     (marks[k] = marks[k] || []).push(avatar(p, photos));
   }
-  const cur = P((_b2 = S.turn) == null ? void 0 : _b2.pid);
+  const cur = P((_d = S.turn) == null ? void 0 : _d.pid);
   const hl = cur && S.board[cur.pos].type === "room" ? [S.board[cur.pos].room] : [];
-  const G = (_c2 = S.inGame) == null ? void 0 : _c2.rooms;
+  const G = (_e = S.inGame) == null ? void 0 : _e.rooms;
   const h = planSVG({ highlight: hl, marks, labels: true, off: G ? Object.keys(CARD).filter((id) => CARD[id].kind === "room" && !G.includes(id)) : [] });
   const el = $("#minimap");
   if (el._h !== h) {
@@ -769,7 +782,7 @@ function setStageBg(room) {
   bg._k = key;
   if (room) {
     bg.style.background = "";
-    bg.innerHTML = `<div class="room-ill">${roomSVG(room)}</div><div class="room-name">${CARD[room].emoji} ${esc(CARD[room].name)}</div>`;
+    bg.innerHTML = `<div class="room-ill">${roomImg(room)}</div><div class="room-name">${CARD[room].emoji} ${esc(CARD[room].name)}</div>`;
   } else {
     bg.style.background = "";
     bg.innerHTML = "";
@@ -1060,6 +1073,7 @@ function nextScene() {
   const el = $("#scene");
   if (!b) {
     sceneOn = false;
+    coverGame(false);
     el.classList.add("out");
     setTimeout(() => {
       if (!sceneOn) el.classList.add("hidden");
@@ -1071,7 +1085,23 @@ function nextScene() {
   const hurry = sq.length >= 2 ? 0.6 : 1;
   const [html, ms] = buildScene(b);
   el.innerHTML = html;
+  coverGame(true);
   setTimeout(nextScene, ms * hurry);
+}
+let underT = 0;
+function coverGame(on) {
+  clearTimeout(underT);
+  const g = $("#s-game");
+  if (!on) {
+    g.classList.remove("under-scene");
+    return;
+  }
+  const sc = $("#scene .sc");
+  const opaque = sc && getComputedStyle(sc).backgroundImage !== "none";
+  if (!opaque) g.classList.remove("under-scene");
+  else if (!g.classList.contains("under-scene")) underT = setTimeout(() => {
+    if (sceneOn) g.classList.add("under-scene");
+  }, 450);
 }
 const cardsOf = (sug) => `<div class="cards">${[sug.suspect, sug.room, sug.item].map((c) => cardHTML(c, { players: S.players, photos })).join("")}</div>`;
 const pAv = (id, cls = "") => P(id) ? avatar(P(id), photos, cls) : "";
@@ -1088,7 +1118,7 @@ function buildScene(b) {
       setTimeout(SFX.whoosh, 300);
       setTimeout(SFX.whoosh, 800);
       say(N.sug, N.think, N.name(s.suspect), N.room(s.room), N.item(s.item));
-      return [`<div class="sc" style="${roomVars(s.room)}"><div class="sc-room">${roomSVG(s.room)}</div><div class="spot"></div>
+      return [`<div class="sc" style="${roomVars(s.room)}"><div class="sc-room">${roomImg(s.room)}</div><div class="spot"></div>
         <div class="sc-kick">🔍 ${esc(b.title)}</div>
         <div class="row-c" style="margin:1.4rem 0">
           <div class="in-l">${avatar(face(pl) || s.suspect, photos)}</div>
@@ -1134,7 +1164,7 @@ function buildScene(b) {
     case "passage":
       SFX.whoosh();
       say(N.passage);
-      return [`<div class="sc" style="${roomVars(b.room)}"><div class="sc-room">${roomSVG(b.room)}</div>
+      return [`<div class="sc" style="${roomVars(b.room)}"><div class="sc-room">${roomImg(b.room)}</div>
         <div class="door-frame"><div class="door"></div>${pAv(b.pid)}</div>
         <div class="sc-title">${esc(b.title)}</div><div class="sc-text">${esc(b.text)}</div></div>`, 4400];
     case "fail": {
@@ -1178,7 +1208,7 @@ function buildScene(b) {
     case "square": {
       const I = SPACE_INFO[b.type] || SPACE_INFO.suerte;
       SFX.magic();
-      return [`<div class="sc t-${b.type}" style="--a:color-mix(in srgb, var(--sc) 55%, #000);--b:#05071a"><div class="sq-big">${I.emoji}</div>
+      return [`<div class="sc t-${b.type}" style="--a:var(--sc2, #2b3480);--b:#05071a"><div class="sq-big">${I.emoji}</div>
         <div class="sc-kick">${pAv(b.pid, "sm")} ${nm(b.pid)}</div><div class="sc-title">${esc(I.label)}</div><div class="sq-desc">${esc(I.long || I.desc)}</div></div>`, 3400];
     }
     case "mini":
@@ -1323,7 +1353,7 @@ function confetti() {
   addEventListener("resize", rs);
   const off = () => {
     var _a2;
-    return document.hidden || isLite() || !!document.querySelector("#ytwrap.on") || (S == null ? void 0 : S.phase) === "party" && ((_a2 = S.party) == null ? void 0 : _a2.kind) === "tanques";
+    return document.hidden || isLite() || !!document.querySelector("#ytwrap.on, #djwrap.on") || (S == null ? void 0 : S.phase) === "party" && ((_a2 = S.party) == null ? void 0 : _a2.kind) === "tanques";
   };
   let last = 0, idle = false;
   (function f(t) {

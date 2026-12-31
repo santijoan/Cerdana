@@ -1,11 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { newState, handle, onTimer, publicView, playerView } from './game.js';
+import { ytApi } from './yt.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/yt-')) return ytApi(req, url, ctx); // cercador del DJ
     if (url.pathname === '/api/new' && req.method === 'POST') {
       // busca un código libre
       for (let k = 0; k < 10; k++) {

@@ -58,10 +58,11 @@
 .kk-skip:hover{opacity:1}
 .kk-vid .kk-skip{top:1rem;right:1rem;font-size:1.3rem;padding:.4rem 1rem;opacity:.5}
 .kk-vid{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;overflow:hidden;background:#000;visibility:hidden;opacity:0;transition:opacity .6s}
+.kk-vid{bottom:auto;height:100vh}
 .kk-vid.on{visibility:visible;opacity:1}
 .kk-vid.load:not(.on){visibility:visible;pointer-events:none}
-.kk-ytbox{position:absolute;top:0;right:0;bottom:0;left:0;opacity:0;transition:opacity .8s}
-.kk-ytbox iframe, .kk-ytbox > div{width:100%;height:100%;border:0}
+.kk-ytbox{position:absolute;top:0;right:0;bottom:0;left:0;opacity:0;transition:opacity .8s;overflow:hidden;background:#000}
+.kk-ytbox iframe, .kk-ytbox > div{position:absolute;left:0;top:-22%;width:100%;height:144%;border:0;transform:none !important}
 .kk-vid.playing .kk-ytbox{opacity:1}
 .kk-novid{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 40%, #6a1b9a, #1a0b3d 70%);padding:8rem 4rem 4rem}.kk-novid > * + *{margin-top:1.6rem}
 .kk-nvt .title-font{font-size:7rem;line-height:1.05;text-shadow:0 .3rem 1.6rem #ff3d9a}
@@ -96,7 +97,7 @@
 40%{transform:scale(1.25) rotate(10deg)}
 }
 .kk-vote .kk-song .kk-ti, .kk-rev .kk-song .kk-ti, .kk-app .kk-song .kk-ti{font-size:4rem}
-.kk-rev{}.kk-rev > * + *{margin-left:.8rem}
+.kk-rev{flex-direction:column}.kk-rev > * + *{margin-top:.8rem}
 .kk-rev .tchip{font-size:2.2rem}
 .kk-vote .kk-song .kk-ar, .kk-rev .kk-song .kk-ar, .kk-app .kk-song .kk-ar{font-size:2.2rem}
 .kk-voters{display:flex;flex-wrap:wrap;justify-content:center}.kk-voters > *{margin:calc(1.2rem / 2) calc(1.2rem / 2)}
@@ -128,11 +129,11 @@
 .kk-now{animation:kkMic 1.4s ease-in-out infinite}
 .kk-sc{display:flex;flex-direction:column;align-items:flex-end;font-weight:800;font-size:2.2rem}
 .kk-sc small{font-size:1.2rem;font-weight:500;opacity:.75}
-.kk-side.n7, .kk-side.n10{padding:1.4rem}.kk-side.n7 > * + *,.kk-side.n10 > * + *{margin-left:.5rem}
+.kk-side.n7, .kk-side.n10{padding:1.4rem}.kk-side.n7 > * + *,.kk-side.n10 > * + *{margin-top:.5rem}
 .kk-side.n7 .kk-row{padding:.35rem .8rem;font-size:1.5rem}
 .kk-side.n7 .kk-row .av{width:2.8rem;height:2.8rem}
 .kk-side.n7 .kk-sc{font-size:1.8rem}
-.kk-side.n10{}.kk-side.n10 > * + *{margin-left:.35rem}
+.kk-side.n10{}.kk-side.n10 > * + *{margin-top:.35rem}
 .kk-side.n10 .kk-sh{margin-bottom:.2rem}
 .kk-side.n10 .kk-sh span{font-size:2.2rem}
 .kk-side.n10 .kk-row{padding:.2rem .7rem;font-size:1.3rem}.kk-side.n10 .kk-row > * + *{margin-left:.5rem}
@@ -174,15 +175,15 @@
 .kkp-res{font-size:30px;margin:8px 0}
 .kkp-res .kk-st{font-size:34px}
 .kkp-avg{font-size:44px;color:var(--gold)}
-.kk-intro{}.kk-intro > * + *{margin-left:.8rem}
+.kk-intro{flex-direction:column}.kk-intro > * + *{margin-top:.8rem}
 .kk-intro .kk-mic{font-size:6rem;line-height:1}
 .kk-intro h1{font-size:6.5rem;margin:0;line-height:1}
 .kk-intro .kk-order .tchip{font-size:1.8rem}
-.kk-intro.many{}.kk-intro.many > * + *{margin-left:.6rem}
+.kk-intro.many{}.kk-intro.many > * + *{margin-top:.6rem}
 .kk-intro.many .kk-mic{font-size:5rem}
 .kk-intro.many h1{font-size:5rem;margin:0}
 .kk-intro.many .kk-rules{font-size:1.9rem;line-height:1.35}
-.kk-intro.many .kk-order{font-size:1.1rem}.kk-intro.many .kk-order > * + *{margin-left:.8rem}
+.kk-intro.many .kk-order{font-size:1.1rem}.kk-intro.many .kk-order > *{margin:calc(.4rem / 2) calc(.8rem / 2)}
 .kk-intro.many .kk-order .tchip{font-size:1.6rem}
 .kk-afi{position:absolute;right:1.6rem;top:50%;transform:translateY(-50%);z-index:3;width:9rem;padding:1.2rem .8rem;border-radius:2rem;background:#000000a8;box-shadow:0 0 0 .2rem #ffffff30;display:none;flex-direction:column;align-items:center;text-align:center}.kk-afi > * + *{margin-top:.8rem}
 .kk-afi.on{display:flex}
@@ -218,7 +219,7 @@ html.lite .kk-afi-fill{transition:none}
 .kkp-note{min-width:3.2em;font-weight:800;font-size:18px;color:#ffd43b}
 .kkp-afi-msg{margin:0;font-size:15px;min-height:1.3em}
 .kkp-micres{margin:6px 0;font-size:15px}
-.kk-rev.withmic{padding-top:1.4rem;padding-bottom:1.4rem}.kk-rev.withmic > * + *{margin-left:.5rem}
+.kk-rev.withmic{padding-top:1.4rem;padding-bottom:1.4rem}.kk-rev.withmic > * + *{margin-top:.5rem}
 .kk-rev.withmic .kk-song .kk-ti{font-size:3.4rem}
 .kk-rev.withmic .kk-score > span{font-size:7.6rem}
 .kk-rev.withmic .kk-rstars{font-size:4.4rem}
@@ -227,13 +228,16 @@ html.lite .kk-afi-fill{transition:none}
 @media (max-height: 700px){.kkp-sing .kkp-emo{font-size:40px}
 .kkp-sing h2{font-size:23px;margin:2px 0}
 .kkp-sing p{margin:4px 0}
-.kkp-afi{margin:8px 0;padding:10px 12px}.kkp-afi > * + *{margin-left:6px}
+.kkp-afi{margin:8px 0;padding:10px 12px}.kkp-afi > * + *{margin-top:6px}
 .kkp-afi .muted{display:none}
 }
-.kk-intro{}.kk-intro > * + *{margin-left:.9rem}
+.kk-intro{}.kk-intro > * + *{margin-top:.9rem}
 .kk-intro .kk-mic{font-size:5rem}
 .kk-intro h1{font-size:6.2rem}
 .kk-intro .kk-rules{font-size:1.9rem;line-height:1.3}
 .kk-intro.many .kk-rules{font-size:1.7rem}
 .kk-micres span, .kk-micres em, .kk-micres b{white-space:nowrap}
 
+.kk-intro > * + h1{margin-top:.8rem}
+.kk-intro.many > * + h1{margin-top:.6rem}
+.kk-intro > * + h1{margin-top:.9rem}

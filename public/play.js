@@ -91,7 +91,7 @@ function render(prev) {
   if (s.phase === 'over' && prev?.phase !== 'over') ui.tab = 'joc'; // en acabar, tothom veu el final (després pot mirar la libreta i l'historial)
 
   let h;
-  if (!m) h = s.phase === 'lobby' ? joinView() : reclaimView();
+  if (!m) h = s.phase === 'lobby' || (s.phase === 'party' && s.party?.kind === 'dj') ? joinView() : reclaimView(); // (a la festa del DJ s'hi entra quan vulguis)
   else if (s.paused && ['turn', 'bingo', 'quiz', 'party'].includes(s.phase)) h = `<div class="center stack" style="margin-top:16vh"><div class="big-emoji">⏸️</div><h2>Partida en pausa</h2><p class="muted">Cuando la tele la vuelva a poner en marcha, seguiréis donde estabais. Podéis bloquear el móvil tranquilamente: todo queda guardado.</p></div>`;
   else if (s.phase === 'party' || s.phase === 'partyOver') h = partyView(S, PH);
   else if (s.phase === 'bingo' || s.phase === 'bingoOver') h = bingoView();
@@ -109,7 +109,7 @@ function render(prev) {
     const focused = document.activeElement?.id, y = window.scrollY;
     // Reinos de Olivaria: es corregeix el DOM existent en lloc de refer-lo (no salta, no talla el desplaçament
     // del dit a l'iPhone ni es perd el toc quan un company canvia el pla)
-    const soft = s.phase === 'party' && S.party?.kind === 'conquista' && main.firstElementChild?.classList.contains('cqp');
+    const soft = s.phase === 'party' && ((S.party?.kind === 'conquista' && main.firstElementChild?.classList.contains('cqp')) || (S.party?.kind === 'dj' && main.firstElementChild?.classList.contains('djp')));
     if (soft) morph(main, h); else main.innerHTML = h;
     lastKey = h; bind(); tickCd();
     if (!soft && (!onGameTab || screenKey === ui.screenKey)) window.scrollTo(0, y); // es queda on era

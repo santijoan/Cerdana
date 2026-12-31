@@ -131,6 +131,22 @@ export function roomSVG(id, cls = 'room-svg') {
   return cache[id].replace('<svg ', `<svg class="${cls}" `);
 }
 
+// La mateixa il·lustració però com a imatge (<img> amb un blob SVG fet una sola vegada): a la tele, un SVG en línia
+// són centenars de nodes que es tornen a pintar a cada fotograma; una imatge es rasteritza una vegada i prou.
+const urls = {};
+export function roomURL(id) {
+  if (!SCENES[id]) return '';
+  if (!urls[id]) {
+    const svg = roomSVG(id, 'r');
+    try { urls[id] = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); } catch { urls[id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+  }
+  return urls[id];
+}
+export function roomImg(id, cls = '') {
+  const u = roomURL(id);
+  return u ? `<img class="room-img${cls ? ' ' + cls : ''}" src="${u}" alt="" draggable="false">` : '';
+}
+
 // ---------- Plano del piso (el dibujo de la familia, girado para que quepa en la tele) ----------
 // El pasillo va por arriba: la entrada a la izquierda y el salón al fondo, a la derecha.
 // Debajo del pasillo, en fila: hab. de los primos, hab. de José, la cocina, el aseo y el baño con la hab. de la abuela, y la hab. de las primas. El balcón, a la derecha del salón y de la hab. de las primas.
