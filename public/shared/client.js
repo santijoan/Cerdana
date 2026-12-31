@@ -113,3 +113,9 @@ export async function keepAwake() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lock === null) keepAwake(); });
 
 export const sugText = solText;
+// opcions de les votacions familiars: la família i també els invitats que juguen
+export function voteOpts(s) {
+  const one = (p) => ({ ...p, mates: undefined, name: p.ownName || p.name });
+  const fam = SUSPECTS.map((c) => { const pl = s.players.find((p) => p.char === c.id && !p.guest); return { id: c.id, name: c.short, color: c.color, av: pl ? one(pl) : c.id }; });
+  return [...fam, ...s.players.filter((p) => p.guest).map((p) => ({ id: p.id, name: p.ownName || p.name, color: p.color, av: one(p) }))];
+}

@@ -1,5 +1,5 @@
 // Joc de l'oca (servidor). Torns per equips (individual o parelles): qualsevol membre de l'equip pot tirar.
-import { ocaMove } from '../../public/games/oca-data.js';
+import { ocaMove, WELL } from '../../public/games/oca-data.js';
 import { ok, err } from '../party.js';
 
 export const LIMITS = { min: 1, max: 8 };
@@ -7,6 +7,7 @@ const ANIM_MS = 900;          // temps base perquè la tele animi la tirada
 const STEP_MS = 260;          // per casella
 const IDLE_MS = 30000;        // si ningú tira en 30 s, tira sol
 const IDLE_OFF_MS = 6000;     // si l'equip no té ningú connectat, tira sol aviat
+const INTRO_MS = 11000;       // temps per llegir com es juga
 
 const rid = () => Math.random().toString(36).slice(2, 9);
 
@@ -18,10 +19,11 @@ export function start(st, now) {
   G.turnIdx = 0;
   G.turnN = 1;
   G.last = null;
-  G.busyUntilAt = now + 6000; // temps per llegir com es juga
-  G.turn = { team: G.order[0], id: rid(), sinceAt: now + 6000 };
+  G.well = null; // equip que és al pozo (fins que un altre hi cau i el rescata)
+  G.busyUntilAt = now + INTRO_MS;
+  G.turn = { team: G.order[0], id: rid(), sinceAt: now + INTRO_MS };
   G.ready = false; // quan s'acaba el temps d'instruccions, s'avisa tothom (els mòbils mostren el botó)
-  st.timer = { at: now + 6000, kind: 'party' };
+  st.timer = { at: now + INTRO_MS, kind: 'party' };
 }
 
 const connected = (st, teamId) => st.party.teams.find((t) => t.id === teamId).pids.some((id) => st.players.find((p) => p.id === id)?.connected !== false);
@@ -34,6 +36,16 @@ function roll(st, now, auto = false) {
   const m = ocaMove(from, d);
   G.pos[T.team] = m.end;
   if (m.skip) G.skip[T.team] = m.skip;
+  if (m.well) {
+    // si hi havia algú altre al pozo, queda rescatat
+    const prev = G.well;
+    if (prev && prev !== T.team && G.pos[prev] === WELL && G.skip[prev] > 0) {
+      G.skip[prev] = 0;
+      const pt = G.teams.find((t) => t.id === prev);
+      m.events.push({ kind: 'rescue', text: `¡${pt.name} ${pt.pids.length > 1 ? 'salen' : 'sale'} del pozo!`, team: prev });
+    }
+    G.well = T.team;
+  } else if (G.well === T.team) G.well = null;
   const dur = ANIM_MS + (m.steps.length + m.jumps.length) * STEP_MS + (m.events.length ? 2600 : 600);
   G.last = { id: rid(), team: T.team, d, from, ...m, auto, done: false };
   G.busyUntilAt = now + dur;
@@ -88,5 +100,5 @@ export function timer(st, now) {
 
 export function pub(st) {
   const G = st.party;
-  return { pos: G.pos, skip: G.skip, order: G.order, turn: G.turn, turnN: G.turnN, last: G.last, busyUntilAt: G.busyUntilAt, skipped: G.skipped || null };
+  return { pos: G.pos, skip: G.skip, order: G.order, turn: G.turn, turnN: G.turnN, last: G.last, busyUntilAt: G.busyUntilAt, skipped: G.skipped || null, well: G.well || null };
 }

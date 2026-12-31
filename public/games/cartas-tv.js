@@ -1,6 +1,8 @@
 // ¡Última! (tele): instruccions amb exemples, la taula amb la pila gran, el color actual, el sentit del joc,
 // els jugadors al voltant (quantes cartes té cadascú i de qui és el torn), animacions de cartes i avisos.
-import { COLORS, COLOR_IDS, VALUES, cardHTML, cardName, SAY_COLOR, TURN_MS } from './cartas-data.js';
+import { COLORS, COLOR_IDS, VALUES, cardHTML, cardName, SAY_COLOR, SAY_MULTI, SAY_DRAW, TURN_MS } from './cartas-data.js';
+const MULTI_NAME = { 2: 'Doble', 3: 'Triple', 4: 'Cuádruple' };
+import { isLite } from '../tv-lite.js';
 
 export const tick = true;
 const HOLD_MS = 2600;
@@ -52,7 +54,7 @@ function introHTML(s, ctx) {
         <div class="ctv-ex"><div class="ctv-ex-top"><small>En la mesa</small>${cardHTML(EX_TOP, 'm')}</div>
           <div class="ctv-ex-arrow">➜</div>
           <div class="ctv-ex-hand">${EX.map(([c, okk, t], i) => `<div class="ctv-ex-c ${okk ? 'ok' : 'no'}" style="--d:${i * 1.2}s">${cardHTML(c, 'm')}<span>${okk ? '✅' : '❌'} ${t}</span></div>`).join('')}</div></div>
-        <p>Del <b>mismo color</b> o del <b>mismo número o símbolo</b>. ¿No tienes ninguna? <b>Roba una</b> del mazo (si te sirve, la puedes tirar).</p>
+        <p>Del <b>mismo color</b> o del <b>mismo número o símbolo</b>. ¿No tienes ninguna? <b>Roba una</b> del mazo, ¡o cuando quieras! (si te sirve, la puedes tirar).</p>
         <div class="ctv-demo">
           <div class="ctv-dph"><div class="ctv-dph-t">📱 Tu móvil</div><div class="ctv-dph-h">${cardHTML({ c: 't', v: '5' }, 's dno')}${cardHTML({ c: 'a', v: '1' }, 's dno')}<div class="ctv-dslot"></div></div><span class="ctv-dfinger">👆</span></div>
           <div class="ctv-darrow">toca la carta y… ➜</div>
@@ -74,6 +76,7 @@ function introHTML(s, ctx) {
         <h3>3 · ¡Última!</h3>
         <div class="ctv-ul"><div class="ctv-ulph"><div class="ctv-ulbtn">¡Última!</div><div class="ctv-ulcard">${cardHTML({ c: 'g', v: '4' }, 's')}</div></div>
           <p>Cuando te quede <b>una sola carta</b>, pulsa <b>«¡Última!»</b> en el móvil. Si no lo haces y otro te pilla con <b>«¡Te pillé!»</b>, <b>robas 2</b>.</p></div>
+        <p class="ctv-dbl">✌️ <b>¿Varias iguales?</b> ¡Tíralas juntas!</p>
         <h3>4 · En el móvil</h3>
         <p>📱 Ves <b>solo tus cartas</b>. Las que puedes tirar se iluminan: <b>tócala para tirarla</b>. ⏱️ Tienes ${TURN_MS / 1000} s por turno.${G.teamMode === 'parelles' ? ' 👫 La pareja comparte las cartas: puede tirar cualquiera de los dos.' : ''}</p>
         <h3>5 · ¿Quién gana?</h3>
@@ -142,7 +145,7 @@ function updTable(s, ctx, root) {
   if (G.dir !== lastDir) { lastDir = G.dir; root.querySelector('.ctv-ring').classList.toggle('ccw', G.dir < 0); }
   const tk = G.top ? G.top.id + ':' + G.color : '';
   if (tk !== lastTop) { lastTop = tk; root.querySelector('#ctvPile').innerHTML = pileHTML(G); }
-  root.querySelector('#ctvDeckN').textContent = G.deckN;
+  const dn = root.querySelector('#ctvDeckN'); if (dn.textContent !== String(G.deckN)) dn.textContent = G.deckN;
   // seients
   const sk = JSON.stringify([G.counts, T?.team, T?.drawn, G.uno, s.players.map((p) => p.connected)]);
   if (sk !== seatKey) {
@@ -183,6 +186,10 @@ function rectIn(root, el) {
 function fly(root, html, fromEl, toEl, { delay = 0, dur = 650, spin = 0, scale0 = 0.45, scale1 = 1, fade = false } = {}) {
   const fx = root.querySelector('#ctvFx');
   if (!fx || !fromEl || !toEl) return;
+  // mode TV ligera (o pestanya amagada): sense cartes volant; la taula ja ensenya l'estat de seguida
+  if (isLite() || document.hidden) return;
+  // si se n'acumulen moltes (tele lenta, molts esdeveniments junts), no se n'afegeixen més
+  if (fx.childElementCount > 10) return;
   const a = rectIn(root, fromEl), b = rectIn(root, toEl);
   const el = document.createElement('div');
   el.className = 'ctv-fly';
@@ -203,6 +210,7 @@ function banner(root, html, cls = '', ms = 1800) {
   const now = Date.now();
   let wait = Math.max(0, bannerFree - now);
   if (wait > 1300) { banTimers.forEach(clearTimeout); banTimers = []; root.querySelectorAll('.ctv-ban').forEach((x) => x.remove()); wait = 0; }
+  if (isLite()) { ms = Math.min(ms, 1500); if (wait > 300) { banTimers.forEach(clearTimeout); banTimers = []; root.querySelectorAll('.ctv-ban').forEach((x) => x.remove()); wait = 0; } } // en mode lleuger l'avís nou substitueix el vell: mai va endarrerit
   const dur = wait > 0 ? Math.min(ms, 1600) : ms;
   bannerFree = now + wait + dur;
   const show = () => {
@@ -236,6 +244,7 @@ function logLine(s, ctx, e) {
     case 'ultima': return e.pre ? '' : `📣 ${t(e.team)}: ¡Última!`;
     case 'shuffle': return '🔀 Se baraja el montón';
     case 'timeout': return `⏰ ${t(e.team)}: se acabó el tiempo`;
+    case 'multi': return `✌️ ${t(e.team)}: ¡${MULTI_NAME[e.count] || e.count + ' cartas'} de golpe!`;
     default: return '';
   }
 }
@@ -264,17 +273,24 @@ function handleEvents(s, ctx, root, fresh) {
         bumpSeat(root, e.team, 'hit');
         if (e.why === 'd2' || e.why === 'w4') banner(root, `<span class="big">+${e.count}</span><small>${nm(ctx, ctx.team(e.team))} ${ctx.team(e.team)?.pids.length > 1 ? 'roban' : 'roba'} ${e.count} y pierde${ctx.team(e.team)?.pids.length > 1 ? 'n' : ''} el turno</small>`, 'plus ' + e.why, 2200);
       }
-      if (e.why === 'd2') { ctx.SFX.whoosh(); sayOnce(ctx, 'ev:' + e.n, '¡Roba dos!'); }
-      if (e.why === 'w4') { ctx.SFX.slam(); sayOnce(ctx, 'ev:' + e.n, '¡Comodín roba cuatro! ¡Uf!'); }
+      if (e.why === 'd2') { ctx.SFX.whoosh(); sayOnce(ctx, 'ev:' + e.n, e.count > 2 && SAY_DRAW[e.count] ? SAY_DRAW[e.count] : '¡Roba dos!'); }
+      if (e.why === 'w4') { ctx.SFX.slam(); sayOnce(ctx, 'ev:' + e.n, e.count > 4 && SAY_DRAW[e.count] ? SAY_DRAW[e.count] : '¡Comodín roba cuatro! ¡Uf!'); }
       k++;
     } else if (e.k === 'skip') {
-      bumpSeat(root, e.team, 'skipped');
-      banner(root, `<span class="big">⦸</span><small>¡Salta turno! ${nm(ctx, ctx.team(e.team))} ${ctx.team(e.team)?.pids.length > 1 ? 'no juegan' : 'no juega'}</small>`, 'skip', 2000);
-      ctx.SFX.fail(); sayOnce(ctx, 'ev:' + e.n, '¡Salta turno!');
+      const sk = e.teams?.length ? e.teams : [e.team];
+      sk.forEach((x) => bumpSeat(root, x, 'skipped'));
+      const skn = sk.map((x) => nm(ctx, ctx.team(x))).join(' y '), skp = sk.length > 1 || ctx.team(e.team)?.pids.length > 1;
+      banner(root, `<span class="big">⦸${sk.length > 1 ? '×' + sk.length : ''}</span><small>¡Salta${sk.length > 1 ? 'n ' + sk.length + ' turnos' : ' turno'}! ${skn} ${skp ? 'no juegan' : 'no juega'}</small>`, 'skip', 2000);
+      ctx.SFX.fail(); sayOnce(ctx, 'ev:' + e.n, sk.length > 2 ? '¡Saltan varios turnos!' : sk.length > 1 ? '¡Saltan dos turnos!' : '¡Salta turno!');
     } else if (e.k === 'rev') {
-      banner(root, `<span class="big">⇄</span><small>¡Cambio de sentido!${G.order.length === 2 ? ' Vuelve a tirar' : ''}</small>`, 'rev', 2000);
+      const even = (e.count || 1) % 2 === 0;
+      banner(root, `<span class="big">⇄${even ? '×' + e.count : ''}</span><small>${even ? '¡Doble cambio: el sentido no cambia!' : '¡Cambio de sentido!'}${G.order.length === 2 ? ' Vuelve a tirar' : ''}</small>`, 'rev', 2000);
       const ring = root.querySelector('.ctv-ring'); ring?.classList.remove('flip'); void ring?.getBoundingClientRect(); ring?.classList.add('flip');
-      ctx.SFX.magic(); sayOnce(ctx, 'ev:' + e.n, '¡Cambio de sentido!');
+      ctx.SFX.magic(); sayOnce(ctx, 'ev:' + e.n, even ? '¡Doble cambio de sentido! Todo sigue igual.' : '¡Cambio de sentido!');
+    } else if (e.k === 'multi') {
+      bumpSeat(root, e.team, 'shout');
+      banner(root, `<span class="big">✌️ ¡${(MULTI_NAME[e.count] || e.count + ' cartas').toUpperCase()}!</span><small>${nm(ctx, ctx.team(e.team))} ${ctx.team(e.team)?.pids.length > 1 ? 'tiran' : 'tira'} ${e.count} cartas iguales de golpe</small>`, 'multi', 2000);
+      ctx.SFX.ding(); sayOnce(ctx, 'ev:' + e.n, SAY_MULTI[Math.min(e.count, 4)] || SAY_MULTI[4]);
     } else if (e.k === 'color') {
       const c = COLORS[e.color];
       banner(root, `<span class="ctv-cbig" style="--q:${c.hex}">${c.emoji}</span><small>¡Cambiamos a <b style="color:${c.hex}">${c.short.toLowerCase()}</b>!</small>`, 'color', 2200);
@@ -376,6 +392,7 @@ export function render(s, prev, root, ctx) {
         sayOnce(ctx, s.games + ':i1', '¡Bienvenidos a Última! El juego de cartas de la familia.');
         sayOnce(ctx, s.games + ':i2', 'Tira una carta del mismo color o del mismo número. Si no puedes, roba una.');
         sayOnce(ctx, s.games + ':i3', 'Cuando te quede una sola carta, pulsa el botón Última. ¡Si te pillan, robas dos!');
+        sayOnce(ctx, s.games + ':i4', 'Si tienes varias cartas iguales, puedes tirarlas juntas. Y siempre puedes robar en vez de tirar.');
       }
     } else if (tableStage) {
       stage.innerHTML = tableHTML(s, ctx);
@@ -397,7 +414,7 @@ export function render(s, prev, root, ctx) {
   const lab = G.stage === 'intro' ? '▶️ Empezar ya' : G.stage === 'roundEnd' && !hold ? '⏭️ Siguiente ronda' : G.stage === 'deal' ? '▶️ Empezar' : '⏭️ Saltar turno';
   if (sb.textContent !== lab) sb.textContent = lab;
   sb.style.visibility = G.stage === 'done' || hold ? 'hidden' : '';
-  root.querySelector('#ctvKick').textContent = kick(s);
+  const kk = kick(s), kEl = root.querySelector('#ctvKick'); if (kEl.textContent !== kk) kEl.textContent = kk;
   if (tableStage) { updTable(s, ctx, root); handleEvents(s, ctx, root, fresh); }
   else if (lastEv < 0 || G.stage !== 'intro') lastEv = G.evN || 0;
   if (s.paused) return;

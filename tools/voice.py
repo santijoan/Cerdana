@@ -7,7 +7,7 @@ from piper import PiperVoice, SynthesisConfig
 from voice_level import level
 
 VD = os.environ.get('PIPER_VOICES', 'voices')
-NARR = PiperVoice.load(os.path.join(VD, 'es_ES-davefx-medium.onnx'))     # narrador
+NARR = PiperVoice.load(os.path.join(VD, 'es_ES-davefx-medium.onnx'))     # el mayordomo (narrador)
 HYPE = PiperVoice.load(os.path.join(VD, 'es_ES-sharvard-medium.onnx'))   # Coco DJ (más vivo)
 
 def synth(voice, text, **cfg):
@@ -46,9 +46,10 @@ out = 'public/audio/voice'; os.makedirs(out, exist_ok=True)
 if force:
     for f in os.listdir(out):
         if f.endswith('.mp3'): os.remove(os.path.join(out, f))
-NORMAL = 'highpass=f=60,acompressor=threshold=-20dB:ratio=2.5:attack=5:release=80,loudnorm=I=-16:TP=-1.5,apad=pad_dur=0.12'
+# El mayordomo: veu greu, una mica més lenta i amb ressò de casa gran
+NORMAL = 'asetrate=22050*0.84,aresample=22050,atempo=1.06,equalizer=f=140:t=q:w=1:g=4,equalizer=f=3500:t=q:w=1.5:g=-3,aecho=0.85:0.6:45|90:0.18|0.08,acompressor=threshold=-20dB:ratio=2.5,loudnorm=I=-16:TP=-1.5,apad=pad_dur=0.15'
 HYPEF = 'highpass=f=80,equalizer=f=3000:t=q:w=1:g=2.5,acompressor=threshold=-22dB:ratio=3,apad=pad_dur=0.1'
-DARK = 'asetrate=22050*0.97,aresample=22050,aecho=0.8:0.5:60:0.08,highpass=f=50,acompressor=threshold=-20dB:ratio=2.5,loudnorm=I=-16:TP=-1.5,apad=pad_dur=0.2'
+DARK = 'asetrate=22050*0.80,aresample=22050,atempo=1.04,equalizer=f=120:t=q:w=1:g=5,lowpass=f=6000,aecho=0.8:0.7:60|120:0.25|0.12,acompressor=threshold=-20dB:ratio=3,loudnorm=I=-16:TP=-1.5,apad=pad_dur=0.25'
 # text realment sintetitzat de cada clip: si una substitució el canvia, es torna a gravar
 SPOK = os.path.join(os.path.dirname(__file__), 'voice-spoken.json')
 said = json.load(open(SPOK)) if os.path.exists(SPOK) and not force else {}
@@ -61,7 +62,7 @@ for h, o in texts.items():
         pcm, sr = synth(HYPE, t, speaker_id=0, length_scale=0.9, noise_scale=0.75)
         af = HYPEF
     else:
-        pcm, sr = synth(NARR, t, length_scale=1.08 if o['dark'] else 1.0)
+        pcm, sr = synth(NARR, t, length_scale=1.15 if o['dark'] else 1.08, noise_scale=0.6)
         af = DARK if o['dark'] else NORMAL
     pcm = b'\x00\x00' * 2000 + pcm  # silencio inicial: no se come la primera sílaba
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-i', 'pipe:0', '-af', af, '-ar', '22050', '-ac', '1', '-b:a', '64k', mp3], input=pcm, check=True)

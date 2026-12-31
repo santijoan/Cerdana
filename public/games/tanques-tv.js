@@ -3,6 +3,7 @@
 // cada ronda, envia el resultat al servidor ('round'). Als mòbils els avisa de les vides ({t:'tkh'}).
 import { W, H, ARENAS, arenaFor, SPAWNS, PRACTICE_SPAWNS, CRATE, TANK_COLORS, TANK_NAMES, LIVES, ROUND_MS, SUDDEN_MS, COUNT_MS, SAY, ARENA_SAY, WINS, MAX_ROUNDS } from './tanques-data.js';
 import { faceSVG } from '../shared/faces.js';
+import { isLite } from '../tv-lite.js';
 
 const R = 30;            // radi del tanc (el dibuix està fet per a 26 i s'escala)
 const VS = R / 26;
@@ -528,7 +529,7 @@ function paintWall(g, q) {
 }
 function paintStatic(S) {
   const c = document.createElement('canvas');
-  const f = Math.min(2, Math.max(1, (window.devicePixelRatio || 1)));
+  const f = isLite() ? 1 : Math.min(2, Math.max(1, (window.devicePixelRatio || 1)));
   c.width = W * f; c.height = H * f;
   const g = c.getContext('2d'); g.scale(f, f);
   paintFloor(g, S.A);
@@ -624,14 +625,15 @@ function shade(hex, p) {
   return `rgb(${f(r)},${f(gg)},${f(b)})`;
 }
 
-let cv = null, g2 = null, cssW = 0, cssH = 0, scale = 1, dpr = 1;
+let cv = null, g2 = null, cssW = 0, cssH = 0, scale = 1, dpr = 1, lastDraw = 0;
 function fit() {
   const wrap = cv.parentElement; if (!wrap) return;
   const ww = wrap.clientWidth, wh = wrap.clientHeight;
-  if (ww === cssW && wh === cssH && cv.width) return;
+  const dp = isLite() ? 0.75 : Math.min(2, window.devicePixelRatio || 1); // mode TV ligera: el canvas es dibuixa a menys resolució (la tele l'escala)
+  if (ww === cssW && wh === cssH && dp === dpr && cv.width) return;
   cssW = ww; cssH = wh;
   scale = Math.min(ww / W, wh / H);
-  dpr = Math.min(2, window.devicePixelRatio || 1);
+  dpr = dp; // mode TV ligera: sense alta densitat (4 vegades menys píxels a una tele 4K)
   cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
   cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
 }
@@ -697,9 +699,9 @@ function loop(t) {
     while (acc >= STEP && n < 6) { step(STEP); acc -= STEP; n++; }
     if (n === 6) acc = 0;
   }
-  draw(t / 1000);
+  // la simulació sempre va a 60 passos per segon; el dibuix, en mode TV ligera, a uns 30 fps
+  if (!isLite() || t - lastDraw > 28) { lastDraw = t; draw(t / 1000); uiTick(); }
   if (sim.result) report();
-  uiTick();
   raf = requestAnimationFrame(loop);
 }
 

@@ -1,5 +1,6 @@
 // Trivial familiar: pantalla de la tele
 import { SUSPECTS, CARD } from './shared/data.js';
+import { voteOpts } from './shared/client.js';
 import { N } from './shared/narration.js';
 import { say } from './tv-audio.js';
 // molts jugadors: llista compacta (i a dues columnes) perquè hi càpiguen tots
@@ -54,11 +55,11 @@ export function renderQuiz(S, H) {
         ${c.state === 'show' ? `<em>${Object.entries(c.answers).filter(([, v]) => v === i).map(([pid]) => P(pid) ? avatar(P(pid), photos) : '').join('')}</em>` : ''}</div>`).join('')}</div>
       ${c.state === 'ask' ? `<div class="qz-timer"><b>${left}</b> · Han respondido: ${c.answered.map((pid) => P(pid) ? avatar(P(pid), photos) : '').join('')}</div>` : `<div class="qz-timer">✅ ${esc(c.answer)}</div>`}</div>`;
   } else {
-    const opts = SUSPECTS.map((s) => s.id);
+    const VO = Object.fromEntries(voteOpts(S).map((o) => [o.id, o])), opts = Object.keys(VO);
     main = `<div class="qz-stage"><div class="bg-num">🗳️ Votación familiar · ${c.n} de ${Z.total}</div><h2 class="qz-q">${esc(c.q)}</h2>
-      ${c.state === 'ask' ? `<div class="qz-cands">${opts.map((id) => `<div class="qz-cand">${avatar(id, photos)}<small>${esc(CARD[id].short)}</small></div>`).join('')}</div>
+      ${c.state === 'ask' ? `<div class="qz-cands">${opts.map((id) => `<div class="qz-cand">${avatar(VO[id].av, photos)}<small>${esc(VO[id].name)}</small></div>`).join('')}</div>
         <div class="qz-timer"><b>${left}</b> · Han votado: ${c.answered.map((pid) => P(pid) ? avatar(P(pid), photos) : '').join('')}</div>`
-      : `<div class="qz-cands">${opts.filter((id) => c.counts?.[id]).sort((a, b) => c.counts[b] - c.counts[a]).map((id) => `<div class="qz-cand ${c.top?.includes(id) ? 'top' : ''}">${avatar(id, photos)}<small>${esc(CARD[id].short)} · ${c.counts[id]} voto${c.counts[id] > 1 ? 's' : ''}</small></div>`).join('') || '<p>Nadie ha votado</p>'}</div>`}</div>`;
+      : `<div class="qz-cands">${opts.filter((id) => c.counts?.[id]).sort((a, b) => c.counts[b] - c.counts[a]).map((id) => `<div class="qz-cand ${c.top?.includes(id) ? 'top' : ''}">${avatar(VO[id].av, photos)}<small>${esc(VO[id].name)} · ${c.counts[id]} voto${c.counts[id] > 1 ? 's' : ''}</small></div>`).join('') || '<p>Nadie ha votado</p>'}</div>`}</div>`;
   }
   const side = `<div class="bg-side ${sideCls(S)}"><h3>Clasificación</h3><div class="qz-rank">${rank.map((p, i) => `<div class="qz-row">${i + 1}. ${avatar(p, photos)}<b>${esc(p.name)}</b><span>${Z.scores[p.id] || 0}${c?.state === 'show' && c.gain?.[p.id] ? ` <i>+${c.gain[p.id]}</i>` : ''}</span></div>`).join('')}</div></div>`;
   const sig = [c?.n, c?.state, c?.answered?.length, !!c].join('|');

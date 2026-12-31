@@ -69,6 +69,9 @@
 .dbs-img, .dbs .dbt-blank { width: 100%; height: 100%; object-fit: cover; background: #fff; }
 .dbs .dbt-blank { font-size: 1.1rem; }
 .dbs-arr { opacity: .5; font-size: 1.2rem; }
+/* tira: es munta un cop per cadena; el contingut s'ensenya quan el pas ja ha sortit */
+.dbs:not(.vis) .dbs-c, .dbs.vis .dbs-q { display: none; }
+.dbs > div.dbs-c:not(.dbs-t) { width: 100%; height: 100%; }
 @keyframes dbFade { from { opacity: 0; transform: translateY(0.55rem); } }
 
 /* ---------- TELE: votació ---------- */

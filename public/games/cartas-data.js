@@ -87,5 +87,21 @@ export const SAY = [
   '¡Cambiamos a rojo!',
   '¡Cambiamos a amarillo!',
   'Barajamos las cartas del montón.',
+  'Si tienes varias cartas iguales, puedes tirarlas juntas. Y siempre puedes robar en vez de tirar.',
+  '¡Doble jugada!',
+  '¡Triple jugada!',
+  '¡Cuádruple jugada! ¡Increíble!',
+  '¡Saltan dos turnos!',
+  '¡Saltan varios turnos!',
+  '¡Doble cambio de sentido! Todo sigue igual.',
+  '¡Roba cuatro!',
+  '¡Roba seis!',
+  '¡Roba ocho! ¡Uf!',
+  '¡Roba diez! ¡Madre mía!',
+  '¡Roba doce! ¡Madre mía!',
+  '¡Roba catorce! ¡Madre mía!',
+  '¡Roba dieciséis! ¡Madre mía!',
 ];
+export const SAY_MULTI = { 2: '¡Doble jugada!', 3: '¡Triple jugada!', 4: '¡Cuádruple jugada! ¡Increíble!' };
+export const SAY_DRAW = { 4: '¡Roba cuatro!', 6: '¡Roba seis!', 8: '¡Roba ocho! ¡Uf!', 10: '¡Roba diez! ¡Madre mía!', 14: '¡Roba catorce! ¡Madre mía!', 12: '¡Roba doce! ¡Madre mía!', 16: '¡Roba dieciséis! ¡Madre mía!' };
 export const SAY_COLOR = { o: '¡Cambiamos a verde!', a: '¡Cambiamos a azul!', t: '¡Cambiamos a rojo!', g: '¡Cambiamos a amarillo!' };

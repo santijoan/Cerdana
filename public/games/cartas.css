@@ -301,3 +301,19 @@
   .cp-top { padding: 8px 10px; }
   .cp-topc .ct-card { font-size: 10px; }
 }
+/* tirar diverses cartes iguals juntes */
+.cp-c { position: relative; }
+.cp-c.sel { transform: translateY(-12px); }
+.cp-c.sel .ct-card { box-shadow: 0 0 0 3px #f5c451, 0 0 16px 3px #f5c451, 0 6px 12px #0009; }
+.cp-c.add .ct-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #6fe0a5, 0 4px 10px #0008; }
+.cp-n { position: absolute; top: -8px; right: -6px; min-width: 24px; height: 24px; border-radius: 12px; background: #f5c451; color: #2a1a00; font: 800 15px/24px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 2px 6px #0008; }
+.cp-wrap.has-sel { padding-bottom: 150px; }
+.cp-multi { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #0b0f29f5; border-top: 2px solid #f5c451; box-shadow: 0 -6px 18px #0008; }
+.cp-mh { font-size: 15px; line-height: 1.35; margin-bottom: 8px; }
+.cp-mh .cp-dot { display: inline-block; vertical-align: -3px; margin-right: 4px; }
+.cp-mb { display: flex; gap: 8px; }
+.cp-mb .btn { margin: 0; min-height: 54px; font-size: 19px; }
+.cp-mb .btn.green { flex: 1; }
+.cp-mb .btn.ghost { flex: 0 0 64px; }
+.ctv-dbl { background: #f5c45122; border-radius: .9rem; padding: .4rem .8rem; font-size: 1.15rem !important; }
+.ctv-box.ul { gap: .45rem; } .ctv-box.ul p { font-size: 1.2rem; }

@@ -124,48 +124,78 @@ export const CASES = [
 ];
 
 // ---------- Tauler ----------
+// Dos taulers: «rápida» (9×7, 28 caselles, 6 estances) i «completa» (13×11, 44 caselles, 10 estances).
+// Les caselles van pel perímetre en sentit horari des de dalt a l'esquerra; al mig hi ha l'escenari.
+export const BOARDS = {
+  rapida: {
+    cols: 9, rows: 7, rooms: [0, 4, 8, 14, 18, 22],
+    passages: { 0: 14, 14: 0, 8: 22, 22: 8 }, // passadissos secrets entre cantonades oposades (com al Cluedo)
+    pool: { suerte: 3, lupa: 3, interrogatorio: 2, mayordomo: 2, coco: 2, sospecha: 2, atajo: 1, trampa: 2, telefono: 1, pregunta: 1, trivia: 1, reflejos: 1, numero: 1 },
+  },
+  completa: {
+    cols: 13, rows: 11, rooms: [0, 4, 9, 13, 18, 22, 26, 31, 35, 40],
+    passages: { 0: 22, 22: 0, 9: 31, 31: 9 },
+    pool: { suerte: 5, lupa: 4, interrogatorio: 3, mayordomo: 3, coco: 3, sospecha: 3, atajo: 2, trampa: 3, telefono: 1, pregunta: 2, trivia: 2, reflejos: 2, numero: 1 },
+  },
+};
+// Mides de la partida: quantes cartes de cada tipus hi ha en joc
+export const LENGTHS = {
+  rapida: { label: 'Partida rápida', emoji: '⚡', desc: '6 sospechosos, 6 habitaciones y 6 objetos · unos 20 minutos', suspects: 6, rooms: 6, items: 6 },
+  completa: { label: 'Partida completa', emoji: '🏰', desc: 'Todo el piso: 12 sospechosos, 10 habitaciones y 8 objetos · unos 40 minutos o más', suspects: 12, rooms: 10, items: 8 },
+};
+// compatibilitat (partides guardades d'abans)
 export const BOARD_COLS = 13;
 export const BOARD_ROWS = 11;
 export const BOARD_SIZE = 44;
-export const ROOM_SLOTS = [0, 4, 9, 13, 18, 22, 26, 31, 35, 40];
-// Passadissos secrets entre posicions oposades
-export const PASSAGE_POS = { 0: 22, 22: 0, 9: 31, 31: 9 };
-export const SPACE_POOL = { suerte: 11, pregunta: 6, trivia: 6, reflejos: 4, pista: 4, numero: 3 };
-export const SPACE_INFO = {
-  suerte: { label: 'Suerte', emoji: '🎁', desc: 'Carta de la suerte' },
-  pregunta: { label: '¿Quién?', emoji: '🗳️', desc: 'Votación familiar' },
-  trivia: { label: 'Trivial', emoji: '❓', desc: 'Pregunta para todos' },
-  reflejos: { label: 'Reflejos', emoji: '⚡', desc: '¡El más rápido gana!' },
-  pista: { label: 'Olfato', emoji: '🐾', desc: 'Coco te da una pista' },
-  numero: { label: 'Más cerca', emoji: '🔢', desc: 'Quien más se acerque gana' },
-};
+export const ROOM_SLOTS = BOARDS.completa.rooms;
+export const PASSAGE_POS = BOARDS.completa.passages;
+export const boardSize = (cols, rows) => 2 * cols + 2 * (rows - 2);
 
-// Tauler per defecte (el joc en genera un de nou a cada partida)
-export function makeBoard(rand = Math.random) {
+// Caselles especials (inspirades en el Cluedo: lupa, «?» d'intriga, passadissos secrets…, però de la casa d'Úbeda)
+export const SPACE_INFO = {
+  suerte: { label: 'Suerte', emoji: '🎁', desc: 'Carta de la suerte', long: 'Una carta de la suerte: puede salir bien… o no tanto.' },
+  lupa: { label: 'Lupa', emoji: '🔍', desc: 'Mira una carta de quien elijas', long: 'Eliges a un jugador y qué tipo de carta: ves una de sus cartas.' },
+  interrogatorio: { label: 'Interrogatorio', emoji: '🕯️', desc: 'Te enseñan la carta que ellos elijan', long: 'Eliges a un jugador: te tiene que enseñar una carta (la que él quiera).' },
+  mayordomo: { label: 'Mayordomo', emoji: '🎩', desc: 'Pista para todos + 1 pista para ti', long: 'El mayordomo descarta una carta delante de todos, y tú ganas 1 pista.' },
+  coco: { label: 'Olfato de Coco', emoji: '🐩', desc: 'Coco te chiva una carta', long: 'Coco olfatea y te chiva en secreto una carta de otro jugador.' },
+  sospecha: { label: 'Sospecha libre', emoji: '💭', desc: 'Sospecha de cualquier habitación', long: 'Haces una sospecha de la habitación que quieras, sin moverte.' },
+  atajo: { label: 'Atajo secreto', emoji: '🗝️', desc: 'Ve a la habitación que quieras', long: 'Una llave antigua: vas a la habitación que quieras y sospechas allí.' },
+  trampa: { label: 'Trampa', emoji: '🕸️', desc: 'Retrocedes 3 casillas', long: '¡Cuidado! Retrocedes 3 casillas.' },
+  telefono: { label: 'Teléfono', emoji: '☎️', desc: '¿Está esta carta en el sobre?', long: 'Llamas al mayordomo: te dice en secreto si una carta está en el sobre.' },
+  pregunta: { label: '¿Quién?', emoji: '🗳️', desc: 'Votación: la mayoría gana pistas', long: 'Votación familiar: quien vota lo mismo que la mayoría gana 1 pista.' },
+  trivia: { label: 'Trivial', emoji: '❓', desc: 'Aciertos: pistas para todos', long: 'Pregunta para todos: el más rápido gana 2 pistas y los demás que aciertan, 1.' },
+  reflejos: { label: 'Reflejos', emoji: '⚡', desc: '¡El más rápido gana 2 pistas!', long: 'Cuando la pantalla se pone verde, el primero que pulsa gana 2 pistas.' },
+  numero: { label: 'Más cerca', emoji: '🔢', desc: 'Quien más se acerque gana pistas', long: 'Quien más se acerca gana 2 pistas; el segundo, 1.' },
+};
+SPACE_INFO.pista = SPACE_INFO.coco; // taulers antics
+// Per al tutorial i la intro: les caselles principals, en ordre
+export const SPACE_ORDER = ['lupa', 'interrogatorio', 'mayordomo', 'coco', 'sospecha', 'atajo', 'telefono', 'trampa', 'suerte', 'pregunta', 'trivia', 'reflejos', 'numero'];
+
+// Genera un tauler. rooms = les estances en joc (es col·loquen a l'atzar a les caselles d'estància)
+export function makeBoard(rand = Math.random, len = 'completa', rooms = null) {
+  const B = BOARDS[len] || BOARDS.completa;
+  const size = boardSize(B.cols, B.rows);
   const sh = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const rooms = sh(ROOMS.map((r) => r.id));
+  const rs = sh(rooms || ROOMS.map((r) => r.id)).slice(0, B.rooms.length);
   let events = [];
-  for (const [k, n] of Object.entries(SPACE_POOL)) for (let i = 0; i < n; i++) events.push(k);
+  for (const [k, n] of Object.entries(B.pool)) for (let i = 0; i < n; i++) events.push(k);
   // evita dues caselles iguals seguides
-  for (let tries = 0; tries < 50; tries++) {
+  for (let tries = 0; tries < 80; tries++) {
     events = sh(events);
-    let okk = true;
-    for (let i = 1; i < events.length; i++) if (events[i] === events[i - 1] && i % 3 !== 0) okk = false;
-    if (okk) break;
+    if (events.every((e, i) => i === 0 || e !== events[i - 1])) break;
   }
   const b = [];
   let e = 0, r = 0;
-  for (let i = 0; i < BOARD_SIZE; i++) {
-    if (ROOM_SLOTS.includes(i)) b.push({ i, type: 'room', room: rooms[r++] });
-    else b.push({ i, type: events[e++] });
+  for (let i = 0; i < size; i++) {
+    if (B.rooms.includes(i)) b.push({ i, type: 'room', room: rs[r++] });
+    else b.push({ i, type: events[e++] || 'suerte' });
   }
   return b;
 }
 export const roomPos = (board) => Object.fromEntries(board.filter((s) => s.type === 'room').map((s) => [s.room, s.i]));
 
 // Coordenades a la quadrícula (sentit horari des de dalt a l'esquerra)
-export function spaceCoord(i) {
-  const C = BOARD_COLS, R = BOARD_ROWS;
+export function spaceCoord(i, C = BOARD_COLS, R = BOARD_ROWS) {
   if (i < C) return { r: 0, c: i };
   i -= C;
   if (i < R - 2) return { r: i + 1, c: C - 1 };
@@ -219,14 +249,6 @@ export const QUESTIONS = [
 // ---------- Trivial: [pregunta, correcta, ...incorrectas] ----------
 export const TRIVIA = [
   // la familia
-  ['¿Quién está a la izquierda del todo en la foto de las primas con la abuela?', 'Laura', 'Valeria', 'Celia', 'María'],
-  ['¿Quién está a la derecha del todo en la foto de las primas con la abuela?', 'Valeria', 'Laura', 'Bárbara', 'Celia'],
-  ['En la foto de las primas, ¿quién va con un jersey de rayas como la abuela?', 'Celia', 'Valeria', 'Laura', 'Bárbara'],
-  ['En la foto de las primas, ¿quién lleva gafas graduadas?', 'Celia', 'Bárbara', 'María', 'Valeria'],
-  ['En la foto de las primas, ¿qué lleva puesto la abuela en los ojos?', 'Gafas de sol', 'Nada', 'Gafas de leer', 'Un antifaz'],
-  ['En la foto de las primas, ¿quién está justo entre Laura y Celia?', 'Bárbara', 'María', 'Valeria', 'La abuela'],
-  ['En la foto de las primas, ¿quién está entre la abuela y Valeria?', 'María', 'Celia', 'Bárbara', 'Laura'],
-  ['¿Cuántas primas salen en la foto con la abuela?', '5', '4', '6', '3'],
   ['¿Qué tipo de perro es Coco?', 'Un caniche', 'Un chihuahua', 'Un pastor alemán', 'Un labrador'],
   ['¿De quién es Coco?', 'De Joan', 'De la abuela María', 'De Carlos', 'De Valeria'],
   ['¿Qué tiene el piso además del baño?', 'Un aseo', 'Una piscina', 'Un garaje', 'Una bodega'],
@@ -260,7 +282,6 @@ export const TRIVIA = [
 
 // ---------- Más cerca: [pregunta, respuesta numérica, unidad] ----------
 export const NUMBERS = [
-  ['¿Cuántas personas salen en la foto de las primas con la abuela?', 6, ''],
   ['¿Cuántas personas de la familia juegan a este juego (si están todas)?', 11, ''],
   ['¿En qué año declaró la UNESCO Úbeda y Baeza Patrimonio de la Humanidad?', 2003, ''],
   ['¿En qué año nació Joaquín Sabina en Úbeda?', 1949, ''],
@@ -279,38 +300,36 @@ export const NUMBERS = [
 ];
 
 // ---------- Cartas de la suerte ----------
+// (las que mandan a una habitación solo salen si esa habitación está en la partida)
 export const SUERTE = [
   { id: 'abuela', text: 'La abuela María te llama desde la cocina: «¡Ven, que esto se enfría!». Ve a la Cocina.', fx: 'gotoRoom', room: 'cocina', emoji: '👵', scene: 'walk' },
   { id: 'ochio', text: 'Te comes un ochío recién hecho de la panadería y se te aclaran las ideas: ¡ganas 1 pista!', fx: 'pista', n: 1, emoji: '🥯', scene: 'gift' },
-  { id: 'siesta', text: 'Siesta andaluza en el sofá del salón. Pierdes el próximo turno.', fx: 'skip', emoji: '😴', scene: 'sleep' },
-  { id: 'brindis', text: '¡Brindis familiar en el salón! Todos los jugadores ganan 1 pista.', fx: 'allPista', emoji: '🥂', scene: 'gift' },
+  { id: 'siesta', text: 'Siesta andaluza en el sofá. Pierdes el próximo turno.', fx: 'skip', emoji: '😴', scene: 'sleep' },
+  { id: 'brindis', text: '¡Brindis familiar! Todos los jugadores ganan 1 pista.', fx: 'allPista', emoji: '🥂', scene: 'gift' },
   { id: 'coco', text: 'Coco quiere jugar y te lía: cámbiate de sitio con el jugador que elijas.', fx: 'swap', emoji: '🔀', scene: 'dog' },
   { id: 'cocohueso', text: 'Coco te trae su hueso… y debajo había una nota secreta. ¡Ganas 1 pista!', fx: 'pista', n: 1, emoji: '🦴', scene: 'dog' },
   { id: 'cocopista', text: 'Coco se ha comido una de tus pistas. ¡Guau!', fx: 'losePista', emoji: '🐩', scene: 'dog' },
   { id: 'paseo', text: 'Sacas a Coco a pasear por la plaza Vázquez de Molina. ¡Vuelve a tirar el dado!', fx: 'rollAgain', emoji: '🦮', scene: 'dog' },
-  { id: 'escapa', text: '¡Coco se ha escapado por la puerta! Corres a buscarlo y retrocedes 3 casillas.', fx: 'back', n: 3, emoji: '🐾', scene: 'dog' },
   { id: 'foto', text: 'Miras la foto de las primas en el móvil y descubres un detalle: ves en secreto una carta de otro jugador.', fx: 'peekRandom', emoji: '📸', scene: 'spy' },
-  { id: 'coconarrador', text: 'Coco te mira fijamente y mueve la cola hacia una pista: ¡ganas 1 pista!', fx: 'pista', n: 1, emoji: '😏', scene: 'spy' },
   { id: 'salvador', text: 'Visitas la Sacra Capilla del Salvador y te sientes inspirado. Avanzas 3 casillas.', fx: 'forward', n: 3, emoji: '⛪', scene: 'walk' },
   { id: 'wifi', text: 'Se ha ido el wifi y todos te miran a ti. Retrocedes 2 casillas.', fx: 'back', n: 2, emoji: '📶', scene: 'walk' },
-  { id: 'llave', text: 'Encuentras una llave antigua de un palacio renacentista: ve a la estancia que quieras.', fx: 'anyRoom', emoji: '🗝️', scene: 'door' },
-  { id: 'gafas', text: 'La abuela no encuentra sus gafas de sol y te toca ayudarla a buscarlas. Pierdes el próximo turno.', fx: 'skip', emoji: '🕶️', scene: 'sleep' },
+  { id: 'llave', text: 'Encuentras una llave antigua de un palacio renacentista: ve a la habitación que quieras.', fx: 'anyRoom', emoji: '🗝️', scene: 'door' },
   { id: 'cotilleo', text: 'Las primas te cuentan un cotilleo: el jugador de tu izquierda te enseña una carta.', fx: 'peekLeft', emoji: '🤫', scene: 'spy' },
-  { id: 'coche', text: 'Pau te lleva en coche a dar una vuelta por Úbeda: ve a la estancia que quieras.', fx: 'anyRoom', emoji: '🚗', scene: 'car' },
+  { id: 'coche', text: 'Pau te lleva en coche a dar una vuelta por Úbeda: ve a la habitación que quieras.', fx: 'anyRoom', emoji: '🚗', scene: 'car' },
   { id: 'aseo', text: '¡Te toca lavarte las manos! Ve al Aseo.', fx: 'gotoRoom', room: 'bano2', emoji: '🚿', scene: 'walk' },
   { id: 'banera', text: 'Alguien ha dejado el grifo de la bañera abierto. Corre al Baño.', fx: 'gotoRoom', room: 'bano1', emoji: '🛁', scene: 'walk' },
   { id: 'timbre', text: '¡Ding, dong! Llaman a la puerta. Ve a la Entrada a abrir.', fx: 'gotoRoom', room: 'entrada', emoji: '🔔', scene: 'walk' },
   { id: 'cena', text: '¡A cenar! Todos al Salón.', fx: 'allToRoom', room: 'salon', emoji: '🍽️', scene: 'all' },
   { id: 'andrajos', text: 'Huele a andrajos recién hechos… ¡Todos los jugadores corren a la Cocina!', fx: 'allToRoom', room: 'cocina', emoji: '🥘', scene: 'all' },
   { id: 'libro', text: 'Te escondes en la habitación de las primas y nadie te encuentra. ¡Ve allí!', fx: 'gotoRoom', room: 'hab4', emoji: '📚', scene: 'walk' },
+  { id: 'balcon', text: 'Sales al balcón a tender la ropa y ves algo raro. Ve al Balcón.', fx: 'gotoRoom', room: 'balcon', emoji: '🪴', scene: 'walk' },
   { id: 'pasillo', text: 'Recorres el pasillo de punta a punta corriendo en calcetines. Avanzas 3 casillas.', fx: 'forward', n: 3, emoji: '🧦', scene: 'walk' },
-  { id: 'cola', text: 'Hay cola para el baño (¡y eso que hay dos!). Pierdes el próximo turno esperando.', fx: 'skip', emoji: '🚽', scene: 'sleep' },
-  { id: 'platos', text: 'Te ha tocado fregar los platos. Pierdes el próximo turno.', fx: 'skip', emoji: '🍽️', scene: 'sleep' },
   { id: 'botijo', text: 'Bebes agua fresquita del botijo verde de Úbeda y se te despeja la mente: ¡ganas 1 pista!', fx: 'pista', n: 1, emoji: '🏺', scene: 'gift' },
   { id: 'sabina', text: 'Suena Sabina en la radio («¡que es de Úbeda!», grita alguien) y todos cantan. Ganas 2 pistas.', fx: 'pista', n: 2, emoji: '🎤', scene: 'gift' },
-  { id: 'tiktok', text: 'Grabas un baile de TikTok con las primas y se hace viral. Avanzas 2 casillas.', fx: 'forward', n: 2, emoji: '📱', scene: 'walk' },
   { id: 'reyes', text: '¡Los Reyes Magos te han dejado 2 pistas en el zapato!', fx: 'pista', n: 2, emoji: '👑', scene: 'gift' },
   { id: 'lupa', text: '¡Has encontrado la lupa del detective! Vuelve a tirar el dado.', fx: 'rollAgain', emoji: '🔍', scene: 'spy' },
+  { id: 'bandeja', text: 'El mayordomo pasa con la bandeja de polvorones y, de paso, os da una pista a todos.', fx: 'butler', emoji: '🎩', scene: 'gift' },
+  { id: 'diario', text: 'Encuentras el diario del mayordomo abierto por la última página: ves en secreto una carta de otro jugador.', fx: 'peekRandom', emoji: '📔', scene: 'spy' },
 ];
 
 // Texto "Lo hizo X, en Y, con Z"

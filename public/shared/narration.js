@@ -15,56 +15,83 @@ export const norm = (t) => String(t).replace(/<[^>]+>/g, '').replace(/[\u{1F000}
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export const N = {
-  welcome: '¡Hola, familia! ¡Bienvenidos a Misterio en Úbeda! Escanead el código con el móvil y elegid quién sois.',
+  // El narrador del Misteri és el majordom de la casa: formal, misteriós i una mica divertit
+  welcome: 'Buenas noches, señoras y señores. Bienvenidos a Misterio en Úbeda. Escaneen el código con el móvil y díganme quiénes son.',
+  // Explicació curta (public/tv-explain.js): surt sempre abans de cada partida, mentre la gent es prepara
+  explain: [
+    'Señoras y señores, soy el mayordomo de esta casa. Permítanme explicarles el juego en un minuto.',
+    'En este sobre he guardado tres cartas: quién lo hizo, dónde, y con qué. Ustedes tienen que descubrirlas.',
+    'Las demás cartas se reparten. Las que tienen en el móvil no están en el sobre.',
+    'En su turno, tiren el dado y entren en una habitación. No hace falta sacar el número exacto.',
+    'Dentro, hagan una sospecha. Si alguien tiene una de esas cartas, se la enseñará en secreto.',
+    'Por el pasillo hay casillas especiales: la lupa, el interrogatorio, el teléfono… y mis pistas.',
+    'Y cada pocos turnos, yo mismo les daré una pista a todos.',
+    'Cuando lo tengan claro, acusen. Si aciertan, ganan. Si fallan… quedan eliminados.',
+  ],
   // Tutorial de la tele (public/tv-howto.js): una partida de ejemplo, escena a escena (cada escena = una lista de frases)
   tutorial: [
-    ['¡Hola, familia! Antes de empezar, vamos a ver cómo se juega con una partida de ejemplo.',
-      'Ha pasado algo en el piso de Úbeda. Tenéis que descubrir tres cosas: quién ha sido, dónde, y con qué.',
-      'La tele esconde en un sobre secreto un sospechoso, un sitio y un objeto. ¡Esa es la solución!'],
+    ['Buenas noches. Soy el mayordomo de la casa, y antes de empezar les enseñaré cómo se juega con una partida de ejemplo.',
+      'Ha ocurrido algo en el piso de Úbeda. Ustedes tienen que descubrir tres cosas: quién ha sido, dónde, y con qué.',
+      'Yo he guardado en un sobre secreto un sospechoso, un sitio y un objeto. Esa es la solución.'],
     ['Todas las demás cartas se reparten entre los jugadores. Cada uno ve las suyas en su móvil.',
       'Muy importante: si una carta la tiene alguien, esa carta no está en el sobre.'],
-    ['En el móvil tenéis una libreta de detective.',
+    ['En el móvil tienen una libreta de detective.',
       'Celia tiene a Laura, la habitación de la abuela y la aceitera. Esas tres cartas ya salen tachadas solas.'],
-    ['Cuando os toque, tirad el dado desde el móvil y avanzad por el pasillo.',
-      'Celia saca un cuatro y entra en la cocina.'],
-    ['Al entrar en una habitación, hacéis una sospecha.',
+    ['Cuando les toque, tiren el dado desde el móvil y avancen por el pasillo.',
+      'Celia saca un seis, pero la cocina está a cuatro casillas. No importa: para entrar en una habitación no hace falta el número exacto.'],
+    ['Al entrar en una habitación, hacen una sospecha.',
       'Celia dice: creo que fue Carlos, en la cocina, con el mando de la tele.',
-      'El sitio de la sospecha es siempre la habitación donde estáis.'],
+      'El sitio de la sospecha es siempre la habitación donde están.'],
     ['Ahora, por orden, el siguiente jugador mira si tiene alguna de esas tres cartas.',
       'Carlos tiene el mando de la tele. Se lo enseña a Celia en secreto, solo a ella.',
       'Los demás solo ven que ha enseñado una carta, pero no cuál.',
-      'Celia lo tacha en su libreta. ¡Ya sabe que no fue con el mando!'],
+      'Celia lo tacha en su libreta. Ya sabe que no fue con el mando.'],
     ['Otro turno. Celia está en el salón y dice: creo que fue Pau, en el salón, con el hueso de Coco.',
-      '¡Nadie tiene ninguna de esas cartas! Eso es muy sospechoso.',
-      'Si Celia tampoco las tiene, ¡seguramente son las cartas del sobre!'],
-    ['Por el pasillo hay casillas especiales: suerte, votaciones, trivial, reflejos y el olfato de Coco.',
-      'Si ganáis, conseguís pistas. Con una pista podéis espiar una carta de otro jugador.'],
-    ['Cuando lo tengáis claro, haced una acusación desde el móvil, al principio o al final de vuestro turno.',
-      'Celia acusa a Pau, en el salón, con el hueso de Coco. Abrimos el sobre… ¡Ha acertado! ¡Celia gana!',
-      'Pero cuidado: si falláis, quedáis eliminados. Eso sí, seguís enseñando vuestras cartas a los demás.'],
-    ['Resumen: tirad el dado, haced sospechas, tachad en la libreta y acusad cuando estéis seguros.',
-      '¡Ya sabéis jugar, detectives! ¡Vamos a ello!'],
+      'Nadie tiene ninguna de esas cartas. Eso es muy sospechoso.',
+      'Si Celia tampoco las tiene, seguramente son las cartas del sobre.'],
+    ['Por el pasillo hay casillas especiales. Con la lupa, miran una carta de quien quieran. En el interrogatorio, alguien les enseña la carta que él elija.',
+      'En el teléfono, me preguntan en secreto si una carta está en el sobre. Y en los juegos para todos, se ganan pistas.',
+      'Con una pista, espían a quien quieran, y eligen si quieren ver un sospechoso, un sitio o un objeto.'],
+    ['Y cada pocos turnos, yo mismo les doy una pista a todos: una carta que no está en el sobre.',
+      'Sale en la tele, y se tacha sola en todas las libretas.'],
+    ['Cuando lo tengan claro, hagan una acusación desde el móvil, al principio o al final de su turno.',
+      'Celia acusa a Pau, en el salón, con el hueso de Coco. Abrimos el sobre… Ha acertado. Celia gana.',
+      'Pero cuidado: si fallan, quedan eliminados. Eso sí, siguen enseñando sus cartas a los demás.'],
+    ['Resumen: tiren el dado, sospechen, tachen en la libreta y acusen cuando estén seguros.',
+      'Ya saben jugar, detectives. Que empiece la investigación.'],
   ],
-  caseEnd: '¿Quién lo ha hecho? ¿Dónde? ¿Y con qué? ¡Vosotros sois los detectives!',
-  start: '¡Que empiece la investigación!',
-  turn: (char) => `Turno de ${CARD[char].art}.`,
-  sug: '¡Atención, una sospecha!',
+  caseEnd: '¿Quién lo ha hecho? ¿Dónde? ¿Y con qué? Ustedes son los detectives.',
+  start: 'Señoras y señores, que empiece la investigación.',
+  turn: (char) => `Le toca a ${CARD[char].art}.`,
+  sug: 'Atención, señores: una sospecha.',
   think: 'Creo que ha sido',
   shown: 'Alguien ha enseñado una carta en secreto.',
-  none: '¡Nadie tiene ninguna de estas cartas! Muy sospechoso…',
-  mini: { vote: '¡Votación familiar! Todos al móvil.', trivia: '¡Pregunta de trivial para todos!', number: '¿Quién se acerca más? Escribid un número en el móvil.', reflex: '¡Reflejos! ¡Cuando la pantalla se ponga verde, pulsad el botón!' },
-  miniWin: '¡gana una pista!',
-  miniWinMates: '¡ganan una pista!',
-  miniNone: 'Esta vez nadie gana la pista.',
+  none: 'Nadie tiene ninguna de estas cartas. Muy, muy sospechoso…',
+  mini: { vote: 'Votación familiar. Todos al móvil, por favor.', trivia: 'Una pregunta para todos los presentes.', number: '¿Quién se acerca más? Escriban un número en el móvil.', reflex: 'Reflejos. Cuando la pantalla se ponga verde, pulsen el botón.' },
+  miniWin: 'se lleva el premio.',
+  miniWinMates: 'se llevan el premio.',
+  miniVoteWin: 'Quienes han votado como la mayoría ganan una pista.',
+  miniNone: 'Esta vez nadie se lleva el premio.',
   answerWas: 'La respuesta correcta era…',
-  suerte: '¡Carta de la suerte!',
-  coco: '¡Coco ha olfateado una pista!',
+  suerte: 'Una carta de la suerte.',
+  coco: 'Coco ha olfateado algo…',
   spy: 'Alguien está espiando…',
-  passage: '¡Un atajo secreto!',
-  accuse: '¡Atención! Alguien va a hacer una acusación…',
-  fail: '¡Acusación fallida! Queda eliminado.',
-  win: (char) => `¡${cap(CARD[char].art)} ha resuelto el misterio! ¡Enhorabuena, detective!`,
-  nowin: '¡Nadie ha resuelto el misterio! Y mira que era fácil…',
+  passage: 'Un pasadizo secreto.',
+  lupa: 'La lupa del detective. Elija a quién quiere espiar.',
+  ask: 'Un interrogatorio. Tendrá que enseñar una carta… la que quiera.',
+  phone: 'Ring, ring… Me llaman por teléfono.',
+  trap: '¡Cuidado! Una trampa.',
+  free: 'Sospecha libre. Puede sospechar de cualquier habitación.',
+  key: 'Una llave antigua. Puede ir a la habitación que quiera.',
+  butler: 'Señoras y señores, tengo una pista para todos.',
+  notSus: 'Les aseguro que no ha sido',
+  notRoom: 'Les aseguro que no ocurrió',
+  notItem: 'Les aseguro que no se hizo',
+  also: 'Y tampoco',
+  accuse: 'Silencio, por favor. Alguien va a hacer una acusación…',
+  fail: 'Acusación fallida. Queda eliminado.',
+  win: (char) => `${cap(CARD[char].art)} ha resuelto el misterio. Mis felicitaciones, detective.`,
+  nowin: 'Nadie ha resuelto el misterio. Qué decepción, señores…',
   bingo: {
     intro: '¡Bienvenidos al bingo musical! Escuchad bien las canciones y, cuando oigáis una de vuestro cartón, tocadla en el móvil.',
     listen: 'Atención… escuchad bien. ¿Qué canción es?',
@@ -120,7 +147,7 @@ export const N = {
     numIntro: '¡Bienvenidos al bingo! Marcad en el móvil los números que vayan saliendo. ¡Línea con una fila entera, y bingo con todo el cartón!',
   },
   culprit: 'Y la solución era…',
-  again: '¿Queréis jugar otra partida?',
+  again: '¿Les apetece otra partida?',
   num: (n) => `Número ${n}.`,
   quizWin: '¡Tenemos ganador del trivial! ¡Muy bien!',
   quizIntro: '¡Bienvenidos al trivial familiar! Responded desde el móvil: cuanto más rápido, más puntos.',
@@ -129,8 +156,8 @@ export const N = {
   item: (id) => CARD[id].amb,          // "con el abanico de la abuela"
   // parelles (o grups) de la família: "la abuela María y Laura"
   group: (chars) => cap(joinNames(chars.map((c) => CARD[c].art))),
-  turnGroup: (chars) => `Turno de ${joinNames(chars.map((c) => CARD[c].art))}.`,
-  winGroup: (chars) => `¡${cap(joinNames(chars.map((c) => CARD[c].art)))} han resuelto el misterio! ¡Muy bien, detectives!`,
+  turnGroup: (chars) => `Les toca a ${joinNames(chars.map((c) => CARD[c].art))}.`,
+  winGroup: (chars) => `${cap(joinNames(chars.map((c) => CARD[c].art)))} han resuelto el misterio. Mis felicitaciones, detectives.`,
 };
 function joinNames(n) { return n.length > 2 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : n.join(' y '); }
 // Totes les frases del tutorial, seguides (es graven com la resta)
@@ -138,7 +165,7 @@ N.howto = N.tutorial.flat();
 
 // Frases que es graven amb to fosc / de misteri
 export function darkTexts() {
-  return new Set([N.caseEnd, N.sug, N.think, N.none, N.accuse, N.fail, N.culprit, N.nowin, N.spy, N.passage, N.howto[1], ...CASES.map((c) => c.speech)].map(norm));
+  return new Set([N.caseEnd, N.sug, N.think, N.none, N.accuse, N.fail, N.culprit, N.nowin, N.spy, N.passage, N.trap, N.butler, N.howto[1], N.explain[1], ...CASES.map((c) => c.speech)].map(norm));
 }
 // Frases que es graven amb to entusiasta (presentador del bingo de videoclips)
 export function hypeTexts() {
@@ -146,8 +173,8 @@ export function hypeTexts() {
 }
 // Totes les frases que es poden dir (per gravar-les)
 export function allTexts() {
-  const t = [N.welcome, ...N.howto, N.caseEnd, N.start, N.sug, N.think, N.shown, N.none, ...Object.values(N.mini), N.miniWin, N.miniNone, N.answerWas,
-    N.miniWinMates, N.suerte, N.coco, ...Object.values(N.bingo).flat(), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, N.quizWin, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
+  const t = [N.welcome, ...N.howto, ...N.explain, N.caseEnd, N.start, N.sug, N.think, N.shown, N.none, ...Object.values(N.mini), N.miniWin, N.miniNone, N.answerWas,
+    N.miniWinMates, N.miniVoteWin, N.suerte, N.coco, N.lupa, N.ask, N.phone, N.trap, N.free, N.key, N.butler, N.notSus, N.notRoom, N.notItem, N.also, ...Object.values(N.bingo).flat(), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, N.quizWin, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
   for (const s of SUSPECTS) t.push(N.turn(s.id), N.win(s.id), N.name(s.id));
   for (const a of PLAYABLE) for (const b of PLAYABLE) if (a !== b) t.push(N.group([a, b]), N.turnGroup([a, b]), N.winGroup([a, b]));
   for (const r of ROOMS) t.push(N.room(r.id));

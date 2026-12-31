@@ -147,7 +147,7 @@ export const PLAN = {
   balcon: [1270, 20, 90, 720],
 };
 const CORRIDOR = [240, 20, 800, 200];
-export function planSVG({ highlight = [], marks = {}, labels = true, uid = 'm' } = {}) {
+export function planSVG({ highlight = [], marks = {}, labels = true, uid = 'm', off = [] } = {}) {
   const u = uid + '_';
   // etiquetes grans (es veuen bé a la tele); a les estances baixes, emoji i nom en una sola línia; el balcó (estret), en vertical
   const floor = (id, [x, y, w, h]) => {
@@ -168,7 +168,8 @@ export function planSVG({ highlight = [], marks = {}, labels = true, uid = 'm' }
         lab = `<text x="${x + w / 2}" y="${y + 56}" text-anchor="middle" class="pl-t" font-size="44">${em}</text><text x="${x + w / 2}" y="${y + 68 + fs}" text-anchor="middle" class="pl-n" font-size="${fs.toFixed(1)}">${nm}</text>`;
       }
     }
-    return `<g class="pr ${on ? 'on' : ''}" data-room="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? '#ffd76a55' : 'transparent'}" stroke="#2a1a10" stroke-width="12"/>${lab}</g>`;
+    const shut = off.includes(id); // estància que no surt en aquesta partida
+    return `<g class="pr ${on ? 'on' : ''} ${shut ? 'off' : ''}" data-room="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? '#ffd76a55' : shut ? '#000000a8' : 'transparent'}" stroke="#2a1a10" stroke-width="12"/>${lab}</g>`;
   };
   // espai que ocupa l'etiqueta a dalt de cada estància (les fitxes van a sota)
   const labelH = (id, [, , w, h]) => (!labels ? 10 : w < 150 ? h * 0.62 : h < 200 ? 72 : 140);

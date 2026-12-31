@@ -1,6 +1,6 @@
 // Tutorial de la tele: una partida de ejemplo simulada, escena a escena, antes de la primera partida.
 // El narrador lee N.tutorial (frases pregravades) i cada frase dispara la seva animació.
-import { SUSPECTS, ITEMS, ROOMS, CARD, SPACE_INFO } from './shared/data.js';
+import { SUSPECTS, ITEMS, ROOMS, CARD, SPACE_INFO, SPACE_ORDER } from './shared/data.js';
 import { esc, avatar, cardHTML } from './shared/client.js';
 import { faceSVG } from './shared/faces.js';
 import { roomSVG } from './shared/rooms.js';
@@ -12,6 +12,8 @@ const CELIA = 'celia', CARLOS = 'carlos', ABUELA = 'abuela';
 const HANDS = { celia: ['laura', 'hab3', 'aceitera'], carlos: ['mando', 'joan', 'hab1'], abuela: ['barbara', 'botijo', 'hab2'] };
 const SOL = ['pau', 'salon', 'hueso'];
 const nm = (id) => CARD[id]?.short || id;
+// cartes de la partida d'exemple (com una partida ràpida: 6 + 6 + 6)
+const EX_GAME = ['celia', 'carlos', 'abuela', 'laura', 'pau', 'coco', 'joan', 'barbara', 'hab3', 'cocina', 'salon', 'hab1', 'hab2', 'entrada', 'aceitera', 'mando', 'hueso', 'botijo', 'abanico', 'gafas'];
 
 const card = (id, cls = '') => cardHTML(id, { cls });
 const back = (cls = '') => `<div class="tback ${cls}"><span>?</span></div>`;
@@ -76,7 +78,7 @@ const SCENES = [
     title: 'Tu libreta de detective', emoji: '📒',
     render: () => `<div class="s3">
       <div class="s3-hand"><div class="s3-l">Las cartas de Celia</div>${HANDS.celia.map((c) => `<div class="s3-c" data-hc="${c}">${card(c, 'mini')}</div>`).join('')}</div>
-      ${phone(CELIA, `<div class="nb"><div class="nb-h"><span>📒 Mi libreta de detective</span></div><div class="nb-cols">${[['¿Quién?', SUSPECTS], ['¿Dónde?', ROOMS], ['¿Con qué?', ITEMS]].map(([t, L]) => `<div class="nb-col"><div class="nb-t">${t}</div>${L.map((x) => nbRow(x.id)).join('')}</div>`).join('')}</div></div>`, 'wide')}
+      ${phone(CELIA, `<div class="nb"><div class="nb-h"><span>📒 Mi libreta de detective</span></div><div class="nb-cols">${[['¿Quién?', SUSPECTS.filter((x) => EX_GAME.includes(x.id))], ['¿Dónde?', ROOMS.filter((x) => EX_GAME.includes(x.id))], ['¿Con qué?', ITEMS.filter((x) => EX_GAME.includes(x.id))]].map(([t, L]) => `<div class="nb-col"><div class="nb-t">${t}</div>${L.map((x) => nbRow(x.id)).join('')}</div>`).join('')}</div></div>`, 'wide')}
       <div class="tcap" data-cap>✏️ Lo que ya sabes sale <b>tachado</b></div></div>`,
     cues: [
       (F) => { F.show('.tph', 200); F.at(600, () => F.point(F.$('.nb-h span'), 'En tu móvil', 'right')); },
@@ -96,13 +98,13 @@ const SCENES = [
     render: () => {
       const sq = ['pregunta', 'suerte', 'trivia', 'reflejos'];
       return `<div class="s4">
-        ${phone(CELIA, `<div class="s4-scr"><div class="s4-t">¡Te toca!</div><div class="s4-die">${pips(4)}</div><button class="s4-btn">🎲 Tirar el dado</button></div>`)}
+        ${phone(CELIA, `<div class="s4-scr"><div class="s4-t">¡Te toca!</div><div class="s4-die">${pips(6)}</div><button class="s4-btn">🎲 Tirar el dado</button></div>`)}
         <div class="s4-board"><div class="strip">
           <div class="sq start" data-sq="0"><span class="e">🚶</span><span class="l">Salida</span></div>
           ${sq.map((t, i) => `<div class="sq t-${t}" data-sq="${i + 1}"><span class="e">${SPACE_INFO[t].emoji}</span><span class="l">${esc(SPACE_INFO[t].label)}</span><b class="n">${i + 1}</b></div>`).join('')}
           <div class="sq room" data-sq="5"><div class="sq-img">${roomSVG('cocina')}</div><span class="l">🍳 Cocina</span><b class="n">4</b></div>
         </div><div class="tpawn" style="--c:${CARD.celia.color}">${av(CELIA)}</div></div>
-        <div class="tcap" data-cap>🎲 Tira el dado ➜ avanza ➜ <b>entra en una habitación</b></div></div>`;
+        <div class="tcap" data-cap>🎲 Sacas un 6 y la cocina está a 4 ➜ <b>¡entras igual!</b></div></div>`;
     },
     cues: [
       (F) => {
@@ -173,17 +175,29 @@ const SCENES = [
     ],
   },
   {
-    title: 'Casillas especiales', emoji: '✨',
+    title: 'Casillas especiales y pistas', emoji: '✨',
     render: () => `<div class="s8">
-      <div class="s8-sq">${Object.entries(SPACE_INFO).map(([k, i]) => `<div class="sq big t-${k}" data-sp="${k}"><span class="e">${i.emoji}</span><span class="l">${esc(i.label)}</span><small>${esc(i.desc)}</small></div>`).join('')}</div>
+      <div class="s8-sq">${SPACE_ORDER.map((k) => `<div class="sq big t-${k}" data-sp="${k}"><span class="e">${SPACE_INFO[k].emoji}</span><span class="l">${esc(SPACE_INFO[k].label)}</span><small>${esc(SPACE_INFO[k].desc)}</small></div>`).join('')}</div>
       <div class="s8-flow">
-        <div class="fl" data-fl="1"><i class="big">🏆</i>Ganas el juego</div><i data-fl="2">➜</i>
-        <div class="fl" data-fl="3"><i class="big">🔍</i>Consigues una pista</div><i data-fl="4">➜</i>
-        <div class="fl spy" data-fl="5">${av(CELIA)}<i class="lupa">🔍</i><div class="s8-flip"><div class="f-b">${back('mini')}</div><div class="f-f">${card('botijo', 'mini')}</div></div><small>Espías una carta de la Abuela</small></div>
+        <div class="fl" data-fl="1"><i class="big">🔍</i>Consigues una pista</div><i data-fl="2">➜</i>
+        <div class="fl" data-fl="3"><i class="big">🧑🚪🔪</i>Eliges: ¿quién, dónde o con qué?</div><i data-fl="4">➜</i>
+        <div class="fl spy" data-fl="5">${av(CELIA)}<i class="lupa">🔍</i><div class="s8-flip"><div class="f-b">${back('mini')}</div><div class="f-f">${card('botijo', 'mini')}</div></div><small>Espías un objeto de la Abuela</small></div>
       </div></div>`,
     cues: [
-      (F) => { Object.keys(SPACE_INFO).forEach((k, i) => F.at(300 + i * 650, () => { F.show(`[data-sp="${k}"]`); F.sfx('blip'); })); F.at(300 + 6 * 650, () => F.point(F.$('[data-sp="pista"]'), '¡Mi olfato!')); },
+      (F) => { SPACE_ORDER.slice(0, 4).forEach((k, i) => F.at(200 + i * 500, () => { F.show(`[data-sp="${k}"]`); F.sfx('blip'); })); F.at(800, () => F.point(F.$('[data-sp="lupa"]'), 'Lupa')); F.at(3200, () => F.point(F.$('[data-sp="interrogatorio"]'), 'Interrogatorio')); },
+      (F) => { F.unpoint(); SPACE_ORDER.slice(4).forEach((k, i) => F.at(200 + i * 300, () => { F.show(`[data-sp="${k}"]`); F.sfx('tick'); })); F.at(900, () => F.point(F.$('[data-sp="telefono"]'), '¿Está en el sobre?')); },
       (F) => { F.unpoint(); [1, 2, 3, 4, 5].forEach((k, i) => F.at(200 + i * 500, () => F.show(`[data-fl="${k}"]`))); F.at(3000, () => { F.$('.s8-flip').classList.add('on'); F.sfx('secret'); }); },
+    ],
+  },
+  {
+    title: 'Las pistas del mayordomo', emoji: '🎩',
+    render: () => `<div class="s8b">
+      <div class="s8b-top"><div class="s8b-hat">🎩</div><div class="s8b-card"><div class="f-b">${back()}</div><div class="f-f">${card('abanico')}</div></div><div class="s8b-say">«Les aseguro que <b>no se hizo con el abanico</b>»</div></div>
+      <div class="s8b-phones">${[CELIA, CARLOS, ABUELA].map((p) => phone(p, `<div class="nb mini">${['hueso', 'abanico', 'mando'].map((c) => nbRow(c)).join('')}</div>`)).join('')}</div>
+      <div class="tcap" data-cap>🎩 Una carta que <b>NO</b> está en el sobre, <b>para todos</b></div></div>`,
+    cues: [
+      (F) => { F.at(400, () => { F.$('.s8b-card').classList.add('on'); F.sfx('magic'); }); F.show('.s8b-say', 1400); },
+      (F) => { F.$$('[data-nb="abanico"]').forEach((el, i) => F.at(300 + i * 350, () => { el.classList.add('x', 'flash'); F.sfx('ding'); })); F.show('[data-cap]', 1600); },
     ],
   },
   {

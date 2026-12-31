@@ -121,6 +121,8 @@ export function playOnce(name, { pauseLoop = 0 } = {}) {
   if (pauseLoop) { hold = Date.now() + pauseLoop; }
 }
 let hold = 0;
+// només es toca el volum si canvia de debò (a les teles, cada canvi de volum costa)
+const setVol = (a, v) => { v = Math.max(0, Math.min(1, v)); if (Math.abs(a.volume - v) > 0.002 || (v === 0 && a.volume !== 0) || (v === 1 && a.volume !== 1)) a.volume = v; };
 // mescla suau (fade) cada 50 ms
 setInterval(() => {
   const now = Date.now();
@@ -138,13 +140,14 @@ setInterval(() => {
   for (const [n, a] of Object.entries(els)) {
     if (!a._isLoop) {
       // músiques curtes (victòria, sting, fallada): també baixen quan parla el narrador
-      if (!a.paused) { const want = a._base * (duck < 1 ? (n === 'victory' ? 0.2 : 0.45) : 1); a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.05))); }
+      if (!a.paused) { const want = a._base * (duck < 1 ? (n === 'victory' ? 0.2 : 0.45) : 1); setVol(a, a.volume + Math.sign(want - a.volume) * Math.min(Math.abs(want - a.volume), 0.05)); }
       continue;
     }
     const on = prefs.music && a._target > 0 && now > hold;
     const want = on ? 1 : 0;
     a._mix = Math.max(0, Math.min(1, a._mix + Math.sign(want - a._mix) * Math.min(Math.abs(want - a._mix), a._rate || 0.06)));
-    a.volume = Math.max(0, Math.min(1, a._base * a._mix * duckLevel));
+    if (a.paused && !on && a._mix === 0) continue; // aturada i sense res a fer
+    setVol(a, a._base * a._mix * duckLevel);
     if (a._mix === 0 && !a.paused && !on) {
       a.pause(); a._stopAt = now;
       if (a._done) { try { a.currentTime = 0; } catch {} }
@@ -244,7 +247,7 @@ function playParts(parts, i, done, g = gen) {
     if (!v) return go();
     try {
       const u = new SpeechSynthesisUtterance(t);
-      u.voice = v; u.lang = v.lang; u.rate = 1.02;
+      u.voice = v; u.lang = v.lang; u.rate = 0.92; u.pitch = 0.55; // veu de mayordomo
       u.onend = go; u.onerror = go;
       speechSynthesis.speak(u);
     } catch { go(); }

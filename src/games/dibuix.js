@@ -10,6 +10,9 @@ const MAX_STEPS = 8;
 const OFF_GRACE = 8000;   // si només falten equips desconnectats, s'espera com a molt això
 const POLL = 4000;        // el rellotge es revisa sovint per detectar-ho
 const REV_INTRO = 3000, REV_TEXT = 3800, REV_DRAW = 4800, REV_END = 2500;
+// la revelació va al ritme de la tele: cada pas compta des que la tele avisa que ja l'ensenya (op 'shown').
+// Si la tele no avisa (desconnectada, versió antiga), el pas s'allarga com a molt ACK_WAIT i continua sol.
+const ACK_WAIT = 6000;
 const MAXLEN = 40;
 
 const clean = (t) => String(t || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAXLEN);
@@ -92,7 +95,7 @@ function startReveal(st, now) {
   G.stage = 'reveal';
   G.endsAt = null;
   G.revSeq = (G.revSeq || 0) + 1;
-  G.rev = { c: G.base || 0, i: -1, id: G.revSeq * 1000, sinceAt: now, nextAt: now + REV_INTRO };
+  G.rev = { c: G.base || 0, i: -1, id: G.revSeq * 1000, sinceAt: now, nextAt: now + REV_INTRO + ACK_WAIT, ack: false };
   st.timer = { at: G.rev.nextAt, kind: 'party' };
 }
 
@@ -112,7 +115,8 @@ function revNext(st, now) {
   else if (G.round < G.rounds) return newRound(st, now);
   else return startVote(st, now);
   R.sinceAt = now;
-  R.nextAt = now + revDur(G);
+  R.ack = false;
+  R.nextAt = now + revDur(G) + ACK_WAIT;
   st.timer = { at: R.nextAt, kind: 'party' };
 }
 
@@ -205,6 +209,14 @@ export function act(st, me, team, msg, now) {
 // La tele (sense jugador) també pot fer «Següent» a la revelació, si el servidor li deixa (vegeu l'informe)
 export function tvAct(st, msg, now) {
   const G = st.party;
+  if (msg.op === 'shown') { // la tele ja ensenya aquest pas: a partir d'ara compta el temps del pas
+    const R = G.rev;
+    if (G.stage !== 'reveal' || !R || R.ack || msg.id !== R.id) return ok({ silentFor: [] });
+    R.ack = true;
+    R.nextAt = Math.min(R.nextAt, now + revDur(G));
+    st.timer = { at: R.nextAt, kind: 'party' };
+    return ok({ silentFor: [] });
+  }
   if (msg.op !== 'next' || G.stage !== 'reveal') return err('Ahora no');
   if (now - G.rev.sinceAt < 1200) return ok();
   revNext(st, now);

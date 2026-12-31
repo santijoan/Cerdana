@@ -1,19 +1,27 @@
-// Joc de l'oca al mòbil: botó de tirar quan és el torn del teu equip
-import { cellInfo } from './oca-data.js';
+// Joc de l'oca al mòbil: on és el teu equip, de qui és el torn i un botó gran per tirar el dau
+import { cellInfo, WELL, OCA_END } from './oca-data.js';
 
 export function view(S, ctx) {
   const G = S.party, me = ctx.myTeam;
   const mine = G.turn.team === me.id;
   const busy = ctx.now() < G.busyUntilAt;
+  const intro = busy && !G.last;
   const cur = ctx.team(G.turn.team);
+  const pl = me.pids.length > 1;
   const pos = G.pos[me.id], info = cellInfo(pos);
+  const sk = G.skip[me.id] || 0, inWell = sk && G.well === me.id && pos === WELL;
   const L = G.last;
-  const partner = me.pids.length > 1 ? `<p class="muted center">Juegas con ${ctx.esc(me.pids.filter((id) => id !== ctx.pid).map((id) => ctx.P(id)?.name).join(' y '))}: ${me.pids.length > 2 ? 'cualquiera de vosotros' : 'cualquiera de los dos'} puede tirar.</p>` : '';
-  return `<div class="panel center"><h3 style="margin-top:0">🪿 La oca</h3>
+  const partner = pl ? `<p class="muted center">Juegas con ${ctx.esc(me.pids.filter((id) => id !== ctx.pid).map((id) => ctx.P(id)?.name).join(' y '))}: ${me.pids.length > 2 ? 'cualquiera de vosotros' : 'cualquiera de los dos'} puede tirar.</p>` : '';
+  const where = pos === 0 ? 'la salida' : pos >= OCA_END ? 'el jardín de la oca 🏆' : `la casilla <b>${pos}</b>${info ? ` · ${info.emoji} ${ctx.esc(info.name)}` : ''}`;
+  let main;
+  if (intro) main = `<div class="panel center"><p><b>¡Empezamos!</b> Mira las reglas en la tele 📺</p><p class="muted">Cuando sea ${pl ? 'vuestro' : 'tu'} turno, verás el botón para tirar el dado.</p></div>`;
+  else if (mine && !busy) main = `<p class="center" style="font-size:1.25em;margin:.6em 0 .3em"><b>${pl ? '¡Os toca!' : '¡Te toca!'}</b></p><button class="btn green big-btn" data-oca="roll">🎲 Tirar el dado</button>${partner}`;
+  else main = `<div class="panel center"><p>${mine ? 'Moviendo la ficha…' : `Turno de <b>${ctx.esc(cur?.name || '')}</b>`}</p><p class="muted">Mira la tele 📺</p></div>`;
+  return `<div class="panel center"><h3 style="margin-top:0">🦢 La oca</h3>
       ${ctx.teamChip(me)}
-      <p>${me.pids.length > 1 ? 'Estáis' : 'Estás'} en la <b>${pos === 0 ? 'salida' : 'casilla ' + pos}</b> ${info ? info.emoji : ''}${G.skip[me.id] ? ` · ⏳ ${G.skip[me.id]} turno${G.skip[me.id] > 1 ? 's' : ''} sin tirar` : ''}</p></div>
-    ${mine && !busy ? `<button class="btn green big-btn" data-oca="roll">🎲 Tirar el dado</button>${partner}`
-      : `<div class="panel center"><p>${mine ? 'Espera a que acabe la tirada…' : `Turno de <b>${ctx.esc(cur?.name || '')}</b>`}</p><p class="muted">Mira la tele 📺</p></div>`}
+      <p>${pl ? 'Estáis' : 'Estás'} en ${where}</p>
+      ${sk ? `<p class="muted">${inWell ? '🕳️ En el pozo: hasta que otro caiga y ' + (pl ? 'os' : 'te') + ' rescate' : `⏳ ${sk} turno${sk > 1 ? 's' : ''} sin tirar`}</p>` : ''}</div>
+    ${main}
     ${L ? `<p class="muted center">Última tirada: ${ctx.esc(ctx.team(L.team)?.name || '')} ${(ctx.team(L.team)?.pids.length || 1) > 1 ? 'han' : 'ha'} sacado un ${L.d}${L.events.length ? ' · ' + ctx.esc(L.events[L.events.length - 1].text) : ''}</p>` : ''}`;
 }
 export function bind(S, ctx) {

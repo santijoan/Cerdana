@@ -1,8 +1,8 @@
 import { SONG } from './shared/songs.js';
 import { partyView, partyBind } from './games/party-phone.js';
 import { PARTY_INFO } from './games/common.js';
-import { SUSPECTS, ITEMS, ROOMS, CARD, PASSAGE_POS, PLAYABLE } from './shared/data.js';
-import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, sugText, SUS } from './shared/client.js';
+import { SUSPECTS, ITEMS, ROOMS, CARD, PLAYABLE, SPACE_INFO, KIND_LABEL } from './shared/data.js';
+import { $, $$, esc, connect, avatar, colorOf, cardHTML, spaceLabel, toast, keepAwake, sugText, SUS, voteOpts } from './shared/client.js';
 import { roomSVG } from './shared/rooms.js';
 
 const code = (location.pathname.match(/\/p\/([A-Za-z]{4})/) || [])[1]?.toUpperCase();
@@ -65,9 +65,15 @@ const sid = () => S?.me?.seat || pid;
 const seat = () => S?.players.find((p) => p.id === sid()) || me();
 const gan = (p) => (p?.mates?.length ? 'Han' : 'Ha');
 const P = (id) => S.players.find((p) => p.id === id);
-const nm = (id) => esc(P(id)?.name || '?');
+const nm = (id) => esc(P(id)?.name || S.gone?.find((g) => g.id === id)?.name || '?'); // (també qui ja ha sortit)
 const act = (a, extra) => net.act(a, extra);
-const isKnown = (c) => S.me && (S.me.hand.includes(c) || S.me.seen[c]);
+const isPublic = (c) => (S.publicCards || []).some((x) => x.card === c);
+const isKnown = (c) => S.me && (S.me.hand.includes(c) || S.me.seen[c] || isPublic(c));
+// cartes en joc (partida ràpida: només una part)
+const inG = (list, k) => (S.inGame?.[k] ? list.filter((c) => S.inGame[k].includes(c.id)) : list);
+const GS = () => inG(SUSPECTS, 'suspects'), GR = () => inG(ROOMS, 'rooms'), GI = () => inG(ITEMS, 'items');
+const KINDS = [['suspect', '🧑 Quién', 'sospechosos'], ['room', '🚪 Dónde', 'lugares'], ['item', '🔪 Con qué', 'objetos']];
+const nmFrom = (f) => (f === 'tel' ? 'el mayordomo (teléfono)' : nm(f));
 const mark = (c) => S.me?.notes?.[c] || '';
 // 'en la cocina' → 'a la cocina' / 'en el salón' → 'al salón'
 const toRoom = (a) => String(a || '').replace(/^en el /, 'al ').replace(/^en /, 'a ');
@@ -94,25 +100,42 @@ function render(prev) {
   else if (s.phase === 'intro') h = introView();
   else if (s.phase === 'over' && ui.tab === 'joc') h = overView();
   else h = { joc: gameView, cartes: handView, llibreta: notesView, historial: historyView }[ui.tab]();
-  const screenKey = [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === sid()].join('|');
+  // a la pestanya del joc, quan canvia el pas, es torna a dalt; a la libreta, l'historial i les cartes NO
+  // (abans, cada vegada que començava un altre torn, tornava a dalt de tot)
+  const onGameTab = ui.tab === 'joc' || ['lobby', 'intro', 'bingo', 'bingoOver', 'quiz', 'quizOver', 'party', 'partyOver'].includes(s.phase) || !m;
+  const screenKey = onGameTab ? [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === sid()].join('|') : 'tab:' + ui.tab;
   if (h !== lastKey) {
-    const focused = document.activeElement?.id;
+    const focused = document.activeElement?.id, y = window.scrollY;
     main.innerHTML = h; lastKey = h; bind(); tickCd();
-    if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus(); try { if (focused === 'gname') n.setSelectionRange(n.value.length, n.value.length); } catch {} } }
+    if (!onGameTab || screenKey === ui.screenKey) window.scrollTo(0, y); // es queda on era
+    if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus({ preventScroll: true }); try { if (focused === 'gname') n.setSelectionRange(n.value.length, n.value.length); } catch {} } }
   }
-  if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; window.scrollTo(0, 0); }
+  if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; if (onGameTab) window.scrollTo(0, 0); }
   renderModal();
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   $('#tabs').classList.toggle('hidden', !me() || ['lobby', 'intro', 'bingo', 'bingoOver', 'quiz', 'quizOver', 'party', 'partyOver'].includes(s.phase));
 }
-$$('#tabs button').forEach((b) => (b.onclick = () => { ui.tab = b.dataset.tab; b.classList.remove('dot'); render(S); window.scrollTo(0, 0); }));
+// cada pestanya recorda on la tenies
+const tabScroll = {};
+$$('#tabs button').forEach((b) => (b.onclick = () => {
+  if (b.dataset.tab === ui.tab) return window.scrollTo({ top: 0, behavior: 'smooth' }); // tornar a tocar la mateixa: a dalt
+  tabScroll[ui.tab] = window.scrollY;
+  ui.tab = b.dataset.tab; b.classList.remove('dot'); render(S);
+  window.scrollTo(0, ui.tab === 'joc' ? 0 : tabScroll[ui.tab] || 0);
+}));
 
+// «Salir»: el jugador mateix surt de la partida (la seva parella, si en té, segueix jugant)
+$('#hdr').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-quit]')) return;
+  const m = seat(), duo = m?.mates?.length || me()?.partnerOf;
+  if (confirm(`¿Seguro que quieres salir de la partida?${duo ? ' Tu pareja seguirá jugando.' : S.phase === 'turn' ? ' Tus cartas se enseñarán a todos.' : ''}`)) act('kick');
+});
 function renderHeader() {
   const s = S, m = ['lobby'].includes(s.phase) ? me() : seat();
   const myTurn = s.phase === 'turn' && s.turn?.pid === sid();
   const h = `${avatar(m, photos)}<div class="grow"><div class="nm">${esc(m.name)}</div>
     <div class="meta">${s.phase === 'turn' || s.phase === 'over' ? `🔍 ${m.pistas} pista${m.pistas === 1 ? '' : 's'} · 🃏 ${m.handCount} cartas${m.out ? ` · ❌ ${m.mates?.length ? 'eliminados' : 'eliminado'}` : ''}` : `Partida ${esc(code)}`}${s.phase !== 'lobby' && m.mates?.length ? (m.mates.length > 1 ? ' · 👫 en trío' : ' · 👫 en pareja') : ''}</div></div>
-    ${myTurn ? '<span class="turnpill">¡Te toca!</span>' : ''}`;
+    ${myTurn ? '<span class="turnpill">¡Te toca!</span>' : ''}${s.phase !== 'lobby' ? '<button class="hq" data-quit title="Salir de la partida">🚪</button>' : ''}`;
   if ($('#hdr')._h !== h) { $('#hdr').innerHTML = h; $('#hdr')._h = h; }
 }
 
@@ -120,12 +143,21 @@ function renderHeader() {
 function notify(prev) {
   const s = S, T = s.turn, PT = prev?.turn;
   if (!T || s.phase !== 'turn') return;
+  if (ui.tab !== 'joc') tabScroll[ui.tab] = window.scrollY; // per si ara ens porta a la pestanya del joc
+  if (T.step === 'ask' && T.ask?.who === sid() && !(PT?.step === 'ask' && PT.ask?.id === T.ask.id)) { vib([200, 80, 200]); ui.tab = 'joc'; }
   if (T.pid === sid() && (!PT || PT.id !== T.id)) { vib([100, 60, 100]); ui.tab = 'joc'; ui.mode = null; ui.sel = {}; }
   if (T.step === 'refute' && T.refute?.who === sid() && !(PT?.step === 'refute' && PT.refute?.id === T.refute.id)) { vib([200, 80, 200]); ui.tab = 'joc'; }
   if (T.step === 'mini' && (!PT || PT.mini?.id !== T.mini.id)) { vib(80); ui.tab = 'joc'; ui.num = ''; }
   if (T.mini?.kind === 'reflex' && T.mini.go && !PT?.mini?.go) vib(150);
   if (T.step !== PT?.step) { if (!['suggest', 'accuse'].includes(T.step)) ui.sel = {}; ui.mode = null; }
   if (S.history.length > (prev?.history?.length || 0) && ui.tab !== 'historial') $('#tabs [data-tab="historial"]')?.classList.add('dot');
+  // pista del majordom per a tothom: avís i la libreta es tatxa sola
+  const pc = S.publicCards || [], ppc = prev?.publicCards || [];
+  if (prev && pc.length > ppc.length) {
+    const nw = pc.slice(ppc.length).map((x) => CARD[x.card]?.short).filter(Boolean);
+    toast(`🎩 El mayordomo descarta: ${nw.join(' y ')}`, 4200); vib(60);
+    if (ui.tab !== 'llibreta') $('#tabs [data-tab="llibreta"]')?.classList.add('dot');
+  }
 }
 
 // ---------------- vistes ----------------
@@ -170,7 +202,7 @@ function quizView() {
   }
   if (mine !== undefined) return head + `<div class="center" style="margin-top:14vh"><div class="big-emoji">✅</div><h2>Respuesta enviada</h2><p class="muted">Mira la tele 📺</p></div>`;
   if (c.kind === 'trivia') return head + `<h2 class="center" style="font-size:19px">${esc(c.q)}</h2><div class="stack">${c.opts.map((o, i) => `<button class="btn qz-ans" data-q="${i}" style="--c:${['#e8505b', '#3d8bfd', '#f5a524', '#22b07d'][i]}"><span class="k">${'ABCD'[i]}</span>${esc(o)}</button>`).join('')}</div>`;
-  return head + `<h2 class="center" style="font-size:19px">🗳️ ${esc(c.q)}</h2><div class="chars">${SUSPECTS.map((x) => `<button class="char" data-qv="${x.id}" style="--c:${x.color}">${avatar(x.id, photos)}<b>${esc(x.short)}</b></button>`).join('')}</div>`;
+  return head + `<h2 class="center" style="font-size:19px">🗳️ ${esc(c.q)}</h2><div class="chars">${voteOpts(S).map((x) => `<button class="char" data-qv="${x.id}" style="--c:${x.color}">${avatar(x.av, photos)}<b>${esc(x.name)}</b></button>`).join('')}</div>`;
 }
 
 function numView(B, my) {
@@ -220,17 +252,20 @@ function lobbyView() {
     ${(S.mode || 'misteri') === 'misteri' ? HOWTO : PARTY_INFO[S.mode] ? `<div class="panel howto"><h2>${PARTY_INFO[S.mode].emoji} ${esc(PARTY_INFO[S.mode].name)}</h2><p>${esc(PARTY_INFO[S.mode].desc)}</p></div>` : ''}`;
 }
 const HOWTO = `<div class="panel howto"><h2>📖 Cómo se juega</h2><ol>
-  <li>🕵️ Algo ha pasado en el piso de Úbeda. Hay que descubrir <b>quién</b> lo ha hecho, <b>dónde</b> (en qué habitación) y <b>con qué</b>. Coco ya lo sabe… ¡pero no lo dirá! 🐩</li>
-  <li>🃏 En el móvil tendrás unas <b>cartas secretas</b>. Las que tienes tú <b>no</b> son la solución.</li>
-  <li>🎲 En tu turno, tira el dado y elige hacia dónde vas por el piso. Si entras en una habitación, haz una <b>sospecha</b>.</li>
-  <li>🤫 Si alguien tiene una carta de tu sospecha, te la enseñará en secreto. Si te toca a ti, elige cuál enseñas.</li>
-  <li>📒 Lo tienes todo apuntado en la <b>Libreta</b>. Mira también el <b>Historial</b>.</li>
-  <li>🎁 Casillas especiales: suerte, votaciones, trivial, reflejos… gana <b>pistas</b> para espiar cartas.</li>
+  <li>🕵️ Hay que descubrir <b>quién</b> lo ha hecho, <b>dónde</b> y <b>con qué</b>. Esas 3 cartas están en el <b>sobre secreto</b>.</li>
+  <li>🃏 Tus cartas (pestaña <b>Cartas</b>) <b>no</b> son la solución: ya salen tachadas en tu <b>📒 Libreta</b>.</li>
+  <li>🎲 En tu turno, tira el dado y entra en una habitación (<b>no hace falta el número exacto</b>). Dentro, haz una <b>sospecha</b>.</li>
+  <li>🤫 Si alguien tiene una de esas cartas, te la enseña en secreto. Si te toca a ti, eliges cuál enseñas.</li>
+  <li>✨ Casillas: 🔍 Lupa, 🕯️ Interrogatorio, ☎️ Teléfono, 🎩 Mayordomo, 🐩 Coco, 💭 Sospecha libre, 🗝️ Atajo, 🕸️ Trampa… y juegos para todos que dan <b>pistas</b>.</li>
+  <li>🔍 Con una pista espías a quien quieras y eliges qué tipo de carta ver (quién, dónde o con qué).</li>
+  <li>🎩 Cada pocos turnos, el mayordomo descarta una carta delante de todos.</li>
   <li>⚖️ Cuando lo tengas claro, <b>acusa</b>. Si aciertas, ganas; si fallas, ¡quedas eliminado!</li>
 </ol></div>`;
 
 function introView() {
+  const G = S.inGame;
   return `<h1>Tus cartas secretas</h1>
+    ${G ? `<div class="panel" style="padding:10px 12px">${S.length === 'completa' ? '🏰 Partida completa' : '⚡ Partida rápida'}: <b>${G.suspects.length}</b> sospechosos, <b>${G.rooms.length}</b> habitaciones y <b>${G.items.length}</b> objetos.</div>` : ''}
     <p>Estas cartas las tienes <b>tú</b>, así que <b>NO</b> pueden ser la solución. Ya están tachadas en tu libreta 📒.</p>
     <div class="hand">${S.me.hand.map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
     <p class="muted center">🤫 ¡Que no te las vean!</p>
@@ -248,16 +283,27 @@ function pickGrid(kind, list, selKey) {
     const known = isKnown(c.id), mk = mark(c.id);
     const pl = S.players.find((p) => p.char === c.id);
     const pic = kind === 'suspect' ? avatar(pl ? { ...pl, mates: undefined } : c.id, photos) : kind === 'room' ? `<span class="rpic">${roomSVG(c.id)}</span>` : `<span class="e">${c.emoji}</span>`;
-    return `<button class="pk k-${kind} ${ui.sel[selKey] === c.id ? 'sel' : ''} ${known || mk === '❌' ? 'known' : mk === '❓' ? 'maybe' : mk === '✅' ? 'yes' : ''}" data-sel="${selKey}" data-v="${c.id}">${pic}${esc(c.short || c.name)}</button>`;
+    const sure = S.me?.sure?.[c.id];
+    return `<button class="pk k-${kind} ${ui.sel[selKey] === c.id ? 'sel' : ''} ${sure ? 'yes' : known || mk === '❌' ? 'known' : mk === '❓' ? 'maybe' : mk === '✅' ? 'yes' : ''}" data-sel="${selKey}" data-v="${c.id}">${pic}${esc(c.short || c.name)}</button>`;
   }).join('')}</div>`;
 }
 const roomHead = (room, title) => `<div class="room-head">${roomSVG(room)}<div class="rh-t"><h2>${title}</h2><small>${esc(CARD[room].desc || '')}</small></div></div>`;
+
+// tria de jugador (lupa, interrogatori, pista) i, si cal, de tipus de carta
+function targetPicker(attr, withKind) {
+  const others = S.players.filter((p) => !p.partnerOf && p.id !== sid() && p.handCount > 0);
+  const kind = ui.sel.kind || '';
+  return `${withKind ? `<h3>¿Qué quieres ver?</h3><div class="row kinds">${[['', '🎲 Cualquiera'], ...KINDS].map(([k, t]) => `<button class="btn ${kind === k ? '' : 'ghost'} sm" data-kind="${k}">${t}</button>`).join('')}</div>` : ''}
+    <h3>¿A quién?</h3><div class="stack">${others.map((p) => `<button class="btn ghost dir-btn" data-${attr}="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${p.handCount} cartas${S.me.priv.filter((r) => r.from === p.id && r.card).length ? ` · ya has visto ${new Set(S.me.priv.filter((r) => r.from === p.id && r.card).map((r) => r.card)).size}` : ''}</small></span></button>`).join('')}</div>`;
+}
+const endCd = (T) => (T.endsAt ? `<p class="center muted" style="margin:8px 0 0">⏱️ El turno pasa solo en <b class="cd" data-end="${T.endsAt}"></b> s</p>` : '');
 
 function gameView() {
   const s = S, T = s.turn, m = seat();
   const myTurn = T.pid === sid();
   const cur = P(T.pid);
   const room = roomOf(m.pos);
+  const G = { s: GS(), r: GR(), i: GI() };
 
   // Em toca ensenyar una carta
   if (T.step === 'refute' && T.refute.who === sid()) {
@@ -265,6 +311,14 @@ function gameView() {
     return `<div class="panel hot"><h2>🤫 ¡Tienes que enseñarle una carta a ${nm(R.by)}!</h2>
       <p>${nm(R.by)} sospecha: <b>${esc(sugText(R.sug))}</b></p><p>Tienes ${R.matches.length === 1 ? 'esta carta' : 'estas cartas'}. Elige cuál le enseñas (solo la verá en su móvil):</p>
       <div class="hand">${R.matches.map((c) => cardHTML(c, { players: s.players, photos, attrs: `data-refute="${c}" role="button"` })).join('')}</div></div>`;
+  }
+  // Interrogatori: em toca ensenyar la carta que vulgui
+  if (T.step === 'ask' && T.ask?.who === sid()) {
+    const shownTo = new Set((S.me.shown || []).filter((x) => x.to === T.ask.by).map((x) => x.card));
+    return `<div class="panel hot"><h2>🕯️ ¡${nm(T.ask.by)} te interroga!</h2>
+      <p>Tienes que enseñarle <b>una de tus cartas</b>: elige tú cuál (solo la verá en su móvil). 💡 Si ya le habías enseñado alguna, enséñale esa otra vez.</p>
+      <p class="center muted">⏱️ <b class="cd" data-end="${T.ask.endsAt}"></b> s</p>
+      <div class="hand">${S.me.hand.map((c) => cardHTML(c, { players: s.players, photos, cls: shownTo.has(c) ? 'was' : '', attrs: `data-show="${c}" role="button"`, extra: shownTo.has(c) ? '<span class="was-t">ya se la enseñaste</span>' : '' })).join('')}</div></div>`;
   }
   // Minijoc (tothom)
   if (T.step === 'mini') return miniView(T.mini);
@@ -274,68 +328,89 @@ function gameView() {
     switch (T.step) {
       case 'start': what = 'Está a punto de tirar el dado 🎲'; break;
       case 'choose': what = `Ha sacado un ${T.roll.v} y elige hacia dónde va`; break;
-      case 'suggest': what = 'Está pensando su sospecha 🤔'; break;
+      case 'suggest': what = T.free ? '💭 Sospecha libre: está pensando su sospecha' : 'Está pensando su sospecha 🤔'; break;
       case 'refute': what = `${nm(T.refute.who)} está eligiendo qué carta enseña 🤫`; break;
+      case 'ask': what = `🕯️ Interroga a ${nm(T.ask.who)}, que elige qué carta le enseña`; break;
+      case 'lupa': what = '🔍 Tiene la lupa: está eligiendo a quién espiar'; break;
+      case 'interrogate': what = '🕯️ Está eligiendo a quién interrogar'; break;
+      case 'telefono': what = '☎️ Está llamando al mayordomo…'; break;
       case 'accuse': what = '⚖️ ¡Está haciendo una ACUSACIÓN!'; break;
       case 'pickRoom': case 'pickPlayer': what = 'Está decidiendo…'; break;
       case 'end': what = 'Está acabando su turno'; break;
     }
+    const pc = S.publicCards || [];
     return `<div class="panel center"><div class="me-av">${avatar(cur, photos)}</div><h2>Turno de ${esc(cur.name)}</h2><p class="muted">${what}</p></div>
       ${m.out ? '<div class="panel">❌ Te has equivocado en la acusación: ya no puedes ganar, pero sigues enseñando cartas cuando te las pidan.</div>' : ''}
+      ${pc.length ? `<div class="panel butler-p">🎩 <b>Pista del mayordomo:</b> ${esc(CARD[pc[pc.length - 1].card].name)} no está en el sobre.<br><small class="muted">Ya está tachado en tu libreta.</small></div>` : ''}
       <p class="muted center">Mira la tele 📺 · Apunta lo que descubras en la 📒 Libreta</p>`;
   }
 
   // ---- el meu torn ----
+  const leftPistas = 2 - (T.pistaN || 0);
   if (ui.mode === 'pista') {
-    const others = s.players.filter((p) => !p.partnerOf && p.id !== sid() && p.handCount > 0);
-    return `<h2>🔍 Usar una pista</h2><p>Elige a quién quieres espiar. Verás en secreto una de sus cartas (si puede ser, una que no hayas visto).</p>
-      <div class="stack">${others.map((p) => `<button class="btn ghost dir-btn" data-pista="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${p.handCount} cartas</small></span></button>`).join('')}
-      <button class="btn ghost" data-act="cancelMode">Volver</button></div>`;
+    return `<h2>🔍 Usar una pista</h2><p>Elige qué tipo de carta quieres ver y a quién espías. Verás en secreto una de sus cartas (si puede ser, una que no hayas visto). Si no tiene ninguna de ese tipo, también te lo diré.</p>
+      ${targetPicker('pista', true)}<div class="stack" style="margin-top:12px"><button class="btn ghost" data-act="cancelMode">Volver</button></div>`;
   }
   if (T.step === 'accuse') {
     const ok = ui.sel.as && ui.sel.ai && ui.sel.ar;
     return `<div class="panel hot"><h2>⚖️ Acusación final</h2><p>Si aciertas, <b>¡ganas!</b> Si fallas, quedas eliminado. Piénsatelo bien…</p></div>
-      <h3>¿Quién?</h3>${pickGrid('suspect', SUSPECTS, 'as')}
-      <h3>¿Dónde?</h3>${pickGrid('room', ROOMS, 'ar')}
-      <h3>¿Con qué?</h3>${pickGrid('item', ITEMS, 'ai')}
+      <h3>¿Quién?</h3>${pickGrid('suspect', G.s, 'as')}
+      <h3>¿Dónde?</h3>${pickGrid('room', G.r, 'ar')}
+      <h3>¿Con qué?</h3>${pickGrid('item', G.i, 'ai')}
       <div class="stack" style="margin-top:16px"><button class="btn red" data-act="accuse" ${ok ? '' : 'disabled'}>⚖️ ¡Acuso!</button>
       <button class="btn ghost" data-act="accuseCancel">Mejor no, volver</button></div>`;
   }
 
   const extra = () => `<div class="row" style="margin-top:12px">
-      ${!T.usedPista && m.pistas > 0 ? `<button class="btn ghost" data-act="pistaMode">🔍 Usar una pista (${m.pistas})</button>` : ''}
+      ${leftPistas > 0 && m.pistas > 0 ? `<button class="btn ghost" data-act="pistaMode">🔍 Usar una pista (${m.pistas})</button>` : ''}
       ${!m.out ? '<button class="btn ghost" data-act="accuseOpen">⚖️ Acusar</button>' : ''}</div>`;
+  const sqHead = (type, txt) => { const I = SPACE_INFO[type]; return `<div class="panel center sqp t-${type}"><div class="big-emoji">${I.emoji}</div><h2>${esc(I.label)}</h2><p>${txt}</p></div>`; };
 
   switch (T.step) {
     case 'start': {
-      const passTo = room && PASSAGE_POS[m.pos] !== undefined ? roomOf(PASSAGE_POS[m.pos]) : null;
+      const pt = S.passages?.[m.pos];
+      const passTo = room && pt !== undefined ? roomOf(pt) : null;
       return `${room ? roomHead(room, `Estás ${esc(CARD[room].a)}`) : ''}<div class="panel center"><h2>🎲 ¡Te toca!</h2>
         ${m.summoned && room ? `<p>Te han llevado ${esc(toRoom(CARD[room].a))}. Puedes sospechar aquí sin tirar el dado.</p>` : ''}
         ${m.mates?.length ? '<p class="muted">👫 Jugáis en pareja: decididlo juntos, cualquiera de los dos móviles puede jugar.</p>' : ''}</div>
         <div class="stack"><button class="btn" data-act="roll">🎲 Tirar el dado</button>
         ${m.summoned && room ? `<button class="btn green" data-act="suggestHere">💭 Sospechar aquí (${esc(CARD[room].short)})</button>` : ''}
-        ${passTo ? `<button class="btn ghost" data-act="passage">🚪 Atajo secreto ${esc(toRoom(CARD[passTo].a))}</button>` : ''}</div>${extra()}`;
+        ${passTo ? `<button class="btn ghost" data-act="passage">🚪 Pasadizo secreto ${esc(toRoom(CARD[passTo].a))}</button>` : ''}</div>${extra()}`;
     }
     case 'choose':
-      return `<div class="panel center"><div class="big-emoji">🎲</div><h2>¡Has sacado un ${T.roll.v}!</h2><p class="muted">¿Hacia dónde vas?</p></div>
-        <div class="stack">${T.options.map((o, i) => { const L = spaceLabel(s.board, o.to); const r = roomOf(o.to); return `<button class="btn ${r ? 'green' : 'ghost'} dir-btn" data-choose="${i}"><span class="e">${o.dir === 'cw' ? '➡️' : '⬅️'}</span>${r ? `<span class="rpic">${roomSVG(r)}</span>` : `<span class="e">${L.emoji}</span>`}<span>${esc(L.label)}<small>${esc(L.desc || '')}</small></span></button>`; }).join('')}</div>`;
+      return `<div class="panel center"><div class="big-emoji">🎲</div><h2>¡Has sacado un ${T.roll.v}!</h2><p class="muted">¿Hacia dónde vas? Para entrar en una habitación no hace falta el número exacto.</p></div>
+        <div class="stack">${T.options.map((o, i) => { const L = spaceLabel(s.board, o.to); const r = roomOf(o.to); return `<button class="btn ${r ? 'green' : 'ghost'} dir-btn" data-choose="${i}"><span class="e">${o.dir === 'cw' ? '➡️' : '⬅️'}</span>${r ? `<span class="rpic">${roomSVG(r)}</span>` : `<span class="e">${L.emoji}</span>`}<span>${esc(L.label)}<small>${o.steps < T.roll.v ? `🚪 Entras a ${o.steps} casilla${o.steps === 1 ? '' : 's'} · ` : ''}${esc(L.desc || '')}</small></span></button>`; }).join('')}</div>`;
     case 'suggest': {
-      const ok = ui.sel.ss && ui.sel.si;
-      return `${roomHead(room, `💭 Estás ${esc(CARD[room].a)}`)}<p class="muted">Haz tu sospecha: los demás te tendrán que enseñar una carta si tienen alguna.</p>
-        <h3>¿Quién lo ha hecho?</h3>${pickGrid('suspect', SUSPECTS, 'ss')}
-        <h3>¿Con qué?</h3>${pickGrid('item', ITEMS, 'si')}
-        <div class="stack" style="margin-top:16px"><button class="btn green" data-act="suggest" ${ok ? '' : 'disabled'}>💭 ${ok ? `Sospecho de ${esc(CARD[ui.sel.ss].short)} ${esc(CARD[ui.sel.si].amb)}` : 'Elige quién y con qué'}</button>
+      const free = !!T.free;
+      const ok = ui.sel.ss && ui.sel.si && (!free || ui.sel.sr);
+      return `${free ? sqHead('sospecha', 'Puedes sospechar de <b>cualquier habitación</b> sin moverte.') : roomHead(room, `💭 Estás ${esc(CARD[room].a)}`)}<p class="muted">Haz tu sospecha: los demás te tendrán que enseñar una carta si tienen alguna.</p>
+        <h3>¿Quién lo ha hecho?</h3>${pickGrid('suspect', G.s, 'ss')}
+        ${free ? `<h3>¿Dónde?</h3>${pickGrid('room', G.r, 'sr')}` : ''}
+        <h3>¿Con qué?</h3>${pickGrid('item', G.i, 'si')}
+        <div class="stack" style="margin-top:16px"><button class="btn green" data-act="suggest" ${ok ? '' : 'disabled'}>💭 ${ok ? `Sospecho de ${esc(CARD[ui.sel.ss].short)}${free ? ` ${esc(CARD[ui.sel.sr].a)}` : ''} ${esc(CARD[ui.sel.si].amb)}` : free ? 'Elige quién, dónde y con qué' : 'Elige quién y con qué'}</button>
         <button class="btn ghost sm" data-act="skipSuggest" style="align-self:center">Esta vez no sospecho</button></div>`;
     }
     case 'refute':
       return `<div class="panel center"><h2>⏳ Esperando…</h2><p>${nm(T.refute.who)} está eligiendo qué carta te enseña 🤫</p></div>`;
+    case 'ask':
+      return `<div class="panel center"><h2>🕯️ Interrogatorio</h2><p>${nm(T.ask.who)} está eligiendo qué carta te enseña 🤫</p><p class="muted">⏱️ <b class="cd" data-end="${T.ask.endsAt}"></b> s</p></div>`;
+    case 'lupa':
+      return `${sqHead('lupa', 'Elige qué tipo de carta quieres ver y a quién espías.')}${targetPicker('lupa', true)}`;
+    case 'interrogate':
+      return `${sqHead('interrogatorio', 'Elige a quién interrogas: te tendrá que enseñar una carta (la que él quiera).')}${targetPicker('ask', false)}`;
+    case 'telefono': {
+      const c = ui.sel.tel;
+      return `${sqHead('telefono', 'Elige una carta y el mayordomo te dirá, <b>solo a ti</b>, si está en el sobre.')}
+        <h3>¿Quién?</h3>${pickGrid('suspect', G.s, 'tel')}<h3>¿Dónde?</h3>${pickGrid('room', G.r, 'tel')}<h3>¿Con qué?</h3>${pickGrid('item', G.i, 'tel')}
+        <div class="stack" style="margin-top:14px"><button class="btn green" data-act="telefono" ${c ? '' : 'disabled'}>☎️ ${c ? `¿Está ${esc(CARD[c].short)} en el sobre?` : 'Elige una carta'}</button></div>`;
+    }
     case 'pickRoom':
-      return `<h2>🚗 ¿A qué habitación quieres ir?</h2>${pickGrid('room', ROOMS, 'pr')}<div style="margin-top:14px"><button class="btn green" data-act="pickRoom" ${ui.sel.pr ? '' : 'disabled'}>Ir allí</button></div>`;
+      return `<h2>🗝️ ¿A qué habitación quieres ir?</h2><p class="muted">Allí harás una sospecha.</p>${pickGrid('room', G.r, 'pr')}<div style="margin-top:14px"><button class="btn green" data-act="pickRoom" ${ui.sel.pr ? '' : 'disabled'}>Ir allí</button></div>`;
     case 'pickPlayer':
       return `<h2>🔀 ¿Con quién te cambias de sitio?</h2><div class="stack">${s.players.filter((p) => !p.partnerOf && p.id !== sid()).map((p) => `<button class="btn ghost dir-btn" data-swap="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${esc(spaceLabel(s.board, p.pos).label)}</small></span></button>`).join('')}</div>`;
     case 'end':
-      return `<div class="panel center"><h2>✅ ¿Nada más?</h2><p class="muted">Puedes usar una pista, acusar o pasar el turno.</p></div>
-        <div class="stack"><button class="btn green" data-act="endTurn">👉 Acabar mi turno</button></div>${extra()}`;
+      return `<div class="panel center"><h2>✅ ¿Nada más?</h2><p class="muted">Puedes usar ${leftPistas < 2 ? 'otra' : 'una'} pista, acusar o pasar el turno.</p></div>
+        <div class="stack"><button class="btn green" data-act="endTurn">👉 Acabar mi turno</button></div>${extra()}${endCd(T)}`;
   }
   return '';
 }
@@ -345,7 +420,7 @@ function miniView(M) {
   const mine = S.me.miniAnswer;
   if (M.kind === 'vote') {
     return `<div class="panel"><h3 style="margin-top:0">🗳️ Votación familiar</h3><h2>${esc(M.q)}</h2>${end}</div>
-      <div class="pick">${SUSPECTS.map((c) => { const pl = S.players.find((p) => p.char === c.id); return `<button class="pk ${mine === c.id ? 'sel' : ''}" data-vote="${c.id}">${avatar(pl ? { ...pl, mates: undefined } : c.id, photos)}${esc(c.short)}</button>`; }).join('')}</div>
+      <div class="pick">${voteOpts(S).map((c) => `<button class="pk ${mine === c.id ? 'sel' : ''}" data-vote="${c.id}">${avatar(c.av, photos)}${esc(c.name)}</button>`).join('')}</div>
       <p class="muted center">${mine ? '✅ Voto enviado (lo puedes cambiar)' : 'Toca a quien elijas'}</p>`;
   }
   if (M.kind === 'trivia') {
@@ -370,30 +445,42 @@ function miniView(M) {
 function notesView() {
   const sec = (title, list) => {
     const left = list.filter((c) => !isKnown(c.id) && mark(c.id) !== '❌').length;
-    return `<div class="sec-h"><h3>${title}</h3><span>${left} posible${left === 1 ? '' : 's'}</span></div>${list.map((c) => {
-      const inHand = S.me.hand.includes(c.id), seenFrom = S.me.seen[c.id];
-      const known = inHand || seenFrom;
+    const sureOne = list.find((c) => S.me.sure?.[c.id]);
+    return `<div class="sec-h"><h3>${title}</h3><span>${sureOne ? '✅ ¡resuelto!' : left === 1 ? '¡solo queda 1!' : `${left} posibles`}</span></div>${list.map((c) => {
+      const inHand = S.me.hand.includes(c.id), seenFrom = S.me.seen[c.id], pub = isPublic(c.id), sure = S.me.sure?.[c.id];
+      const known = inHand || seenFrom || pub;
       const mk = mark(c.id);
-      return `<div class="note ${known || mk === '❌' ? 'known' : ''}">${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
-        ${known ? `<div class="s">${inHand ? (seat()?.mates?.length ? '🃏 La tenéis vosotros' : '🃏 La tienes tú') : `👁️ Te la ha enseñado ${nm(seenFrom)}`}</div>` : ''}</div>
-        ${known ? '<span class="tagm">✗ descartada</span>' : `<button class="mk" data-mark="${c.id}">${mk || '·'}</button>`}</div>`;
+      const why = inHand ? (seat()?.mates?.length ? '🃏 La tenéis vosotros' : '🃏 La tienes tú') : seenFrom === 'tel' ? '☎️ El mayordomo: no está en el sobre' : seenFrom ? `👁️ La tiene ${nm(seenFrom)}` : pub ? '🎩 Descartada por el mayordomo' : '';
+      return `<div class="note ${sure ? 'sure' : known || mk === '❌' ? 'known' : ''}">${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
+        ${sure ? '<div class="s">☎️ ¡Está en el sobre!</div>' : known ? `<div class="s">${why}</div>` : ''}</div>
+        ${sure ? '<span class="tagm ok">✅ en el sobre</span>' : known ? '<span class="tagm">✗ descartada</span>' : `<button class="mk" data-mark="${c.id}">${mk || '·'}</button>`}</div>`;
     }).join('')}`;
   };
   return `<h2>📒 Mi libreta de detective</h2><p class="muted">Lo que sabes seguro se tacha solo. Toca el botón para apuntar: ❌ descartado · ❓ dudoso · ✅ ¡creo que es!</p>
-    ${sec('¿Quién?', SUSPECTS)}${sec('¿Dónde?', ROOMS)}${sec('¿Con qué?', ITEMS)}`;
+    ${sec('¿Quién?', GS())}${sec('¿Dónde?', GR())}${sec('¿Con qué?', GI())}`;
 }
 
+const KL = { suspect: 'sospechosos', room: 'lugares', item: 'objetos' };
+function privLine(r) {
+  if (r.why === 'nokind') return `🙅 <b>${nm(r.from)}</b> no tiene ninguna carta de ${KL[r.kind] || '?'}`;
+  if (r.why === 'telefono') return `☎️ ${CARD[r.card].emoji} <b>${esc(CARD[r.card].name)}</b> — ${r.inEnv ? '<b style="color:#6fe0a5">¡está en el sobre!</b>' : 'no está en el sobre'}`;
+  if (!r.card || !CARD[r.card]) return '';
+  const how = { pista: '🔍', lupa: '🔍', interrogatorio: '🕯️', coco: '🐩', imac: '📸', xafarderia: '🤫' }[r.why] || '👁️';
+  return `${how} ${CARD[r.card].emoji} <b>${esc(CARD[r.card].name)}</b> — la tiene ${nm(r.from)}`;
+}
 function historyView() {
   const H = S.history.slice().reverse();
   const spied = S.me.priv.filter((r) => r.why !== 'refute');
-  const spiedHTML = spied.length ? `<h3>🔍 Cosas que has espiado</h3>${spied.slice().reverse().map((r) => `<div class="hist">${CARD[r.card].emoji} <b>${esc(CARD[r.card].name)}</b> — la tiene ${nm(r.from)}</div>`).join('')}` : '';
-  if (!H.length) return `<h2>📜 Historial</h2><p class="muted">Todavía no ha habido ninguna sospecha.</p>${spiedHTML}`;
+  const pc = S.publicCards || [];
+  const spiedHTML = spied.length ? `<h3>🔍 Cosas que has descubierto</h3>${spied.slice().reverse().map((r) => `<div class="hist">${privLine(r)}</div>`).join('')}` : '';
+  const butHTML = pc.length ? `<h3>🎩 Pistas del mayordomo (para todos)</h3><div class="hist">${pc.map((x) => `${CARD[x.card].emoji} ${esc(CARD[x.card].name)}`).join(' · ')}<div class="r">No están en el sobre.</div></div>` : '';
+  if (!H.length) return `<h2>📜 Historial</h2><p class="muted">Todavía no ha habido ninguna sospecha.</p>${butHTML}${spiedHTML}`;
   return `<h2>📜 Historial de sospechas</h2><p class="muted">Fíjate en quién enseña cartas y quién no: ¡da muchas pistas!</p>${H.map((h) => {
     const mineReveal = h.by === sid() && h.shownBy ? S.me.priv.find((r) => r.why === 'refute' && r.from === h.shownBy && [h.suspect, h.item, h.room].includes(r.card)) : null;
     return `<div class="hist"><b>${nm(h.by)}</b> sospechó: ${esc(CARD[h.suspect].short)} · ${CARD[h.room].emoji} ${esc(CARD[h.room].short)} · ${CARD[h.item].emoji} ${esc(CARD[h.item].short)}
       <div class="r">${h.passed.length ? `No tenían ninguna: ${h.passed.map(nm).join(', ')}. ` : ''}${h.shownBy ? `🤫 <b>${nm(h.shownBy)}</b> enseñó una carta.` : '😱 ¡Nadie enseñó nada!'}
       ${mineReveal ? `<span class="mine">Te ha enseñado: ${esc(CARD[mineReveal.card].name)}</span>` : ''}</div></div>`;
-  }).join('')}${spiedHTML}`;
+  }).join('')}${butHTML}${spiedHTML}`;
 }
 
 function overView() {
@@ -417,8 +504,10 @@ function renderModal() {
       <div class="cards-row">${[sol.suspect, sol.room, sol.item].map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
       <p class="muted">¡No digas nada! Sigues jugando para enseñar cartas cuando te las pidan.</p>`;
   } else {
-    const why = { refute: `${nm(r.from)} te enseña en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, imac: `📸 Has descubierto que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
-    h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ya lo he apuntado en tu libreta 📒</p>`;
+    const why = { refute: `${nm(r.from)} te enseña en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, lupa: `🔍 Con la lupa ves que ${nm(r.from)} tiene…`, interrogatorio: `🕯️ ${nm(r.from)} te enseña…`, coco: `🐩 Coco te chiva que ${nm(r.from)} tiene…`, imac: `📸 Has descubierto que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
+    if (r.why === 'nokind') h = `<div class="big-emoji">🙅</div><h2>${nm(r.from)} no tiene ninguna carta de ${KL[r.kind] || '?'}</h2><p class="muted">¡Eso también es una pista! Lo tienes en el historial 📜</p>`;
+    else if (r.why === 'telefono') h = `<h2>☎️ El mayordomo te dice al oído…</h2>${cardHTML(r.card, { players: S.players, photos })}<h2 style="color:${r.inEnv ? '#6fe0a5' : '#ff8a7e'}">${r.inEnv ? '✅ ¡Está en el sobre!' : '❌ No está en el sobre'}</h2><p class="muted">Ya lo he apuntado en tu libreta 📒 ¡No digas nada!</p>`;
+    else h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ya lo he apuntado en tu libreta 📒</p>`;
   }
   const box = $('#modalBox');
   const html = h + '<button class="btn" id="ackBtn">Entendido</button>';
@@ -456,7 +545,11 @@ function bind() {
   $$('[data-sel]').forEach((b) => (b.onclick = () => { ui.sel[b.dataset.sel] = b.dataset.v; lastKey = ''; render(S); }));
   $$('[data-choose]').forEach((b) => (b.onclick = () => act('choose', { i: Number(b.dataset.choose) })));
   $$('[data-refute]').forEach((b) => (b.onclick = () => act('refute', { card: b.dataset.refute })));
-  $$('[data-pista]').forEach((b) => (b.onclick = () => { act('pista', { target: b.dataset.pista }); ui.mode = null; }));
+  $$('[data-pista]').forEach((b) => (b.onclick = () => { act('pista', { target: b.dataset.pista, kind: ui.sel.kind || undefined }); ui.mode = null; delete ui.sel.kind; lastKey = ''; render(S); }));
+  $$('[data-lupa]').forEach((b) => (b.onclick = () => act('lupa', { target: b.dataset.lupa, kind: ui.sel.kind || undefined })));
+  $$('[data-ask]').forEach((b) => (b.onclick = () => act('interrogate', { target: b.dataset.ask })));
+  $$('[data-show]').forEach((b) => (b.onclick = () => { vib(30); act('showCard', { card: b.dataset.show }); }));
+  $$('[data-kind]').forEach((b) => (b.onclick = () => { ui.sel.kind = b.dataset.kind; lastKey = ''; render(S); }));
   $$('[data-swap]').forEach((b) => (b.onclick = () => act('pickPlayer', { target: b.dataset.swap })));
   $$('[data-vote]').forEach((b) => (b.onclick = () => { act('vote', { v: b.dataset.vote }); vib(30); }));
   $$('[data-trivia]').forEach((b) => (b.onclick = () => { act('trivia', { i: Number(b.dataset.trivia) }); vib(30); }));
@@ -483,9 +576,10 @@ function bind() {
       case 'guest': ui.guest = true; lastKey = ''; render(S); return setTimeout(() => $('#gname')?.focus(), 50);
       case 'joinGuest': { const n = ($('#gname')?.value || '').trim(); if (!n) return toast('Escribe tu nombre'); return act('joinGuest', { name: n }); }
       case 'leave': ui.chosen = null; return act('leave');
-      case 'pistaMode': ui.mode = 'pista'; lastKey = ''; return render(S);
+      case 'pistaMode': ui.mode = 'pista'; delete ui.sel.kind; lastKey = ''; render(S); return window.scrollTo(0, 0);
       case 'cancelMode': ui.mode = null; lastKey = ''; return render(S);
-      case 'suggest': return act('suggest', { suspect: ui.sel.ss, item: ui.sel.si });
+      case 'suggest': return act('suggest', { suspect: ui.sel.ss, item: ui.sel.si, room: S.turn?.free ? ui.sel.sr : undefined });
+      case 'telefono': return act('telefono', { card: ui.sel.tel });
       case 'accuse':
         if (!confirm(`¿Seguro? Acusas ${('a ' + CARD[ui.sel.as].art).replace(/^a el /, 'al ')}, ${CARD[ui.sel.ar].a}, ${CARD[ui.sel.ai].amb}`)) return;
         return act('accuse', { suspect: ui.sel.as, item: ui.sel.ai, room: ui.sel.ar });

@@ -1,0 +1,178 @@
+/* ======== Misterio: explicació curta, caselles noves, pistes del majordom ======== */
+/* (lleuger per a Smart TV: només s'animen transform i opacity) */
+
+/* ---------- Explicació curta (tv-explain.js) ---------- */
+.howto-tv.xpbox { display: block; padding: 0; z-index: 40; text-align: left; animation: none; }
+.xp { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1rem; padding: 1.6rem 3rem 4.6rem; }
+.xp-head { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+.xp-kick { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60rem; text-transform: uppercase; letter-spacing: .18em; color: var(--muted); font-weight: 600; font-size: 1.05rem; }
+.xp-head h1 { font-size: 3.4rem; margin: .2rem 0 0; }
+.xp-btns .btn { white-space: nowrap; }
+.xp-btns { display: flex; align-items: center; gap: 1rem; }
+.xp-cd { font-size: 1.3rem; color: var(--gold2); font-weight: 600; min-width: 12rem; text-align: right; }
+#xpGo.pulse { animation: pulse 1.3s infinite; }
+.xp-body { display: grid; grid-template-columns: 1fr 26rem; gap: 2rem; min-height: 0; }
+.xp-stage { position: relative; border-radius: 2rem; background: radial-gradient(ellipse at 50% 0%, #2b3480 0%, #141a44 75%); border: 1px solid #ffffff22; overflow: hidden; display: grid; place-items: center; min-height: 0; }
+.xp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; justify-content: center; min-height: 0; overflow: hidden; }
+.xp-list li { display: flex; align-items: center; gap: .9rem; padding: .35rem .9rem; border-radius: 1rem; background: #ffffff0a; border: 2px solid transparent; opacity: .55; transition: opacity .4s, background .4s; }
+.xp-list li .e { font-size: 1.7rem; width: 2.4rem; text-align: center; position: relative; }
+.xp-list li b { display: block; font-size: 1.2rem; }
+.xp-list li small { color: var(--muted); font-size: .9rem; }
+.xp-list li.past { opacity: .8; }
+.xp-list li.past .e::after { content: '✓'; position: absolute; right: -.4rem; bottom: -.3rem; font-size: 1rem; color: var(--green); font-weight: 700; }
+.xp-list li.on { opacity: 1; background: #f5c45122; border-color: var(--gold); }
+.xp-foot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.2rem; background: #0b0e28cc; border: 2px solid #ffffff22; border-radius: 1.6rem; padding: .8rem 1.4rem; min-height: 6rem; }
+.xp-mic { width: 4.2rem; height: 4.2rem; border-radius: 50%; display: grid; place-items: center; font-size: 2.4rem; background: radial-gradient(circle at 35% 30%, #4a4a5a, #15151d); box-shadow: 0 0 0 .25rem #ffffff33; }
+.xp-foot p { margin: 0; font-size: 1.7rem; line-height: 1.3; }
+.xp-foot p.in { animation: fadein .5s; }
+.xp-phone { font-size: 1.15rem; color: #d8d6ef; max-width: 22rem; text-align: right; }
+.xs { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; text-align: center; }
+.xs .card.mini { width: 8.4rem; font-size: 1rem; border-radius: .9rem; padding: .45rem; }
+.xb-back { width: 8.4rem; aspect-ratio: 5 / 7; border-radius: .9rem; background: repeating-linear-gradient(45deg, #6b2333, #6b2333 .7rem, #7d2b3d .7rem, #7d2b3d 1.4rem); border: .3rem solid #f5c451; display: grid; place-items: center; color: #ffdf8a; font-size: 3rem; font-weight: 700; box-shadow: 0 .6rem 1.4rem #0007; }
+.xb-back small { display: block; font-size: 1rem; margin-top: -2rem; }
+.xb-hat { font-size: 11rem; line-height: 1; animation: xbhat 2.4s ease-in-out infinite; }
+.xb-hat.sm { font-size: 6rem; }
+@keyframes xbhat { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-1rem) rotate(4deg); } }
+.xb-bow { font-family: 'Playfair Display', serif; font-size: 3.4rem; color: var(--gold2); animation: pop .8s .3s backwards; }
+.xs-env .xb-cards { display: flex; gap: 1.4rem; }
+.xs-env .xb-back { animation: xbdrop 1.4s cubic-bezier(.5, -0.2, .4, 1.2) backwards; }
+.xs-env .c2 { animation-delay: .5s; } .xs-env .c3 { animation-delay: 1s; }
+@keyframes xbdrop { 0% { transform: translateY(-14rem) rotate(-12deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.xb-env { width: 30rem; height: 9rem; border-radius: 1rem; background: linear-gradient(170deg, #c98f4d, #a26b33); display: grid; place-items: center; color: #5a3410; font-size: 1.6rem; letter-spacing: .2em; box-shadow: 0 1rem 2rem #0007; margin-top: -4rem; position: relative; z-index: 1; animation: pop .6s 1.6s backwards; }
+.xb-env.open { width: 14rem; height: 10rem; margin: 0; font-size: 5rem; letter-spacing: 0; animation: xbshake 1.6s ease-in-out; }
+@keyframes xbshake { 0%, 60%, 100% { transform: none; } 70% { transform: rotate(-6deg); } 80% { transform: rotate(6deg); } 90% { transform: rotate(-3deg); } }
+.xb-phone { background: #11152f; border: .35rem solid #555a7a; border-radius: 1.8rem; padding: 1rem 1.2rem 1.4rem; box-shadow: 0 1rem 2.6rem #0008; }
+.xb-ph-t { font-size: 1.2rem; color: var(--muted); margin-bottom: .6rem; }
+.xb-ph-c { display: flex; gap: .8rem; }
+.xb-hc { position: relative; animation: pop .5s backwards; }
+.xb-hc:nth-child(2) { animation-delay: .3s; } .xb-hc:nth-child(3) { animation-delay: .6s; }
+.xb-hc i, .xb-flip i.x { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 6rem; font-weight: 700; color: #e2463f; text-shadow: 0 .2rem .6rem #000a; opacity: 0; animation: xbx .4s forwards; animation-delay: 1.6s; }
+.xb-hc:nth-child(2) i { animation-delay: 2s; } .xb-hc:nth-child(3) i { animation-delay: 2.4s; }
+@keyframes xbx { from { opacity: 0; transform: scale(2); } to { opacity: .9; transform: none; } }
+.xb-note, .xb-tag { font-size: 2rem; line-height: 1.3; }
+.xb-tag small { font-size: 1.3rem; color: var(--muted); }
+.xb-die { font-size: 7rem; line-height: 1; animation: xbroll 1s ease-out; }
+@keyframes xbroll { 0% { transform: rotate(-540deg) scale(.4); } 100% { transform: none; } }
+.xb-strip { position: relative; display: flex; gap: .6rem; }
+.xb-strip .q { width: 7rem; height: 7rem; border-radius: 1rem; display: grid; place-items: center; font-size: 3rem; background: #ffffff14; border: 1px solid #ffffff22; }
+.xb-strip .q.room { background: linear-gradient(160deg, #fff6e2, #efdcb4); border: .25rem solid #c99a4a; color: #3b2b17; font-size: 2.4rem; line-height: 1; }
+.xb-strip .q.room small { display: block; font-size: 1rem; font-weight: 700; }
+.xb-pawn { position: absolute; left: 1.5rem; top: 1.4rem; animation: xbwalk 3.6s ease-in-out 1s both; }
+.xb-pawn .av { width: 4rem; height: 4rem; }
+@keyframes xbwalk { 0% { transform: translateX(0); } 20% { transform: translateX(7.6rem); } 40% { transform: translateX(15.2rem); } 60%, 100% { transform: translateX(22.8rem); } }
+.xb-say { display: flex; align-items: center; gap: 1rem; }
+.xb-say .av { width: 6rem; height: 6rem; }
+.xb-bub { background: #fffaf0; color: #2b2233; border-radius: 1.4rem; padding: .9rem 1.4rem; font-size: 1.8rem; max-width: 40rem; animation: pop .6s backwards; }
+.xb-trio { display: flex; gap: 1rem; }
+.xb-trio .card { animation: pop .5s backwards; }
+.xb-trio .card:nth-child(1) { animation-delay: .8s; } .xb-trio .card:nth-child(2) { animation-delay: 1.1s; } .xb-trio .card:nth-child(3) { animation-delay: 1.4s; }
+.xb-show { display: flex; align-items: center; gap: 1.4rem; font-size: 1.6rem; color: var(--gold2); }
+.xb-show .av { width: 5rem; height: 5rem; }
+.xb-fly { animation: xbfly 2.2s ease-in-out 2.2s both; }
+.xb-fly .card.mini { width: 6rem; font-size: .75rem; }
+@keyframes xbfly { 0% { transform: translateX(-6rem) scale(.5); opacity: 0; } 30% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+.xs-sq { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 2rem; width: 100%; }
+.xb-sq { border-radius: 1.2rem; padding: 1rem .6rem; display: flex; flex-direction: column; align-items: center; gap: .3rem; text-align: center; animation: pop .5s backwards; animation-delay: calc(var(--i) * .35s); }
+.xb-sq span { font-size: 3.4rem; line-height: 1.1; }
+.xb-sq b { font-size: 1.4rem; }
+.xb-sq small { font-size: 1rem; color: #e8e6f8; line-height: 1.2; }
+.xs-clue { flex-direction: row; gap: 3rem; }
+.xb-flip { position: relative; width: 8.4rem; aspect-ratio: 5 / 7; }
+.xb-flip > div { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .8s; }
+.xb-flip .f > div { width: 100%; }
+.xb-flip .b { transform: rotateY(180deg); }
+.xs-clue.go .xb-flip .f { animation: xbflipa .8s .8s forwards; }
+.xs-clue.go .xb-flip .b { animation: xbflipb .8s .8s forwards; }
+@keyframes xbflipa { to { transform: rotateY(-180deg); } }
+@keyframes xbflipb { to { transform: rotateY(0); } }
+.xs-clue .xb-tag { text-align: left; max-width: 30rem; }
+.xb-out { display: flex; gap: 1rem; }
+.xb-out > div { animation: xbdrop 1s backwards; animation-delay: calc(1.4s + var(--i) * .4s); }
+.xb-res { display: flex; gap: 2rem; font-size: 1.7rem; font-weight: 600; }
+.xb-res span { padding: .5rem 1.2rem; border-radius: 1rem; animation: pop .5s 3s backwards; }
+.xb-res .ok { background: #3fbf7f; color: #05301b; }
+.xb-res .ko { background: #e2463f55; animation-delay: 3.6s; }
+
+/* ---------- Caselles del tauler (cada tipus amb el seu color) ---------- */
+.sp, .xb-sq, .sq-t { --sc: #7c8a96; }
+.t-suerte { --sc: #c2407c; } .t-lupa { --sc: #3d8bfd; } .t-interrogatorio { --sc: #d9822b; } .t-mayordomo { --sc: #8d6e3f; }
+.t-coco, .t-pista { --sc: #8a6a52; } .t-sospecha { --sc: #7b5ea7; } .t-atajo { --sc: #2a9d8f; } .t-trampa { --sc: #b23a32; }
+.t-telefono { --sc: #3aa35a; } .t-pregunta { --sc: #4f6bd8; } .t-trivia { --sc: #1f9ea8; } .t-reflejos { --sc: #e5a12b; } .t-numero { --sc: #9a6bd0; }
+.board .sp:not(.room), .xb-sq { background: linear-gradient(160deg, color-mix(in srgb, var(--sc) 62%, #10142e), color-mix(in srgb, var(--sc) 22%, #10142e)); border: 2px solid color-mix(in srgb, var(--sc) 80%, #fff 0%); }
+.board .sp:not(.room) .e { font-size: 2.3rem; filter: drop-shadow(0 .15rem .25rem #0008); }
+.board .sp:not(.room) .l { color: #fff; font-size: .9rem; line-height: 1.05; text-shadow: 0 1px 2px #000a; padding: 0 .15rem; }
+.board.b-rapida .sp:not(.room) .e { font-size: 2.9rem; }
+.board.b-rapida .sp:not(.room) .l { font-size: 1.05rem; }
+.board.b-rapida .sp.room .l { font-size: 1.25rem; }
+.board .sp.t-mayordomo::before, .board .sp.t-telefono::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, #ffffff30, transparent 60%); }
+.board .sp.t-trampa { background-image: repeating-linear-gradient(-45deg, #0000 0 .6rem, #0003 .6rem 1.2rem), linear-gradient(160deg, color-mix(in srgb, var(--sc) 62%, #10142e), color-mix(in srgb, var(--sc) 22%, #10142e)); }
+.board .sp.room.off { opacity: .55; }
+.board .sp .pass2 { position: absolute; left: .25rem; bottom: .2rem; z-index: 2; font-size: .85rem; background: #000b; color: #ffdf8a; border-radius: .4rem; padding: .05rem .3rem; font-weight: 600; }
+/* opció de moviment: entrar en una estància abans d'acabar */
+.sp.opt.optroom::after { content: attr(data-dir) ' 🚪'; }
+
+/* ---------- Lateral: pistes del majordom ---------- */
+.butlerbox { margin: -.2rem 0 .8rem; padding: .5rem .7rem; border-radius: 1rem; background: #2a2016; border: 1px solid #8d6e3f88; }
+.butlerbox .bt { font-size: 1rem; color: #ffdf8a; font-weight: 600; margin-bottom: .35rem; }
+.butlerbox .bc { display: flex; flex-wrap: wrap; gap: .3rem; }
+.butlerbox .bc span { font-size: .95rem; padding: .1rem .5rem; border-radius: .6rem; background: #ffffff14; text-decoration: line-through; text-decoration-color: #e2463f; text-decoration-thickness: 2px; }
+.butlerbox .bc span.new { background: #f5c45144; animation: pop .5s; }
+.butlerbox .bn { font-size: .9rem; color: var(--muted); }
+
+/* ---------- Escenari: passos nous ---------- */
+.stage .sqbig { font-size: 7rem; line-height: 1; margin-bottom: .6rem; animation: pop .6s; }
+.stage .sqlab { display: inline-block; padding: .3rem 1rem; border-radius: 1rem; background: var(--sc); font-weight: 700; font-size: 1.4rem; letter-spacing: .05em; margin-bottom: .8rem; }
+.stage .tlim { font-size: 1.3rem; color: var(--muted); margin-top: .8rem; }
+.stage .tlim b { color: var(--gold2); }
+.stage .rewards { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-top: .8rem; }
+.stage .rewards span { display: inline-flex; align-items: center; gap: .4rem; background: #3fbf7f33; border-radius: 2rem; padding: .25rem .8rem .25rem .3rem; font-size: 1.25rem; }
+.stage .rewards .av { width: 2.2rem; height: 2.2rem; }
+
+/* ---------- Escenes noves ---------- */
+.sc .bt-hat { font-size: 9rem; line-height: 1; animation: xbhat 2.4s ease-in-out infinite; }
+.sc .bt-cards { display: flex; gap: 1.4rem; margin: 1rem 0; }
+.sc .bt-cards .card { width: 11rem; font-size: 1.2rem; position: relative; animation: flipin .8s backwards; }
+.sc .bt-cards .card:nth-child(2) { animation-delay: .4s; }
+.sc .bt-cards .card::after { content: '✗'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 6rem; color: #e2463fcc; font-weight: 700; text-shadow: 0 .2rem .5rem #0008; animation: xbx .5s 1.6s backwards; padding-top: 2rem; }
+.sc .bt-note { font-size: 1.5rem; color: var(--muted); }
+.sc .sq-big { font-size: 10rem; line-height: 1; animation: pop .6s; }
+.sc .sq-desc { font-size: 2rem; max-width: 50rem; color: #e8e6f8; }
+
+/* ---------- Sala: partida ràpida / completa ---------- */
+.cases .lens { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.case.len { display: flex; align-items: center; gap: .8rem; text-align: left; padding: .5rem .9rem; }
+.case.len .e { margin: 0; font-size: 2rem; }
+.case.len b { display: block; font-size: 1.15rem; }
+.case.len small { display: block; font-weight: 500; color: var(--muted); font-size: .85rem; }
+.case.len.on small { color: #f3e7c4; }
+.plan .pr.off text { opacity: .3; }
+.sc .sc-kick .av.sm { width: 3.4rem; height: 3.4rem; vertical-align: middle; margin-right: .6rem; box-shadow: 0 0 0 .2rem var(--c); }
+
+/* ---------- Tutorial llarg: caselles noves i pistes del majordom ---------- */
+.howto-tv.tut .sq[class*=" t-"] { background: linear-gradient(160deg, color-mix(in srgb, var(--sc) 62%, #10142e), color-mix(in srgb, var(--sc) 22%, #10142e)); border: 2px solid var(--sc); }
+.howto-tv.tut .s8 { gap: 1.6rem; }
+.howto-tv.tut .s8-sq { display: grid; grid-template-columns: repeat(7, 10.4rem); gap: .9rem; justify-content: center; }
+.howto-tv.tut .s8-sq .sq.big { width: 10.4rem; height: 9.6rem; }
+.howto-tv.tut .s8-sq .sq.big .e { font-size: 3.2rem; } .howto-tv.tut .s8-sq .sq.big .l { font-size: 1.25rem; } .howto-tv.tut .s8-sq .sq.big small { font-size: .85rem; }
+.howto-tv.tut .s8b { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; }
+.howto-tv.tut .s8b-top { display: flex; align-items: center; gap: 2.4rem; }
+.howto-tv.tut .s8b-hat { font-size: 8rem; animation: xbhat 2.4s ease-in-out infinite; }
+.howto-tv.tut .s8b-card { position: relative; width: 9rem; height: 12.6rem; perspective: 60rem; }
+.howto-tv.tut .s8b-card > div { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .8s; }
+.howto-tv.tut .s8b-card .tback, .howto-tv.tut .s8b-card .card { width: 100%; height: 100%; }
+.howto-tv.tut .s8b-card .f-f { transform: rotateY(180deg); }
+.howto-tv.tut .s8b-card.on .f-b { transform: rotateY(-180deg); }
+.howto-tv.tut .s8b-card.on .f-f { transform: none; }
+.howto-tv.tut .s8b-say { font-size: 2.4rem; max-width: 34rem; text-align: left; opacity: 0; transition: opacity .6s; }
+.howto-tv.tut .s8b-say.on { opacity: 1; }
+.howto-tv.tut .s8b-phones { display: flex; gap: 2rem; }
+
+/* ---------- Pausa: treure jugadors ---------- */
+.kickbox { margin-top: 2rem; max-width: 80rem; }
+.kickbox .kb-t { font-size: 1.3rem; color: var(--muted); margin-bottom: .8rem; }
+.kickbox .kb-l { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+.kickbox .kb-p { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .8rem .3rem .3rem; border-radius: 2rem; border: 1px solid var(--line); background: #ffffff10; color: var(--text); font: 600 1.1rem 'Fredoka'; cursor: pointer; }
+.kickbox .kb-p .av { width: 2.4rem; height: 2.4rem; }
+.kickbox .kb-p b { color: #ff8a7e; }
+.kickbox .kb-p:hover { background: #e2463f33; }
+.slot { position: relative; }

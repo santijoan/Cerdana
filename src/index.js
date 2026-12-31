@@ -42,7 +42,7 @@ async function serveStatic(env, req, path) {
   const obj = await env.FILES.get(key, range ? { range: req.headers } : undefined);
   if (!obj) return new Response('No encontrado', { status: 404 });
   const ext = key.split('.').pop();
-  const long = /^(audio|shared\/fonts)\//.test(key);
+  const long = /^(audio|emoji|vendor|shared\/fonts)\//.test(key);
   const headers = { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache', etag: obj.httpEtag, 'accept-ranges': 'bytes' };
   // peticions parcials (Safari/iPad les necessita per reproduir àudio)
   if (range && obj.range && obj.body) {
@@ -217,7 +217,7 @@ export class GameRoom extends DurableObject {
         return;
       }
       this.refreshConnected();
-      if (msg.a === 'leave' && att.role === 'tv') await this.ctx.storage.delete('photo:' + msg.pid);
+      if ((msg.a === 'leave' || msg.a === 'kick') && att.role === 'tv') await this.ctx.storage.delete('photo:' + msg.pid);
       if (msg.a === 'start' || msg.a === 'restart') { // esborra els dibuixos de partides anteriors
         const old = [...(await this.ctx.storage.list({ prefix: 'draw:' })).keys()].filter((k) => !k.startsWith('draw:' + (this.st.games || 0) + ':') || msg.a === 'restart');
         for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));

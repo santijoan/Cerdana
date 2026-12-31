@@ -114,16 +114,22 @@ function drawN(G, team, n, why, by = null) {
   return got;
 }
 
-// l'equip actual tira la carta (ja validada)
-function playCard(st, now, card, color, auto = false) {
+// l'equip actual tira una o més cartes del mateix número/símbol (ja validades). La primera val sobre la pila;
+// l'última posa el color. Efectes acumulats: 2× Salta → salten dos equips, 2× Roba 2 → el següent roba 4…
+function playCards(st, now, cards, color, auto = false) {
   const G = st.party, T = G.turn, team = T.team;
   const hand = G.hands[team];
-  hand.splice(hand.findIndex((c) => c.id === card.id), 1);
-  G.discard.push(card);
-  G.color = card.c || color;
+  const k = cards.length, v = cards[0].v;
+  for (const card of cards) {
+    hand.splice(hand.findIndex((c) => c.id === card.id), 1);
+    G.discard.push(card);
+  }
+  const last = cards[k - 1];
+  G.color = last.c || color;
   G.noPlay = 0;
   if (G.uno && G.uno.team !== team) G.uno = null; // ja ha jugat el següent: massa tard per pillar-lo
-  ev(G, 'play', { team, card, color: G.color, auto, left: hand.length });
+  cards.forEach((card, i) => ev(G, 'play', { team, card, color: card.c || G.color, auto, left: hand.length + (k - 1 - i), multi: k, i }));
+  if (k > 1) ev(G, 'multi', { team, count: k, v });
   if (hand.length === 1) {
     const pre = G.pre && G.pre.team === team && G.pre.turn === T.id;
     G.uno = { team, called: !!pre || auto, sinceAt: now };
@@ -131,17 +137,34 @@ function playCard(st, now, card, color, auto = false) {
   } else if (G.uno && G.uno.team === team) G.uno = null;
   G.pre = null;
   const n = G.order.length;
+  const at = (s) => G.order[((stepIdx(G, s) % n) + n) % n];
   let steps = 1;
-  if (card.v === 'skip') { steps = 2; ev(G, 'skip', { team: G.order[((stepIdx(G, 1) % n) + n) % n] }); }
-  if (card.v === 'rev') { G.dir = -G.dir; steps = n === 2 ? 2 : 1; ev(G, 'rev', { dir: G.dir }); }
-  if (card.v === 'd2' || card.v === 'w4') {
-    const victim = G.order[((stepIdx(G, 1) % n) + n) % n];
-    drawN(G, victim, card.v === 'd2' ? 2 : 4, card.v, team);
+  if (v === 'skip') {
+    const m = Math.min(k, n - 1); // amb 2 jugadors, saltar-ne dos és tornar a tirar
+    steps = 1 + m;
+    ev(G, 'skip', { team: at(1), teams: Array.from({ length: m }, (_, i) => at(i + 1)), count: k });
+  }
+  if (v === 'rev') {
+    if (k % 2) G.dir = -G.dir;
+    steps = n === 2 ? 2 : 1;
+    ev(G, 'rev', { dir: G.dir, count: k });
+  }
+  if (v === 'd2' || v === 'w4') {
+    const victim = at(1);
+    drawN(G, victim, (v === 'd2' ? 2 : 4) * k, v, team);
     steps = 2;
   }
-  if (card.v === 'w' || card.v === 'w4') ev(G, 'color', { color: G.color, team });
+  if (v === 'w' || v === 'w4') ev(G, 'color', { color: G.color, team });
   if (!hand.length) return endRound(st, now, team);
   beginTurn(st, now, stepIdx(G, steps));
+}
+const playCard = (st, now, card, color, auto = false) => playCards(st, now, [card], color, auto);
+
+// es pot quedar amb 1 carta en aquest torn? (per poder dir «¡Última!» abans de tirar)
+function canReachOne(G, team) {
+  const hand = G.hands[team], T = G.turn;
+  if (hand.length < 2 || !T || T.team !== team || T.drawn != null) return false;
+  return hand.some((c) => canPlay(c, top(G), G.color) && hand.filter((x) => x.v === c.v).length >= hand.length - 1);
 }
 
 function passTurn(st, now, why = 'pass') {
@@ -235,7 +258,7 @@ export function act(st, me, team, msg, now) {
       G.uno.called = true; ev(G, 'ultima', { team: team.id, by: me.id });
       return ok();
     }
-    if (T.team === team.id && hand.length === 2 && T.drawn == null && hand.some((c) => canPlay(c, top(G), G.color))) {
+    if (canReachOne(G, team.id)) {
       if (G.pre && G.pre.turn === T.id) return ok({ stale: true });
       G.pre = { team: team.id, turn: T.id }; ev(G, 'ultima', { team: team.id, by: me.id, pre: true });
       return ok();
@@ -275,14 +298,23 @@ export function act(st, me, team, msg, now) {
     passTurn(st, now, 'pass');
     return ok();
   }
-  // play
-  const card = hand.find((c) => c.id === Number(msg.card));
-  if (!card) return ok({ stale: true });
-  if (T.drawn != null && card.id !== T.drawn) return err('Solo puedes tirar la carta que acabas de robar');
-  if (!canPlay(card, top(G), G.color)) return err('Esa carta no se puede tirar ahora');
+  // play: una carta (msg.card) o diverses del mateix número/símbol (msg.cards, en l'ordre triat)
+  const ids = Array.isArray(msg.cards) ? msg.cards.map(Number) : [Number(msg.card)];
+  if (!ids.length || ids.length > hand.length || new Set(ids).size !== ids.length) return ok({ stale: true });
+  let cards = ids.map((id) => hand.find((c) => c.id === id));
+  if (cards.some((c) => !c)) return ok({ stale: true });
+  if (T.drawn != null && (cards.length > 1 || cards[0].id !== T.drawn)) return err('Solo puedes tirar la carta que acabas de robar');
+  if (cards.some((c) => c.v !== cards[0].v)) return err('Para tirar varias, tienen que ser del mismo número o símbolo');
+  // la primera ha de valer sobre la de la mesa (si n'hi ha una altra que sí, es posa davant)
+  if (!canPlay(cards[0], top(G), G.color)) {
+    const i = cards.findIndex((c) => canPlay(c, top(G), G.color));
+    if (i < 0) return err(cards.length > 1 ? 'Ninguna de esas cartas se puede tirar ahora' : 'Esa carta no se puede tirar ahora');
+    cards = [cards[i], ...cards.filter((_, j) => j !== i)];
+  }
   let color = null;
-  if (!card.c) { color = String(msg.color || ''); if (!COLOR_IDS.includes(color)) return err('Elige un color'); }
-  playCard(st, now, card, color);
+  const last = cards[cards.length - 1];
+  if (!last.c) { color = String(msg.color || ''); if (!COLOR_IDS.includes(color)) return err('Elige un color'); }
+  playCards(st, now, cards, color);
   return ok();
 }
 
@@ -368,7 +400,7 @@ export function priv(st, pid, team) {
   const T = G.turn, t = top(G);
   const mine = G.stage === 'play' && T && T.team === team.id;
   const playable = mine ? hand.filter((c) => canPlay(c, t, G.color) && (T.drawn == null || c.id === T.drawn)).map((c) => c.id) : [];
-  return { hand, playable, drawn: mine ? T.drawn : null, mine, fresh: (G.fresh || {})[team.id] || [], pre: !!(G.pre && G.pre.team === team.id && T && G.pre.turn === T.id) };
+  return { hand, playable, drawn: mine ? T.drawn : null, mine, fresh: (G.fresh || {})[team.id] || [], pre: !!(G.pre && G.pre.team === team.id && T && G.pre.turn === T.id), canPre: mine && G.stage === 'play' ? canReachOne(G, team.id) : false };
 }
 
 // per a la simulació: comprova que no s'ha perdut ni duplicat cap carta

@@ -66,39 +66,62 @@ function clock(s, ctx, root) {
 }
 
 // ---------- revelació ----------
+// La cadena es munta un cop (capçalera + tira de miniatures) i a cada pas només canvia el centre i les classes de la tira:
+// així una tele lenta no ha de tornar a descodificar tots els dibuixos a cada pas.
 function itemHTML(it, ctx, big) {
   const tm = ctx.team(it.by);
   const who = `<div class="dbr-who">${ctx.teamChip(tm)}${it.auto ? '<span class="dbr-auto">😴 no estaba</span>' : ''}</div>`;
-  if (it.t === 'text') return `<div class="dbr-item text ${big ? 'big' : ''}"><div class="dbr-bubble">${big ? '' : ''}«${ctx.esc(it.v)}»</div>${who}</div>`;
+  if (it.t === 'text') return `<div class="dbr-item text ${big ? 'big' : ''}"><div class="dbr-bubble">«${ctx.esc(it.v)}»</div>${who}</div>`;
   return `<div class="dbr-item draw ${big ? 'big' : ''}"><div class="dbr-frame">${img(it.v, 'dbr-img')}</div>${who}</div>`;
 }
-function revealHTML(s, ctx) {
+function revealShell(s, ctx) {
   const G = s.party, R = G.rev, ch = G.chains[R.c], owner = ctx.team(ch.owner), items = ch.items;
   const cn = R.c - (G.base || 0) + 1, ct = G.chains.length - (G.base || 0), rnd = (G.rounds || 1) > 1 ? `Ronda ${G.round} · ` : '';
-  const last = R.i === items.length - 1;
-  let center;
-  if (R.i < 0) {
-    center = `<div class="dbr-intro"><div class="dbr-num">${rnd}Cadena ${cn} de ${ct}</div><h1 class="title-font">La cadena de</h1>${ctx.teamChip(owner)}<p>¡Vamos a ver qué ha pasado con esta cadena! 👀</p></div>`;
-  } else {
-    const it = items[R.i];
-    const lead = R.i === 0 ? 'Lo escribió' : it.t === 'draw' ? 'Y lo dibujaron así…' : 'Y adivinaron…';
-    center = `<div class="dbr-lead">${lead}</div>${itemHTML(it, ctx, true)}`;
-    if (last) {
-      const firstT = items[0].v, lastT = [...items].reverse().find((x) => x.t === 'text').v;
-      const same = norm(firstT) === norm(lastT) && items.length > 2;
-      center += `<div class="dbr-end ${same ? 'ok' : ''}">${items.length > 2 ? (same ? '🎉 ¡Ha llegado entera!' : `Empezó como «${ctx.esc(firstT)}» y ha acabado como «${ctx.esc(lastT)}» 🤣`) : `¡Era «${ctx.esc(firstT)}»!`}</div>`;
-    }
-  }
   const strip = items.map((it, i) => {
-    const vis = i <= R.i;
-    const inner = it.t === 'text' ? `<div class="dbs-t">${vis ? ctx.esc(it.v) : '?'}</div>` : vis ? img(it.v, 'dbs-img') : '<div class="dbs-t">?</div>';
-    return `${i ? '<span class="dbs-arr">➜</span>' : ''}<div class="dbs ${vis ? 'vis' : ''} ${i === R.i ? 'cur' : ''}" style="--tc:${ctx.team(it.by)?.color || '#888'}">${inner}</div>`;
+    const inner = it.t === 'text' ? `<div class="dbs-t dbs-c">${ctx.esc(it.v)}</div>` : `<div class="dbs-c">${img(it.v, 'dbs-img')}</div>`;
+    return `${i ? '<span class="dbs-arr">➜</span>' : ''}<div class="dbs" data-i="${i}" style="--tc:${ctx.team(it.by)?.color || '#888'}"><div class="dbs-t dbs-q">?</div>${inner}</div>`;
   }).join('');
   return `<div class="dbr">
     <div class="dbr-head"><span class="dbr-kick">${rnd}Cadena ${cn}/${ct}</span>${ctx.teamChip(owner)}
       <span class="dbr-btns"><button class="btn" id="dbrNext">⏭️ Siguiente</button><button class="btn ghost" id="dbrPause">⏸️</button></span></div>
-    <div class="dbr-stage">${center}</div>
+    <div class="dbr-stage"></div>
     <div class="dbr-strip">${strip}</div></div>`;
+}
+function revealCenter(s, ctx) {
+  const G = s.party, R = G.rev, ch = G.chains[R.c], owner = ctx.team(ch.owner), items = ch.items;
+  const cn = R.c - (G.base || 0) + 1, ct = G.chains.length - (G.base || 0), rnd = (G.rounds || 1) > 1 ? `Ronda ${G.round} · ` : '';
+  if (R.i < 0) return `<div class="dbr-intro"><div class="dbr-num">${rnd}Cadena ${cn} de ${ct}</div><h1 class="title-font">La cadena de</h1>${ctx.teamChip(owner)}<p>¡Vamos a ver qué ha pasado con esta cadena! 👀</p></div>`;
+  const it = items[R.i], last = R.i === items.length - 1;
+  const lead = R.i === 0 ? 'Lo escribió' : it.t === 'draw' ? 'Y lo dibujaron así…' : 'Y adivinaron…';
+  let center = `<div class="dbr-lead">${lead}</div>${itemHTML(it, ctx, true)}`;
+  if (last) {
+    const firstT = items[0].v, lastT = [...items].reverse().find((x) => x.t === 'text').v;
+    const same = norm(firstT) === norm(lastT) && items.length > 2;
+    center += `<div class="dbr-end ${same ? 'ok' : ''}">${items.length > 2 ? (same ? '🎉 ¡Ha llegado entera!' : `Empezó como «${ctx.esc(firstT)}» y ha acabado como «${ctx.esc(lastT)}» 🤣`) : `¡Era «${ctx.esc(firstT)}»!`}</div>`;
+  }
+  return center;
+}
+function revealStep(s, ctx, root) {
+  const R = s.party.rev;
+  const st = root.querySelector('.dbr-stage');
+  if (st) st.innerHTML = revealCenter(s, ctx);
+  root.querySelectorAll('.dbs').forEach((el) => { const i = Number(el.dataset.i); el.classList.toggle('vis', i <= R.i); el.classList.toggle('cur', i === R.i); });
+}
+// la tele avisa el servidor quan ja ha ensenyat el pas (amb el dibuix carregat): el compte del pas comença llavors
+let ackFor = null, stepShown = null;
+function ackWhenShown(ctx, root, id) {
+  if (ackFor === id) return;
+  ackFor = id;
+  const t0 = Date.now();
+  const check = () => {
+    if (ackFor !== id || shownRev !== id) return;
+    const imgs = [...root.querySelectorAll('.dbr-stage img[data-k]')];
+    const ready = imgs.every((im) => im.getAttribute('src') && im.complete);
+    if (!ready && Date.now() - t0 < 5000) return setTimeout(check, 150);
+    // dos fotogrames: el pas ja és a la pantalla
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (shownRev === id) ctx.act('shown', { id }); }));
+  };
+  check();
 }
 
 // ---------- votació ----------
@@ -122,7 +145,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
   const G = s.party;
   const stage = G.stage === 'done' ? 'vote' : G.stage;
   let key = `dib:${s.games}:${G.round || 1}:${stage}:${G.step}`;
-  if (stage === 'reveal') key += ':' + G.rev.id;
+  if (stage === 'reveal') key += ':' + G.rev.c; // la cadena es munta un cop; els passos no la refan
   if (built !== key || !root.querySelector('.dbt, .dbr')) {
     if (isTick && built === key) return;
     built = key;
@@ -131,23 +154,8 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
       sayOnce(ctx, `${s.games}:${G.round || 1}:${G.step}`, SAYS[stage]);
       if (G.step) ctx.SFX.go();
     } else if (stage === 'reveal') {
-      root.innerHTML = revealHTML(s, ctx);
-      const R = G.rev;
-      // dibuixos d'aquesta cadena i de la següent
-      fetchKeys(ctx, [R.c, R.c + 1].filter((c) => c < G.chains.length).flatMap((c) => G.chains[c].items.filter((x) => x.t === 'draw' && x.v).map((x) => x.v)));
-      if (shownRev !== R.id) {
-        shownRev = R.id;
-        if (R.i < 0) { sayOnce(ctx, `${s.games}:rev:${R.c}`, R.c === 0 ? '¡Vamos a ver qué ha pasado con esta cadena!' : ['¡Vamos a ver qué ha pasado con esta cadena!', 'Uy, uy, uy…'][R.c % 2]); ctx.SFX.drum(); }
-        else {
-          const items = G.chains[R.c].items;
-          ctx.SFX.whoosh();
-          if (R.i === items.length - 1 && items.length > 2) {
-            const lastT = [...items].reverse().find((x) => x.t === 'text').v;
-            const same = norm(items[0].v) === norm(lastT);
-            setTimeout(() => { if (shownRev === R.id) { if (same) { ctx.SFX.fanfare(); ctx.confetti(); ctx.say('¡Increíble! ¡Ha llegado entera!'); } else { ctx.SFX.fail(); ctx.say(R.c % 2 ? '¡Qué lío más divertido!' : 'Uy, uy, uy…'); } } }, 900);
-          }
-        }
-      }
+      // (la cadena sencera: capçalera i tira; els passos s'actualitzen a sota)
+      root.innerHTML = revealShell(s, ctx); stepShown = null;
       root.querySelector('#dbrNext').onclick = () => ctx.act('next');
       root.querySelector('#dbrPause').onclick = () => ctx.net.act('pause');
     } else {
@@ -155,6 +163,26 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
       fetchKeys(ctx, allDrawings(G).map((d) => d.key));
       sayOnce(ctx, `${s.games}:vote`, '¡Ahora votad el dibujo más divertido!');
     }
+  }
+  if (stage === 'reveal' && stepShown !== G.rev.id) {
+    const R = G.rev;
+    revealStep(s, ctx, root); stepShown = R.id;
+    // dibuixos d'aquesta cadena i de la següent
+    fetchKeys(ctx, [R.c, R.c + 1].filter((c) => c < G.chains.length).flatMap((c) => G.chains[c].items.filter((x) => x.t === 'draw' && x.v).map((x) => x.v)));
+    const fresh = shownRev !== R.id; shownRev = R.id;
+    if (!fresh) { /* la pantalla s'ha refet: sense tornar a fer sorolls */ }
+    else if (R.i < 0) { sayOnce(ctx, `${s.games}:rev:${R.c}`, R.c === 0 ? '¡Vamos a ver qué ha pasado con esta cadena!' : ['¡Vamos a ver qué ha pasado con esta cadena!', 'Uy, uy, uy…'][R.c % 2]); ctx.SFX.drum(); }
+    else {
+      const items = G.chains[R.c].items;
+      ctx.SFX.whoosh();
+      if (R.i === items.length - 1 && items.length > 2) {
+        const lastT = [...items].reverse().find((x) => x.t === 'text').v;
+        const same = norm(items[0].v) === norm(lastT);
+        setTimeout(() => { if (shownRev === R.id) { if (same) { ctx.SFX.fanfare(); ctx.confetti(); ctx.say('¡Increíble! ¡Ha llegado entera!'); } else { ctx.SFX.fail(); ctx.say(R.c % 2 ? '¡Qué lío más divertido!' : 'Uy, uy, uy…'); } } }, 900);
+      }
+    }
+    fillImgs(root, ctx);
+    ackWhenShown(ctx, root, R.id);
   }
   fillImgs(root, ctx);
   if (stage === 'write' || stage === 'draw' || stage === 'guess') updatePlay(s, ctx, root);
@@ -168,7 +196,7 @@ export function render(s, prev, root, ctx, { force, tick: isTick }) {
 }
 
 export function music(s) { return s.party?.stage === 'reveal' ? 'intrigue' : 'ambient'; }
-export function stop() { built = ''; shownRev = null; lastTick = -1; said = new Set(); doneSeen = new Set(); }
+export function stop() { built = ''; shownRev = null; ackFor = null; stepShown = null; lastTick = -1; said = new Set(); doneSeen = new Set(); }
 
 export function overBody(s, ctx) {
   const G = s.party, D = allDrawings(G), T = G.tally || {};
