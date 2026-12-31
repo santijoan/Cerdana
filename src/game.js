@@ -2,7 +2,7 @@ import { VIDEOS, VIDEO_INTRO_MS, VIDEO_SONG_MS, VIDEO_REVEAL_MS, VIDEO_ROUND } f
 import { SONGS, BINGO_SONG_MS, BINGO_REVEAL_MS } from '../public/shared/songs.js';
 import { MOVIES, MOVIE_INTRO_MS, MOVIE_CLIP_MS, MOVIE_REVEAL_MS, MOVIE_ROUND } from '../public/shared/movies.js';
 import { TRIVIA_GEN } from '../public/shared/trivia-extra.js';
-import { isParty, startParty, partyAct, partyTvAct, partyTimer, shiftParty, partyPublic, partyPrivate, syncPairs, finalGroups, swapPair, joinNames } from './party.js';
+import { isParty, startParty, partyAct, partyTvAct, partyTimer, shiftParty, partyPublic, partyPrivate, syncPairs, finalGroups, swapPair, joinNames, syncGroups, swapGroup } from './party.js';
 // Lògica del joc (pura, sense dependències de Cloudflare)
 import {
   SUSPECTS, ITEMS, ROOMS, CARD, PASSAGE_POS, DEFAULT_ALLOWED, CASES, PLAYABLE,
@@ -232,6 +232,7 @@ function handleAct(st, from, msg, now) {
     case 'setMode': {
       if (from.role !== 'tv' || st.phase !== 'lobby') return err();
       st.mode = ['videos', 'pelis', 'numeros', 'trivial'].includes(msg.mode) || isParty(msg.mode) ? msg.mode : 'misteri';
+      if (st.mode === 'conquista') syncGroups(st, !(st.groups || []).flat().length);
       if (Array.isArray(msg.seen)) { const k = st.mode === 'pelis' ? 'pelUsed' : st.mode === 'videos' ? 'vidUsed' : null; if (k) { const srv = st[k] || [], s = new Set(srv); st[k] = [...msg.seen.slice(-600).map(String).filter((id) => !s.has(id)), ...srv]; } } // la memòria de la tele arriba a la sala (per si es comença des del mòbil)
       return ok();
     }
@@ -250,6 +251,21 @@ function handleAct(st, from, msg, now) {
     case 'swapPair': {
       if (from.role !== 'tv' || st.phase !== 'lobby') return err();
       return swapPair(st, msg.p1, msg.p2) ? ok() : err();
+    }
+    case 'setGroups': { // Reinos de Olivaria: quants equips ('auto' | 1 | 2 | 3)
+      if (from.role !== 'tv' || st.phase !== 'lobby') return err();
+      st.groupN = ['1', '2', '3'].includes(String(msg.v)) ? Number(msg.v) : 'auto';
+      syncGroups(st, true);
+      return ok();
+    }
+    case 'shuffleGroups': {
+      if (from.role !== 'tv' || st.phase !== 'lobby') return err();
+      syncGroups(st, true);
+      return ok();
+    }
+    case 'swapGroup': {
+      if (from.role !== 'tv' || st.phase !== 'lobby') return err();
+      return swapGroup(st, msg.p1, msg.p2) ? ok() : err();
     }
     case 'g': {
       if (!me && from.role === 'tv') return partyTvAct(st, msg, now);
@@ -1315,7 +1331,7 @@ export function publicView(st) {
   }
   return {
     code: st.code, phase: st.phase, seq: st.seq, board: st.board, allowed: st.allowed, paused: !!st.paused, mode: st.mode || 'misteri', teamMode: st.teamMode || 'solo', bingo: bingoPublic(st), quiz: quizPublic(st), party: partyPublic(st),
-    caseChoice: st.caseChoice, caseId: st.caseId, games: st.games, pairs: st.teamMode === 'parelles' ? st.pairs || [] : null,
+    caseChoice: st.caseChoice, caseId: st.caseId, games: st.games, pairs: st.teamMode === 'parelles' ? st.pairs || [] : null, groups: st.mode === 'conquista' ? st.groups || [] : null, groupN: st.groupN || 'auto',
     gone: st.gone || [], length: st.length || 'completa', dims: st.dims || { cols: 13, rows: 11 }, passages: passagesOf(st), inGame: inGame(st), publicCards: st.publicCards || [], round: st.round || 0,
     players: st.players.map((p) => {
       const o = {

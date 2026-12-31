@@ -16,6 +16,8 @@ function forTask(id) {
   }
 }
 const SKEY = 'dbM:' + location.pathname;
+let autoT = 0;           // enviament automàtic quan s'acaba el temps
+const AUTO_BEFORE = 1200; // ms abans del final (el servidor encara dona uns segons de marge)
 function save() { try { sessionStorage.setItem(SKEY, JSON.stringify({ task: M.task, strokes: M.strokes, text: M.text })); } catch {} }
 
 const cd = (at) => `<span class="cd" data-end="${at}"></span>`;
@@ -189,6 +191,19 @@ export function bind(S, ctx) {
     ctx.rerender();
     setTimeout(() => { if (M.sentTask === T.id) ctx.rerender(); }, 6500);
   };
+  // s'acaba el temps sense haver premut «Enviar»: s'envia sol el que hi hagi (dibuix o text), una mica abans del final.
+  // Si no hi ha res, el servidor hi posa el de sempre (en blanc / una paraula a l'atzar).
+  clearTimeout(autoT);
+  const G = S.party;
+  if (send && T && !T.sent && G.endsAt) {
+    const ms = G.endsAt - ctx.now() - AUTO_BEFORE;
+    if (ms > -AUTO_BEFORE) autoT = setTimeout(() => {
+      if (M.task !== T.id || M.sentTask === T.id) return;
+      const b = ctx.$('[data-db="send"]'); if (!b) return;
+      const has = T.kind === 'draw' ? hasInk() : !!(ctx.$('#dbText')?.value || M.text).trim();
+      if (has) { b.click(); ctx.toast('⏱️ ¡Se acabó el tiempo! Enviado lo que tenías'); }
+    }, Math.max(0, ms));
+  }
   const nx = ctx.$('[data-db="next"]');
   if (nx) nx.onclick = () => { ctx.vib(20); ctx.act('next'); };
   ctx.$$('[data-dbv]').forEach((b) => (b.onclick = () => { ctx.vib(30); ctx.act('vote', { v: b.dataset.dbv }); }));

@@ -25,6 +25,7 @@ export const N = {
     'En su turno, tiren el dado y entren en una habitación. No hace falta sacar el número exacto.',
     'Dentro, hagan una sospecha. Si alguien tiene una de esas cartas, se la enseñará en secreto.',
     'Por el pasillo hay casillas especiales: la lupa, el interrogatorio, el teléfono… y mis pistas.',
+    'En esas casillas y en los juegos para todos se ganan pistas. Con una pista, miran en secreto una carta de otro jugador.',
     'Y cada pocos turnos, yo mismo les daré una pista a todos.',
     'Cuando lo tengan claro, acusen. Si aciertan, ganan. Si fallan… quedan eliminados.',
   ],

@@ -28,7 +28,7 @@
 .xp-phone { font-size: 1.15rem; color: #d8d6ef; max-width: 22rem; text-align: right; }
 .xs { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; text-align: center; }
 .xs .card.mini { width: 8.4rem; font-size: 1rem; border-radius: .9rem; padding: .45rem; }
-.xb-back { width: 8.4rem; aspect-ratio: 5 / 7; border-radius: .9rem; background: repeating-linear-gradient(45deg, #6b2333, #6b2333 .7rem, #7d2b3d .7rem, #7d2b3d 1.4rem); border: .3rem solid #f5c451; display: grid; place-items: center; color: #ffdf8a; font-size: 3rem; font-weight: 700; box-shadow: 0 .6rem 1.4rem #0007; }
+.xb-back { width: 8.4rem; height: 11.76rem; aspect-ratio: 5 / 7; border-radius: .9rem; background: repeating-linear-gradient(45deg, #6b2333, #6b2333 .7rem, #7d2b3d .7rem, #7d2b3d 1.4rem); border: .3rem solid #f5c451; display: grid; place-items: center; color: #ffdf8a; font-size: 3rem; font-weight: 700; box-shadow: 0 .6rem 1.4rem #0007; }
 .xb-back small { display: block; font-size: 1rem; margin-top: -2rem; }
 .xb-hat { font-size: 11rem; line-height: 1; animation: xbhat 2.4s ease-in-out infinite; }
 .xb-hat.sm { font-size: 6rem; }
@@ -77,7 +77,7 @@
 .xb-sq b { font-size: 1.4rem; }
 .xb-sq small { font-size: 1rem; color: #e8e6f8; line-height: 1.2; }
 .xs-clue { flex-direction: row; gap: 3rem; }
-.xb-flip { position: relative; width: 8.4rem; aspect-ratio: 5 / 7; }
+.xb-flip { position: relative; width: 8.4rem; height: 11.76rem; }
 .xb-flip > div { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .8s; }
 .xb-flip .f > div { width: 100%; }
 .xb-flip .b { transform: rotateY(180deg); }
@@ -94,18 +94,32 @@
 .xb-res .ko { background: #e2463f55; animation-delay: 3.6s; }
 
 /* ---------- Caselles del tauler (cada tipus amb el seu color) ---------- */
-.sp, .xb-sq, .sq-t { --sc: #7c8a96; }
-.t-suerte { --sc: #c2407c; } .t-lupa { --sc: #3d8bfd; } .t-interrogatorio { --sc: #d9822b; } .t-mayordomo { --sc: #8d6e3f; }
-.t-coco, .t-pista { --sc: #8a6a52; } .t-sospecha { --sc: #7b5ea7; } .t-atajo { --sc: #2a9d8f; } .t-trampa { --sc: #b23a32; }
-.t-telefono { --sc: #3aa35a; } .t-pregunta { --sc: #4f6bd8; } .t-trivia { --sc: #1f9ea8; } .t-reflejos { --sc: #e5a12b; } .t-numero { --sc: #9a6bd0; }
-.board .sp:not(.room), .xb-sq { background: linear-gradient(160deg, color-mix(in srgb, var(--sc) 62%, #10142e), color-mix(in srgb, var(--sc) 22%, #10142e)); border: 2px solid color-mix(in srgb, var(--sc) 80%, #fff 0%); }
+/* colors de cada tipus de casella: base, clar i fosc (sense color-mix, que les Smart TV no el coneixen) */
+.sp, .xb-sq, .sq-t, .lg, .ocard { --sc: #7c8a96; --sc1: #98a4ae; --sc2: #4a545c; }
+.t-suerte { --sc: #d63d84; --sc1: #e8679f; --sc2: #8e2257; }
+.t-lupa { --sc: #2f7fe6; --sc1: #5c9cf0; --sc2: #1a4f99; }
+.t-interrogatorio { --sc: #dd7a1f; --sc1: #ec9a4d; --sc2: #8f4c0f; }
+.t-mayordomo { --sc: #7a5c38; --sc1: #9a7a55; --sc2: #45321b; }
+.t-coco { --sc: #a0663f; --sc1: #bf8660; --sc2: #633a1f; }
+.t-pista { --sc: #a0663f; --sc1: #bf8660; --sc2: #633a1f; }
+.t-sospecha { --sc: #8558c9; --sc1: #a17ddb; --sc2: #523184; }
+.t-atajo { --sc: #149c8c; --sc1: #3cbcac; --sc2: #0a5f55; }
+.t-trampa { --sc: #c0352c; --sc1: #d9625a; --sc2: #7a1c16; }
+.t-telefono { --sc: #2f9c4f; --sc1: #55bd72; --sc2: #1a6230; }
+.t-pregunta { --sc: #4361d6; --sc1: #6d86e6; --sc2: #263c8f; }
+.t-trivia { --sc: #0f95a6; --sc1: #3db6c5; --sc2: #08606b; }
+.t-reflejos { --sc: #e39a14; --sc1: #f0b94a; --sc2: #93600a; }
+.t-numero { --sc: #9a5fd6; --sc1: #b688e6; --sc2: #5f3590; }
+.board .sp:not(.room), .xb-sq { background: var(--sc2); background: linear-gradient(160deg, var(--sc1), var(--sc2)); border: 2px solid var(--sc); }
 .board .sp:not(.room) .e { font-size: 2.3rem; filter: drop-shadow(0 .15rem .25rem #0008); }
+.board .sp:not(.room) .l.lw { font-size: .86rem; }
+.board.b-rapida .sp:not(.room) .l.lw { font-size: 1.08rem; }
 .board .sp:not(.room) .l { color: #fff; font-size: .9rem; line-height: 1.05; text-shadow: 0 1px 2px #000a; padding: 0 .15rem; }
 .board.b-rapida .sp:not(.room) .e { font-size: 2.9rem; }
 .board.b-rapida .sp:not(.room) .l { font-size: 1.05rem; }
 .board.b-rapida .sp.room .l { font-size: 1.25rem; }
 .board .sp.t-mayordomo::before, .board .sp.t-telefono::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, #ffffff30, transparent 60%); }
-.board .sp.t-trampa { background-image: repeating-linear-gradient(-45deg, #0000 0 .6rem, #0003 .6rem 1.2rem), linear-gradient(160deg, color-mix(in srgb, var(--sc) 62%, #10142e), color-mix(in srgb, var(--sc) 22%, #10142e)); }
+.board .sp.t-trampa { background-image: repeating-linear-gradient(-45deg, #0000 0 .6rem, #0003 .6rem 1.2rem), linear-gradient(160deg, var(--sc1), var(--sc2)); }
 .board .sp.room.off { opacity: .55; }
 .board .sp .pass2 { position: absolute; left: .25rem; bottom: .2rem; z-index: 2; font-size: .85rem; background: #000b; color: #ffdf8a; border-radius: .4rem; padding: .05rem .3rem; font-weight: 600; }
 /* opció de moviment: entrar en una estància abans d'acabar */
@@ -149,7 +163,7 @@
 .sc .sc-kick .av.sm { width: 3.4rem; height: 3.4rem; vertical-align: middle; margin-right: .6rem; box-shadow: 0 0 0 .2rem var(--c); }
 
 /* ---------- Tutorial llarg: caselles noves i pistes del majordom ---------- */
-.howto-tv.tut .sq[class*=" t-"] { background: linear-gradient(160deg, color-mix(in srgb, var(--sc) 62%, #10142e), color-mix(in srgb, var(--sc) 22%, #10142e)); border: 2px solid var(--sc); }
+.howto-tv.tut .sq[class*=" t-"] { background: var(--sc2); background: linear-gradient(160deg, var(--sc1), var(--sc2)); border: 2px solid var(--sc); }
 .howto-tv.tut .s8 { gap: 1.6rem; }
 .howto-tv.tut .s8-sq { display: grid; grid-template-columns: repeat(7, 10.4rem); gap: .9rem; justify-content: center; }
 .howto-tv.tut .s8-sq .sq.big { width: 10.4rem; height: 9.6rem; }
@@ -176,3 +190,155 @@
 .kickbox .kb-p b { color: #ff8a7e; }
 .kickbox .kb-p:hover { background: #e2463f33; }
 .slot { position: relative; }
+
+/* =====================================================================
+   TAULER «DE LUXE»: marc de fusta, terra de parquet, rajoles de colors,
+   estances amb el seu dibuix i rètol de pergamí, fitxes grans amb cara.
+   Tot el que és fix es pinta una sola vegada; només s'animen transform i opacity.
+   (sense color-mix, «translate», «inset» ni aspect-ratio: navegadors de Smart TV antics)
+   ===================================================================== */
+.board-wrap { border-radius: 1.6rem; background: #5b361a; background: linear-gradient(135deg, #7a4b26 0%, #5b361a 35%, #83532b 62%, #4e2e15 100%); box-shadow: inset 0 0 0 .22rem #2d1a0b, inset 0 0 0 .5rem #b8893f66; }
+.board { top: .7rem; right: .7rem; bottom: .7rem; left: .7rem; gap: .42rem; padding: .42rem; border-radius: 1.1rem; background-color: #a46f3b;
+  background-image: repeating-linear-gradient(90deg, #00000014 0 .12rem, transparent .12rem 4.2rem), repeating-linear-gradient(0deg, #b07a43 0 2.1rem, #a46f3b 2.1rem 4.2rem); }
+/* rajoles especials: color del tipus, medalla rodona amb la icona i el nom ben gran */
+.board .sp:not(.room) { background: var(--sc); background: linear-gradient(180deg, var(--sc1), var(--sc2)); border: .18rem solid var(--sc2); border-radius: .9rem;
+  box-shadow: inset 0 -.3rem 0 #0000002e, inset 0 .18rem 0 #ffffff40; justify-content: center; padding: .2rem .15rem .3rem; }
+.board .sp:not(.room)::before { display: none; }
+.board .sp:not(.room) .e { width: 2.6rem; height: 2.6rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #ffffff33; box-shadow: inset 0 0 0 .14rem #ffffff55; font-size: 1.85rem; line-height: 1; filter: none; margin-bottom: .15rem; }
+.board .sp:not(.room) .l { color: #fff; font-size: 1rem; font-weight: 700; line-height: 1.02; text-shadow: 0 .1rem 0 #0008; padding: 0 .1rem; margin: 0; }
+.board.b-rapida .sp:not(.room) .e { width: 4.3rem; height: 4.3rem; font-size: 2.8rem; margin-bottom: .25rem; }
+.board.b-rapida .sp:not(.room) .l { font-size: 1.28rem; }
+.board .sp .mgt { position: absolute; top: .18rem; right: .2rem; font-size: .6rem; font-weight: 800; letter-spacing: .08em; padding: .05rem .3rem; border-radius: .35rem; background: #fff; color: var(--sc2); line-height: 1.2; }
+.board.b-rapida .sp .mgt { font-size: .78rem; }
+.board .sp.t-trampa { background-image: repeating-linear-gradient(-45deg, #0000 0 .55rem, #0000002a .55rem 1.1rem), linear-gradient(180deg, var(--sc1), var(--sc2)); }
+/* estances: el dibuix de l'habitació, marc daurat i rètol de pergamí */
+.board .sp.room { border: .26rem solid #d9ae55; border-radius: .9rem; box-shadow: inset 0 0 0 .14rem #5a3a12; background: #3b2b17; }
+.board .sp.room .l { top: .25rem; left: .25rem; right: .25rem; background: #f7ead0; color: #3d2810; text-shadow: none; border-radius: .45rem; padding: .1rem .25rem; font-size: .92rem; font-weight: 800; line-height: 1; box-shadow: 0 .12rem 0 #8a6326; text-align: center; }
+.board .sp.room .l .re { font-size: .8em; }
+.board .sp.room .l.lw { font-size: .84rem; }
+.board.b-rapida .sp.room .l { font-size: 1.2rem; padding: .15rem .3rem; }
+.board.b-rapida .sp.room .l.lw { font-size: 1.02rem; }
+.board .sp.room .guests { top: auto; bottom: .25rem; left: .3rem; right: .3rem; }
+.board .sp.room.haspass .guests { bottom: 1.25rem; }
+.board.b-rapida .sp.room.haspass .guests { bottom: 1.6rem; }
+.board:not(.b-rapida) .sp.room .l .re { display: none; }
+.board .sp.room .guests .av { width: 1.6rem; height: 1.6rem; }
+.board .sp.room .pass2 { left: 0; right: 0; bottom: 0; top: auto; z-index: 2; font-size: .74rem; font-weight: 700; text-align: center; padding: .08rem .2rem .12rem; border-radius: 0; background: #1b130be6; color: #ffd97a; border-top: 1px solid #d9ae55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board.b-rapida .sp.room .pass2 { font-size: 1rem; padding: .12rem .2rem .18rem; }
+/* destins possibles després del dado */
+.board .sp { transition: opacity .35s; }
+.board.choosing .sp:not(.opt):not(.here) { opacity: .42; }
+.board .sp.opt { outline: .32rem solid #ffd25e; outline-offset: -.05rem; z-index: 3; animation: optpulse .8s ease-in-out infinite alternate; box-shadow: none; }
+@keyframes optpulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+.board .sp.opt::after, .board .sp.opt.optroom::after { content: attr(data-dir); position: absolute; top: auto; bottom: .25rem; left: 0; right: 0; margin: 0 auto; width: max-content; font-size: .95rem; font-weight: 800; white-space: nowrap; padding: .05rem .45rem; border-radius: 99rem; background: #ffd25e; color: #3a2600; z-index: 3; }
+.board .sp.opt.optroom::after { content: attr(data-dir) ' 🚪'; }
+.board .sp.opt:not(.room) .l { visibility: hidden; }
+.board.b-rapida .sp.opt::after { font-size: 1.2rem; }
+.board .sp.here { outline: .26rem dashed #ffffffcc; outline-offset: -.05rem; }
+/* escenari del mig: carpeta del cas amb filet daurat */
+.board .stage { margin: .5rem; border: .22rem solid #c9a14a; box-shadow: inset 0 0 0 .3rem #0b0e28, inset 0 0 0 .42rem #c9a14a55; background: radial-gradient(ellipse at 50% 0%, #2b3480 0%, #141a44 62%, #0f1335 100%); }
+/* fitxes: la cara gran amb l'anella del seu color i una ombra a sota, com una peça de joc */
+.pawns { top: 0; right: 0; bottom: 0; left: 0; }
+.pawn { left: 0; top: 0; transition: transform .24s ease-out; }
+.pawn > .av { box-shadow: 0 0 0 .26rem var(--c), 0 0 0 .42rem #fff; }
+.pawn::after { content: ''; position: absolute; left: 10%; width: 80%; bottom: -14%; height: 22%; border-radius: 50%; background: #00000059; z-index: -1; }
+.pawn.cur { z-index: 7; }
+.pawn.cur > .av { box-shadow: 0 0 0 .3rem var(--c), 0 0 0 .58rem #ffd25e; animation: pawnbob 1.1s ease-in-out infinite; }
+@keyframes pawnbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.5rem); } }
+.pawn.hop > .av { animation: hop .24s; }
+.pawn.out { opacity: .45; }
+/* torn: llegenda de caselles i destins (escenari) */
+.stage .turnin { display: flex; flex-direction: column; align-items: center; animation: pop .5s; }
+.stage .turnin .who { margin-bottom: .4rem; }
+.stage .passhint { margin-top: .6rem; font-size: 1.3rem; color: #ffd97a; background: #1b130b99; border: 1px solid #d9ae5588; padding: .3rem .9rem; border-radius: 99rem; }
+.stage .legend { margin-top: .9rem; width: 100%; max-width: 46rem; }
+.stage .turnin .who .av { width: 6rem; height: 6rem; }
+.stage .turnin .who h2 { font-size: 3rem; }
+.stage .turnin .sub { margin-top: .2rem; }
+.stage .lg-t { font-size: 1rem; letter-spacing: .25em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: .5rem; }
+.stage .lg-g { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; }
+.stage .lg { width: 14.3rem; display: flex; align-items: center; gap: .55rem; text-align: left; padding: .3rem .55rem .3rem .3rem; border-radius: .8rem; background: #ffffff10; border: 1px solid var(--sc); }
+.stage .lg.room { --sc: #c9a14a; --sc1: #e0c070; --sc2: #8a6a26; }
+.stage .lg .le { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: var(--sc); }
+.stage .lg b { display: block; font-size: 1rem; line-height: 1.1; }
+.stage .lg small { display: block; font-size: .8rem; line-height: 1.15; color: #dcdaf2; }
+.stage .chooserow { display: flex; align-items: center; gap: 2.4rem; }
+.stage .chooserow .who { margin: 0; }
+.stage .chooserow .dice { margin: 0; }
+.stage .ocards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem .8rem; margin-top: 1.4rem; max-width: 70rem; }
+.stage .ocard { position: relative; width: 12.5rem; padding: 1rem .6rem .7rem; border-radius: 1.1rem; display: flex; flex-direction: column; align-items: center; background: var(--sc); background: linear-gradient(180deg, var(--sc1), var(--sc2)); border: .2rem solid #ffd25e; animation: pop .45s backwards; }
+.stage .ocard:nth-child(2) { animation-delay: .1s; } .stage .ocard:nth-child(3) { animation-delay: .2s; } .stage .ocard:nth-child(4) { animation-delay: .3s; } .stage .ocard:nth-child(5) { animation-delay: .4s; }
+.stage .ocard.room { --sc: #a87b34; --sc1: #c89a50; --sc2: #6b4a1a; }
+.stage .ocard .od { position: absolute; top: -.85rem; left: 0; right: 0; margin: 0 auto; width: max-content; background: #ffd25e; color: #3a2600; font-weight: 800; font-size: 1rem; padding: .05rem .6rem; border-radius: 99rem; white-space: nowrap; }
+.stage .ocard .oe { font-size: 2.6rem; line-height: 1.15; }
+.stage .ocard b { font-size: 1.35rem; line-height: 1.1; margin: .15rem 0; }
+.stage .ocard small { font-size: .95rem; line-height: 1.15; color: #f2f0ff; }
+/* modo TV ligera: res de pulsacions ni ombres extres */
+html.lite .board .sp.opt { animation: none; }
+html.lite .board .sp { transition: none; }
+html.lite .board .stage { box-shadow: none; }
+html.lite .pawn.cur > .av { animation: none; }
+
+/* =====================================================================
+   SALA D'ESPERA: sempre cap sencera (1920×1080, 1600×900 i 1280×720),
+   amb el botó d'«Empezar» visible. fitLobby() (tv.js) va posant .fit1/.fit2/.fit3
+   fins que la columna de l'esquerra ja no desborda.
+   ===================================================================== */
+#s-lobby .lobby { height: 100%; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 3rem; padding: 1.6rem 3.2rem 1.4rem; align-items: center; }
+#s-lobby .lobby-left { max-height: 100%; overflow-y: auto; overflow-x: hidden; padding-right: .3rem; }
+#s-lobby .logo-title { font-size: 3.6rem; margin: 0 0 .7rem; }
+#s-lobby .logo-title br { display: none; }
+#s-lobby .lobby-right { display: flex; justify-content: center; }
+#s-lobby .qr-card { padding: 1.8rem 1.6rem; max-width: 34rem; }
+#s-lobby #qr svg { width: 24rem; height: 24rem; }
+#s-lobby .qr-code { font-size: 4.6rem; }
+#s-lobby #bStart { white-space: nowrap; }
+#s-lobby .lobby-actions { margin-top: .2rem; }
+#s-lobby .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#s-lobby .slot .nm, #s-lobby .slot .sst { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#s-lobby .slot > div { min-width: 0; }
+/* nivell 1: tot una mica més petit */
+#s-lobby .lobby.fit1 .logo-title { font-size: 2.8rem; margin-bottom: .4rem; }
+#s-lobby .lobby.fit1 .modes { gap: .45rem; margin-bottom: .5rem; }
+#s-lobby .lobby.fit1 .modes .mode { padding: .3rem .4rem; font-size: .92rem; }
+#s-lobby .lobby.fit1 .modes .mode span { font-size: 1.3rem; }
+#s-lobby .lobby.fit1 .teams { margin-bottom: .4rem; }
+#s-lobby .lobby.fit1 .cases { gap: .5rem; margin-bottom: .5rem; }
+#s-lobby .lobby.fit1 .case { padding: .35rem .3rem; font-size: .85rem; }
+#s-lobby .lobby.fit1 .case .e { font-size: 1.5rem; }
+#s-lobby .lobby.fit1 .case.len { padding: .35rem .7rem; }
+#s-lobby .lobby.fit1 .slots { gap: .45rem; margin-bottom: .7rem; }
+#s-lobby .lobby.fit1 .slot { padding: .35rem .6rem; gap: .6rem; }
+#s-lobby .lobby.fit1 .slot .av { width: 2.6rem; height: 2.6rem; }
+#s-lobby .lobby.fit1 .slots-h { margin-bottom: .35rem; }
+#s-lobby .lobby.fit1 .btn.big { font-size: 1.45rem; padding: .8rem 2rem; }
+/* nivell 2: modes en una sola filera de 7 i jugadors en 5 columnes */
+#s-lobby .lobby.fit2 .logo-title { font-size: 2.3rem; }
+#s-lobby .lobby.fit2 .modes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#s-lobby .lobby.fit2 .modes .mode { font-size: .8rem; padding: .25rem .2rem; line-height: 1.05; }
+#s-lobby .lobby.fit2 .modes .mode span { font-size: 1.1rem; }
+#s-lobby .lobby.fit2 .case { font-size: .76rem; }
+#s-lobby .lobby.fit2 .case .e { font-size: 1.2rem; margin-bottom: 0; }
+#s-lobby .lobby.fit2 .case.len small { font-size: .75rem; }
+#s-lobby .lobby.fit2 .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+#s-lobby .lobby.fit2 .slot { padding: .25rem .45rem; gap: .45rem; }
+#s-lobby .lobby.fit2 .slot .av { width: 2.1rem; height: 2.1rem; }
+#s-lobby .lobby.fit2 .slot .nm { font-size: 1rem; }
+#s-lobby .lobby.fit2 .slot .sst { font-size: .72rem; }
+#s-lobby .lobby.fit2 .teams small { font-size: .85rem; }
+/* nivell 3: el mínim (sense subtítols) */
+#s-lobby .lobby.fit3 .teams small, #s-lobby .lobby.fit3 .slots-h span, #s-lobby .lobby.fit3 .slot .sst, #s-lobby .lobby.fit3 .case.len small { display: none; }
+#s-lobby .lobby.fit3 .slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#s-lobby .lobby.fit3 .slot .gx { width: 1.5rem; height: 1.5rem; font-size: .8rem; }
+#s-lobby .lobby.fit3 #qr svg { width: 19rem; height: 19rem; }
+
+/* navegadors de Smart TV antics (sense color-mix): colors plans en lloc de res */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .av { background: var(--c); }
+  .slot.in { border-color: var(--c); background: #ffffff14; }
+  .howto-tv.tut .tph-top { background: #2a2f55; }
+}
+.board:not(.b-rapida) .sp.room .guests { gap: .1rem; }
+.board:not(.b-rapida) .sp.room .guests .av { width: 1.25rem; height: 1.25rem; box-shadow: 0 0 0 1px var(--c); }
+.board:not(.b-rapida) .sp.room .guests .it { font-size: .95rem; }
+.board:not(.b-rapida) .sp.room.haspass .guests { bottom: 1.05rem; }

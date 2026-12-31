@@ -7,8 +7,9 @@ import * as dibuix from './dibuix-phone.js';
 import * as mimica from './mimica-phone.js';
 import * as tanques from './tanques-phone.js';
 import * as cartas from './cartas-phone.js';
+import * as conquista from './conquista-phone.js';
 
-const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques };
+const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista };
 
 function ctxFor(S, PH) {
   const pid = PH.pid;

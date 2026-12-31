@@ -15,10 +15,11 @@ const FAMILIES = {
   lobby: ['lobby-navidad', 'lobby-rumba', 'lobby-lofi', 'lobby-funky'],
   ambient: ['ambient-pistas', 'ambient-calma', 'ambient-paseo'],
   intrigue: ['intrigue-sombras', 'intrigue-reloj', 'intrigue-andaluz'],
+  war: ['war-marcha', 'war-campamento'], battle: ['war-batalla'], shadow: ['war-sombra'], // Reinos de Olivaria
 };
 // volum base per família (les peces estan normalitzades a -18 LUFS)
-const LOOPS = { lobby: 0.62, ambient: 0.48, intrigue: 0.52 };
-const ONESHOT = { victory: 0.75, sting: 0.7, fail: 0.6, djin: 0.5 };
+const LOOPS = { lobby: 0.62, ambient: 0.48, intrigue: 0.52, war: 0.5, battle: 0.55, shadow: 0.52 };
+const ONESHOT = { victory: 0.75, sting: 0.7, fail: 0.6, djin: 0.5, 'war-cuerno': 0.7, 'war-fanfarria': 0.75 };
 const XFADE = 4;        // s de fosa encreuada entre peces de la mateixa família
 const PRELOAD = 25;     // s abans del final es comença a baixar la peça següent
 const RESUME_MS = 45000; // si es torna a una família abans d'això, continua la mateixa peça

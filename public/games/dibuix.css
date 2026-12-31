@@ -109,7 +109,8 @@
 .db-prompt { background: #fff; color: #222; border-radius: 16px; padding: 10px 14px; margin-bottom: 10px; display: flex; flex-direction: column; align-items: center; }
 .db-prompt small { color: #777; font-size: 13px; }
 .db-prompt b { font-size: 24px; text-align: center; line-height: 1.15; }
-.db-cwrap { width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 16px #0006; background: #fff; }
+/* en mòbils baixos el llenç s'encongeix perquè «Enviar» es vegi sense fer scroll */
+.db-cwrap { width: 100%; max-width: max(230px, calc(100vh - 380px)); margin: 0 auto; aspect-ratio: 1; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 16px #0006; background: #fff; }
 #dbCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; }
 .db-tools { margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
 .db-colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
@@ -133,3 +134,9 @@
 .db-thumb span { color: #888; }
 .db-thumb.on { border-color: var(--gold, #f5c451); box-shadow: 0 0 0 3px var(--gold, #f5c451); }
 .db-thumb em { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 28px; }
+/* últims 10 s del pas: número gran al mig de la tele (no tapa res: no captura clics i s'esvaeix cada segon) */
+.dbt-big { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; display: none;
+  font: 800 22rem/1 Fredoka, sans-serif; color: #ff6b6b; text-shadow: 0 0 .15em #000, 0 .04em 0 #7a1010; opacity: .35; }
+.dbt-big.on { display: block; }
+.dbt-big.pop { animation: dbBigPop .9s ease-out forwards; }
+@keyframes dbBigPop { 0% { opacity: .95; transform: translate(-50%, -50%) scale(1.25); } 100% { opacity: .35; transform: translate(-50%, -50%) scale(1); } }

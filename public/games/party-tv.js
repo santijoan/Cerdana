@@ -7,9 +7,10 @@ import * as dibuix from './dibuix-tv.js';
 import * as mimica from './mimica-tv.js';
 import * as tanques from './tanques-tv.js';
 import * as cartas from './cartas-tv.js';
+import * as conquista from './conquista-tv.js';
 
 export { PARTY_INFO };
-const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques };
+const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista };
 let lastKind = null;
 
 // ctx: tot el que necessita un joc a la tele

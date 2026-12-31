@@ -15,8 +15,9 @@ import * as dibuix from './games/dibuix.js';
 import * as mimica from './games/mimica.js';
 import * as cartas from './games/cartas.js';
 import * as tanques from './games/tanques.js';
+import * as conquista from './games/conquista.js';
 
-export const GAMES = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques };
+export const GAMES = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista };
 export const PARTY_MODES = Object.keys(GAMES);
 export const isParty = (mode) => PARTY_MODES.includes(mode);
 
@@ -42,7 +43,39 @@ export function syncPairs(st, reshuffle = false) {
   for (let i = 0; i < singles.length; i += 2) g.push(singles.slice(i, i + 2).flat());
   // grups de més de 2 (no hauria de passar a la sala): es parteixen
   st.pairs = g.flatMap((x) => { const out = []; for (let i = 0; i < x.length; i += 2) out.push(x.slice(i, i + 2)); return out; });
+  syncGroups(st, reshuffle && st.mode === 'conquista');
   return st.pairs;
+}
+
+// Grups grans (Reinos de Olivaria): 1–3 equips equilibrats (±1). st.groupN: 'auto' | 1 | 2 | 3
+export function groupCount(st) {
+  const n = st.players.length, v = st.groupN || 'auto';
+  if (v === 'auto') return n <= 1 ? 1 : n <= 5 ? 2 : 3;
+  return Math.max(1, Math.min(Number(v) || 1, Math.max(1, n), 3));
+}
+export function syncGroups(st, reshuffle = false) {
+  const ids = st.players.map((p) => p.id), k = groupCount(st);
+  let g = reshuffle ? [] : (st.groups || []).map((x) => x.filter((id) => ids.includes(id)));
+  if (reshuffle) { const sh = shuffle([...ids]); g = Array.from({ length: k }, (_, i) => sh.filter((_, j) => j % k === i)); }
+  while (g.length < k) g.push([]);
+  while (g.length > k) { g.sort((a, b) => b.length - a.length); const x = g.pop(); g[g.length - 1].push(...x); }
+  const inG = new Set(g.flat());
+  for (const id of ids) if (!inG.has(id)) g.reduce((m, x) => (x.length < m.length ? x : m), g[0]).push(id);
+  for (let guard = 0; guard < 20; guard++) { // equilibra: com a molt 1 de diferència
+    const big = g.reduce((m, x) => (x.length > m.length ? x : m), g[0]), small = g.reduce((m, x) => (x.length < m.length ? x : m), g[0]);
+    if (big.length - small.length <= 1) break;
+    small.push(big.pop());
+  }
+  st.groups = g;
+  return g;
+}
+export function swapGroup(st, a, b) {
+  const g = syncGroups(st);
+  const fa = g.find((x) => x.includes(a)), fb = g.find((x) => x.includes(b));
+  if (!fa || !fb || a === b) return false;
+  if (fa === fb) return true;
+  fa[fa.indexOf(a)] = b; fb[fb.indexOf(b)] = a;
+  return true;
 }
 // Grups definitius per jugar: si queda algú sol, va a l'última parella
 export function finalGroups(st) {
@@ -74,6 +107,14 @@ export function teamCount(st) {
 
 export function startParty(st, now) {
   const G = GAMES[st.mode];
+  if (G.TEAMS === 'groups') { // equips grans fets a la sala (st.groups)
+    if (!st.players.length) return err('Hace falta al menos 1 jugador');
+    const g = syncGroups(st).filter((x) => x.length);
+    Object.assign(st, { phase: 'party', games: (st.games || 0) + 1, log: [], timer: null });
+    st.party = { kind: st.mode, teamMode: 'groups', teams: G.formTeams(st, g).map((t, k) => ({ ...t, name: joinNames(t.pids.map((id) => st.players.find((p) => p.id === id).name)) })), winners: [], startAt: now };
+    G.start(st, now);
+    return ok();
+  }
   const n = teamCount(st);
   if (n < G.LIMITS.min) return err(G.LIMITS.min === 2 ? (st.teamMode === 'parelles' ? 'Hacen falta al menos 2 parejas (4 personas)' : 'Hacen falta al menos 2 jugadores') : `Hacen falta al menos ${G.LIMITS.min} ${st.teamMode === 'parelles' ? 'parejas' : 'jugadores'}`);
   if (n > G.LIMITS.max) return err(`Como mucho ${G.LIMITS.max} ${st.teamMode === 'parelles' ? 'parejas' : 'jugadores'} en este juego${st.teamMode === 'parelles' ? '' : ': ¡probad por parejas!'}`);

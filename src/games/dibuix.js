@@ -8,6 +8,7 @@ export const LIMITS = { min: 2, max: 12 };
 export const T_WRITE = 60000, T_DRAW = 80000, T_GUESS = 40000, T_VOTE = 25000;
 const MAX_STEPS = 8;
 const OFF_GRACE = 8000;   // si només falten equips desconnectats, s'espera com a molt això
+const LATE_MS = 2500;     // marge després del final per als enviaments automàtics dels mòbils
 const POLL = 4000;        // el rellotge es revisa sovint per detectar-ho
 const REV_INTRO = 3000, REV_TEXT = 3800, REV_DRAW = 4800, REV_END = 2500;
 // la revelació va al ritme de la tele: cada pas compta des que la tele avisa que ja l'ensenya (op 'shown').
@@ -56,7 +57,7 @@ function chainFor(G, teamId) {
   return (G.base || 0) + ((ti - G.step) % n + n) % n;
 }
 
-const isOn = (st, pid) => st.players.find((p) => p.id === pid)?.connected !== false;
+const isOn = (st, pid) => { const p = st.players.find((x) => x.id === pid); return !!p && p.connected !== false; }; // qui ja no és a la sala (l'han tret) compta com a desconnectat
 const teamOn = (st, t) => t.pids.some((id) => isOn(st, id));
 
 function schedule(st, now) {
@@ -239,6 +240,8 @@ export function timer(st, now) {
   // write / draw / guess
   const pend = pendingTeams(st);
   const offOnly = pend.every((t) => !teamOn(st, t));
+  // marge: els mòbils envien sols el que tenien just abans del final; si arriba una mica tard, encara compta
+  if (now >= G.endsAt - 50 && now < G.endsAt + LATE_MS - 50 && pend.length && !offOnly) { st.timer = { at: G.endsAt + LATE_MS, kind: 'party' }; return false; }
   if (now >= G.endsAt - 50 || !pend.length || (offOnly && now >= G.stepAt + OFF_GRACE)) { endStep(st, now); return true; }
   if (offOnly) { st.timer = { at: Math.min(G.endsAt, G.stepAt + OFF_GRACE), kind: 'party' }; return false; }
   schedule(st, now);

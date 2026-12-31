@@ -131,6 +131,9 @@ export class GameRoom extends DurableObject {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     const att = ws.deserializeAttachment() || {};
+    // xarxa de seguretat: si l'alarma s'ha perdut (p. ex. el servidor s'ha reiniciat) i el rellotge ja ha vençut,
+    // qualsevol missatge (els mòbils i la tele fan ping cada 20 s) fa avançar la partida
+    if (this.st.timer && Date.now() > this.st.timer.at + 1500) await this.alarm();
 
     if (msg.t === 'hello') {
       const role = msg.role === 'tv' ? 'tv' : 'player';
@@ -147,6 +150,15 @@ export class GameRoom extends DurableObject {
     if (msg.t === 'ping') return this.send(ws, { t: 'pong' });
     if (!att.role) return;
 
+    // Karaoke: el nivell del micròfon del mòbil de qui canta va directe a la tele (afinòmetre en directe). No es desa res.
+    if (msg.t === 'kkm') {
+      if (att.role !== 'player' || this.st.phase !== 'party' || this.st.party?.kind !== 'karaoke' || this.st.party.step?.k !== 'sing') return;
+      if (!this.st.party.teams.find((t) => t.id === this.st.party.step.team)?.pids.includes(att.pid)) return; // només qui canta
+      const c = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 0);
+      const txt = JSON.stringify({ t: 'kkm', p: att.pid, n: Number(msg.n) || 0, l: c(msg.l), s: c(msg.s), v: msg.v ? 1 : 0 });
+      for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() || {}).role === 'tv') { try { s.send(txt); } catch {} }
+      return;
+    }
     // Batalla de tanques: els mandos del mòbil van directes a la tele (i la tele avisa els mòbils de vides i rondes).
     // No es desa res: és un simple repetidor, perquè la simulació la fa la tele.
     if (msg.t === 'tk' || msg.t === 'tkh') {

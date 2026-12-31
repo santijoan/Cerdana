@@ -44,7 +44,7 @@ export function view(S, ctx) {
   const i = G.teams.indexOf(G.teams.find((t) => t.id === me.id));
   const color = TANK_COLORS[i % TANK_COLORS.length], cname = TANK_NAMES[i % TANK_NAMES.length];
   const role = rolesFor(me, S.players)[ctx.pid] || 'all';
-  const head = `<div class="tkp-top" style="--tc:${color}">${miniTank(color)}<div class="tkp-who"><b>Tanque ${cname}</b><small>${G.stage === 'intro' ? 'Práctica' : `Ronda ${G.round} de ${MAX_ROUNDS}`} · ★ ${G.wins[me.id] || 0}/${WINS}</small></div>${G.stage === 'intro' || G.stage === 'play' ? `<span class="tkp-hp" id="tkHp">${'❤️'.repeat(LIVES)}</span>` : ''}</div>`;
+  const head = `<div class="tkp-top" style="--tc:${color}">${miniTank(color)}<div class="tkp-who"><b>Tanque ${cname}</b><small>${G.stage === 'intro' ? 'Práctica' : `Ronda ${G.round} de ${MAX_ROUNDS}`} · ★ ${G.wins[me.id] || 0}/${WINS}</small></div>${G.stage === 'intro' || G.stage === 'play' ? `<span class="tkp-hp" id="tkHp">${'❤️'.repeat(LIVES)}</span>` : ''}<button class="tkp-quit" data-tkquit title="Salir de la partida">🚪</button></div>`;
   if (G.stage === 'intro' || G.stage === 'play') {
     const rl = roleLine(S, ctx, role);
     const move = `<div class="tkp-stick move" data-stick="move"><div class="tkp-base"><div class="tkp-knob"></div></div><span class="tkp-lbl">🕹️ Mover</span></div>`;
@@ -146,6 +146,8 @@ export function bind(S, ctx) {
   myTeam = ctx.myTeam?.id || null;
   // la pantalla s'ha redibuixat: els dits d'abans ja no compten
   inp.mx = inp.my = inp.ax = inp.ay = 0;
+  // el mando tapa la capçalera del mòbil: el botó «Salir» (🚪) va dins del mando i fa servir el de la capçalera
+  const q = ctx.$('[data-tkquit]'); if (q) q.onclick = () => document.querySelector('#hdr [data-quit]')?.click();
   const pad = ctx.$('.tkp-pad');
   if (!pad) return;
   document.documentElement.classList.add('tk-lock');

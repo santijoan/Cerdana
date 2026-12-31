@@ -125,13 +125,13 @@ function updPlay(s, ctx, root) {
   if (catEl && ck !== lastCat) {
     lastCat = ck;
     if (T.picking) catEl.innerHTML = `<div class="mmt-catin pick"><span class="e">🙋</span><div><small>¡Acertado!</small><b>¿Quién lo ha adivinado?</b></div></div>`;
-    else if (T.cat) { const c = cat(T.cat); catEl.innerHTML = `<div class="mmt-catin"><span class="e">${c.emoji}</span><div><small>Categoria</small><b>${c.name}</b></div></div>`; }
+    else if (T.cat) { const c = cat(T.cat); catEl.innerHTML = `<div class="mmt-catin"><span class="e">${c.emoji}</span><div><small>Categoría</small><b>${c.name}</b></div></div>`; }
     else catEl.innerHTML = '';
   }
   const h = root.querySelector('#mmtHits');
   if (h && h.textContent !== String(T.hits)) h.textContent = T.hits;
   const p = root.querySelector('#mmtPass');
-  if (p) { const l = T.maxPass - T.passes; const v = `⏭️ ${l === 0 ? 'Ya no puede pasar' : `Puede pasar ${l} ${l === 1 ? 'vez' : 'veces'}`}`; if (p.textContent !== v) p.textContent = v; }
+  if (p) { const l = T.maxPass - T.passes; const v = `⏭️ ${l === 0 ? 'Ya no puede pasar' : `Puede pasar ${l} ${l === 1 ? 'vez' : 'veces'}`}`; if (p.dataset.t !== v) { p.dataset.t = v; p.textContent = v; } } // (amb emojis en imatge, textContent no coincidiria)
   // paraules ja resoltes (encertades o passades): xips que van apareixent
   const words = T.done || [];
   const dk = T.id + ':' + words.length;
@@ -197,7 +197,7 @@ export function render(s, prev, root, ctx, { tick: isTick }) {
   if (G.stage === 'intro') { const e = root.querySelector('#mmtIntroCd'); if (e) e.textContent = `empezamos en ${secs(G.introEndsAt, ctx)} s`; }
   else if (G.stage === 'ready') {
     const e = root.querySelector('#mmtReadyN'), n = secs(T.startAt, ctx);
-    if (e && e.textContent !== String(n || '🤫')) { e.textContent = n || '🤫'; restart(e); if (n > 0 && n <= 5) ctx.SFX.tick(); }
+    if (e && e.dataset.t !== String(n || '🤫')) { e.dataset.t = String(n || '🤫'); e.textContent = n || '🤫'; restart(e); if (n > 0 && n <= 5) ctx.SFX.tick(); }
   } else if (G.stage === 'play') updPlay(s, ctx, root);
   else if (G.stage === 'recap') { const e = root.querySelector('#mmtNextCd'); if (e && T.nextAt) e.textContent = `(${secs(T.nextAt, ctx)} s)`; }
   void isTick; void prev;

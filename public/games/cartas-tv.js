@@ -412,9 +412,9 @@ export function render(s, prev, root, ctx) {
   }
   const sb = root.querySelector('#ctvSkip');
   const lab = G.stage === 'intro' ? '▶️ Empezar ya' : G.stage === 'roundEnd' && !hold ? '⏭️ Siguiente ronda' : G.stage === 'deal' ? '▶️ Empezar' : '⏭️ Saltar turno';
-  if (sb.textContent !== lab) sb.textContent = lab;
+  if (sb.dataset.t !== lab) { sb.dataset.t = lab; sb.textContent = lab; } // (no textContent: amb emojis en imatge no coincidiria mai)
   sb.style.visibility = G.stage === 'done' || hold ? 'hidden' : '';
-  const kk = kick(s), kEl = root.querySelector('#ctvKick'); if (kEl.textContent !== kk) kEl.textContent = kk;
+  const kk = kick(s), kEl = root.querySelector('#ctvKick'); if (kEl.dataset.t !== kk) { kEl.dataset.t = kk; kEl.textContent = kk; }
   if (tableStage) { updTable(s, ctx, root); handleEvents(s, ctx, root, fresh); }
   else if (lastEv < 0 || G.stage !== 'intro') lastEv = G.evN || 0;
   if (s.paused) return;

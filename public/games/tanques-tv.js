@@ -20,6 +20,20 @@ const PUPS = {
   fast: { e: '🚀', t: '¡Turbo!', c: '#69db7c', dur: 8 },
 };
 const PUP_KEYS = Object.keys(PUPS);
+// Emojis dins del canvas: a les teles que no saben dibuixar emojis (classe emoji-img, vegeu shared/emoji.js)
+// es pinten amb les imatges Twemoji de /emoji/ en lloc del text (que sortiria com a quadradets).
+const EMO_IMG = new Map();
+function emoImg(e) {
+  if (!document.documentElement.classList.contains('emoji-img')) return null;
+  let im = EMO_IMG.get(e);
+  if (!im) { const cp = [...e].map((c) => c.codePointAt(0).toString(16)).filter((h) => h !== 'fe0f').join('-'); im = new Image(); im.src = '/emoji/' + cp + '.svg'; EMO_IMG.set(e, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+const EMO_RE = /\p{Extended_Pictographic}\uFE0F?(\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
+function emo(g, e, x, y, size) { // centrat a (x, y)
+  const im = emoImg(e);
+  if (im) g.drawImage(im, x - size / 2, y - size / 2, size, size); else { g.font = size + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, x, y); }
+}
 
 let cur = null;          // { s, ctx } de l'últim render
 let built = '', sim = null, raf = 0, lastT = 0, acc = 0, sideKey = '', ovKey = '', said = new Set(), hpKey = '', hpSentAt = 0, lastNarr = 0;
@@ -601,7 +615,7 @@ function drawTank(g, t, time) {
   g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.stroke();
   if (t.flash > 0) { g.fillStyle = `rgba(255,255,255,${t.flash * 4})`; g.beginPath(); g.arc(0, 0, 34, 0, 7); g.fill(); }
   if (t.shield > 0) { g.strokeStyle = `rgba(116,192,252,${0.55 + Math.sin(time * 8) * 0.25})`; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 26 + 12, 0, 7); g.stroke(); }
-  if (t.fast > 0 || t.rapid > 0 || t.triple > 0) { g.font = '18px sans-serif'; g.textAlign = 'center'; g.fillText((t.fast > 0 ? '🚀' : '') + (t.rapid > 0 ? '⚡' : '') + (t.triple > 0 ? '🔱' : ''), 0, 52); }
+  if (t.fast > 0 || t.rapid > 0 || t.triple > 0) { const es = [t.fast > 0 && '🚀', t.rapid > 0 && '⚡', t.triple > 0 && '🔱'].filter(Boolean); es.forEach((e, i) => emo(g, e, (i - (es.length - 1) / 2) * 20, 46, 18)); }
   g.restore();
 }
 function drawLabel(g, t) {
@@ -648,7 +662,7 @@ function draw(time) {
   for (const p of S.pups) {
     const P = PUPS[p.kind], bob = Math.sin(time * 4 + p.x) * 4, a = p.life < 3 ? (Math.sin(time * 18) > 0 ? 1 : 0.3) : 1;
     g.save(); g.globalAlpha = a; g.fillStyle = '#000a'; g.beginPath(); g.arc(p.x, p.y + bob, 21, 0, 7); g.fill();
-    g.strokeStyle = P.c; g.lineWidth = 4; g.stroke(); g.font = '24px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(P.e, p.x, p.y + bob + 1); g.restore();
+    g.strokeStyle = P.c; g.lineWidth = 4; g.stroke(); emo(g, P.e, p.x, p.y + bob + 1, 24); g.restore();
   }
   for (const t of S.tanks) if (!t.alive) drawTank(g, t, time);
   for (const p of S.parts) if (p.kind === 'smoke') { g.globalAlpha = Math.max(0, p.life / p.max) * 0.5; g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, p.size * (1.6 - p.life / p.max), 0, 7); g.fill(); }
@@ -672,7 +686,13 @@ function draw(time) {
   for (const r of S.rings) { g.strokeStyle = `rgba(255,240,200,${r.life / r.max})`; g.lineWidth = r.big ? 8 : 4; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.stroke(); }
   if (S.A.floor === 'nieve') { g.fillStyle = '#ffffffcc'; for (let i = 0; i < 70; i++) { const fx = (i * 197 + Math.sin(time + i) * 30) % W, fy = (i * 131 + time * (40 + (i % 5) * 12)) % H; g.beginPath(); g.arc(fx, fy, 2 + (i % 3), 0, 7); g.fill(); } }
   for (const t of S.tanks) drawLabel(g, t);
-  for (const x of S.texts) { g.globalAlpha = Math.min(1, x.life / x.max * 2); g.font = '700 26px Fredoka, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000c'; g.strokeText(x.text, x.x, x.y); g.fillStyle = x.color; g.fillText(x.text, x.x, x.y); }
+  for (const x of S.texts) {
+    g.globalAlpha = Math.min(1, x.life / x.max * 2); g.font = '700 26px Fredoka, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000c';
+    let txt = x.text; const es = emoImg('⭐') ? txt.match(EMO_RE) || [] : []; // teles sense emojis: les icones van en imatge, al davant
+    if (es.length) txt = txt.replace(EMO_RE, '').replace(/\s+/g, ' ').trim();
+    g.strokeText(txt, x.x, x.y); g.fillStyle = x.color; g.fillText(txt, x.x, x.y);
+    if (es.length) { const tw = g.measureText(txt).width; es.forEach((e, i) => emo(g, e, x.x - tw / 2 - 16 - i * 28, x.y - 9, 26)); }
+  }
   g.globalAlpha = 1;
   // compte enrere
   if (S.phase === 'count') {
@@ -684,7 +704,9 @@ function draw(time) {
     g.strokeText(txt, 0, 0); g.fillStyle = '#ffd43b'; g.fillText(txt, 0, 0); g.restore();
   }
   if (S.sudden && S.phase === 'fight' && S.t * 1000 < SUDDEN_MS + 2500) {
-    g.font = '800 90px Fredoka, sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText('☠️ ¡MUERTE SÚBITA!', W / 2, H / 2); g.fillStyle = '#ff6b6b'; g.fillText('☠️ ¡MUERTE SÚBITA!', W / 2, H / 2);
+    const sk = emoImg('☠️'), txt = sk ? '¡MUERTE SÚBITA!' : '☠️ ¡MUERTE SÚBITA!';
+    g.font = '800 90px Fredoka, sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(txt, W / 2, H / 2); g.fillStyle = '#ff6b6b'; g.fillText(txt, W / 2, H / 2);
+    if (sk) { const tw = g.measureText(txt).width; g.drawImage(sk, W / 2 - tw / 2 - 100, H / 2 - 75, 84, 84); }
   }
 }
 

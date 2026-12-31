@@ -88,6 +88,7 @@ function render(prev) {
   $('#hdr').classList.toggle('hidden', !m);
   if (m) renderHeader();
   notify(prev);
+  buzzTurn(prev);
   if (s.phase === 'over' && prev?.phase !== 'over') ui.tab = 'joc'; // en acabar, tothom veu el final (després pot mirar la libreta i l'historial)
 
   let h;
@@ -134,9 +135,32 @@ function renderHeader() {
   const s = S, m = ['lobby'].includes(s.phase) ? me() : seat();
   const myTurn = s.phase === 'turn' && s.turn?.pid === sid();
   const h = `${avatar(m, photos)}<div class="grow"><div class="nm">${esc(m.name)}</div>
-    <div class="meta">${s.phase === 'turn' || s.phase === 'over' ? `🔍 ${m.pistas} pista${m.pistas === 1 ? '' : 's'} · 🃏 ${m.handCount} cartas${m.out ? ` · ❌ ${m.mates?.length ? 'eliminados' : 'eliminado'}` : ''}` : `Partida ${esc(code)}`}${s.phase !== 'lobby' && m.mates?.length ? (m.mates.length > 1 ? ' · 👫 en trío' : ' · 👫 en pareja') : ''}</div></div>
+    <div class="meta">${s.phase === 'turn' || s.phase === 'over' ? `🔍 ${m.pistas} pista${m.pistas === 1 ? '' : 's'} · 🃏 ${m.handCount}${m.out ? ` · ❌ ${m.mates?.length ? 'eliminados' : 'eliminado'}` : ''}` : `Partida ${esc(code)}`}${s.phase !== 'lobby' && m.mates?.length ? (m.mates.length > 1 ? ' · 👫 trío' : ' · 👫 pareja') : ''}</div></div>
     ${myTurn ? '<span class="turnpill">¡Te toca!</span>' : ''}${s.phase !== 'lobby' ? '<button class="hq" data-quit title="Salir de la partida">🚪</button>' : ''}`;
   if ($('#hdr')._h !== h) { $('#hdr').innerHTML = h; $('#hdr')._h = h; }
+}
+
+// vibració quan et toca fer alguna cosa als altres jocs (festa, trivial, bingo). Només en el canvi a «et toca»,
+// mai en cada repintat. (El Misteri ho fa a notify(); ¡Última! ho fa el seu mòdul.)
+function turnKey(s) {
+  if (!s || s.paused) return '';
+  const P = s.party, t = s.myParty?.team;
+  if (s.phase === 'party' && P && t) {
+    if (P.kind === 'oca' || P.kind === 'parchis') return P.turn?.team === t ? 'T' + P.turn.id : '';
+    if (P.kind === 'mimica') return P.turn?.actor === pid && ['ready', 'play'].includes(P.stage) ? 'M' + P.turn.id : '';
+    if (P.kind === 'dibuix') return ['write', 'draw', 'guess'].includes(P.stage) ? 'D' + P.round + ':' + P.step : '';
+    if (P.kind === 'tanques') return P.stage === 'play' ? 'K' + P.round : '';
+    if (P.kind === 'karaoke') return P.step?.team === t && P.step?.k === 'choose' ? 'S' + P.step.id : '';
+    return '';
+  }
+  if (s.phase === 'quiz') return s.quiz?.cur?.state === 'ask' ? 'Q' + s.quiz.idx : '';
+  if (s.phase === 'bingo') return s.bingo?.cur && s.bingo.idx === 0 ? 'B' + s.games : ''; // només en començar (no a cada cançó/número)
+  return '';
+}
+function buzzTurn(prev) {
+  if (!prev || !me()) return;
+  const k = turnKey(S);
+  if (k && k !== turnKey(prev)) vib([200, 100, 200]);
 }
 
 // avisos (vibració)
@@ -182,8 +206,9 @@ function joinView() {
 // Partida començada i aquest mòbil no és de cap jugador: pot ocupar el lloc d'algú desconnectat
 function reclaimView() {
   const off = S.players.filter((p) => !p.connected);
-  return `<div class="center"><div class="big-emoji">🕵️</div><h1>La partida ya ha empezado</h1>
-    <p class="muted">${off.length ? 'Si ya jugabas con otro móvil (o has cambiado de móvil), toca tu personaje para continuar:' : 'Todos los jugadores están conectados. ¡Espera a la próxima partida!'}</p></div>
+  const left = (S.gone || []).some((g) => g.id === pid); // aquest mòbil ha sortit (🚪) o l'han tret des de la tele
+  return `<div class="center"><div class="big-emoji">${left ? '🚪' : '🕵️'}</div><h1>${left ? 'Has salido de la partida' : 'La partida ya ha empezado'}</h1>
+    <p class="muted">${left ? 'Podrás volver a entrar cuando empiece la próxima, desde la sala.' : off.length ? 'Si ya jugabas con otro móvil (o has cambiado de móvil), toca tu personaje para continuar:' : 'Todos los jugadores están conectados. ¡Espera a la próxima partida!'}</p></div>
     <div class="chars">${off.map((p) => ({ ...p, mates: undefined, name: p.ownName || p.name })).map((p) => `<button class="char" data-reclaim="${p.id}" style="--c:${colorOf(p)}">${avatar(p, photos)}<b>${esc(p.name)}</b><small>¡Soy yo!</small></button>`).join('')}</div>`;
 }
 
@@ -246,20 +271,24 @@ function lobbyView() {
     <h1>¡Hola, ${esc(m.name)}!</h1><p class="muted">Ya estás dentro. Mira la tele 📺</p>
     <button class="btn ghost" data-act="photo">📸 ${photos[m.id] ? 'Cambiar mi foto' : 'Hazte una foto'}</button>
     <div class="panel"><b>${S.players.length}</b> jugador${S.players.length === 1 ? '' : 'es'}: ${S.players.map((p) => esc(p.name)).join(', ')}</div>
-    ${S.teamMode === 'parelles' ? ((g) => `<div class="panel">👫 <b>Jugáis por parejas.</b> ${g && g.length > 1 ? `Tu pareja: <b>${g.filter((id) => id !== pid).map((id) => esc(P(id)?.name || '')).join(' y ')}</b>` : 'Todavía no tienes pareja: se hará al empezar.'}<br><small class="muted">La pareja la puedes cambiar desde la tele.</small></div>`)((S.pairs || []).find((x) => x.includes(pid))) : ''}
+    ${S.teamMode === 'parelles' && S.mode !== 'conquista' ? ((g) => `<div class="panel">👫 <b>Jugáis por parejas.</b> ${g && g.length > 1 ? `Tu pareja: <b>${g.filter((id) => id !== pid).map((id) => esc(P(id)?.name || '')).join(' y ')}</b>` : 'Todavía no tienes pareja: se hará al empezar.'}<br><small class="muted">La pareja la puedes cambiar desde la tele.</small></div>`)((S.pairs || []).find((x) => x.includes(pid))) : ''}
+    ${S.mode === 'conquista' ? ((g, k) => `<div class="panel">🏰 <b>${g ? `Vas en el equipo ${k + 1}` : 'Los equipos se hacen en la tele'}</b>${g && g.length > 1 ? ` con <b>${g.filter((id) => id !== pid).map((id) => esc(P(id)?.name || '')).join(', ')}</b>` : g ? ' (de momento, tú solo)' : ''}.<br><small class="muted">Los equipos se pueden cambiar desde la tele. El reino (humanos, elfos o enanos) se sortea al empezar.</small></div>`)((S.groups || []).find((x) => x.includes(pid)), (S.groups || []).findIndex((x) => x.includes(pid))) : ''}
     <button class="btn" data-act="start" ${S.players.length < ((S.mode || 'misteri') === 'misteri' ? 2 : 1) ? 'disabled' : ''}>🚀 Empezar la partida</button>
     <button class="btn ghost sm" data-act="leave" style="align-self:center">Cambiar de personaje</button></div>
     ${(S.mode || 'misteri') === 'misteri' ? HOWTO : PARTY_INFO[S.mode] ? `<div class="panel howto"><h2>${PARTY_INFO[S.mode].emoji} ${esc(PARTY_INFO[S.mode].name)}</h2><p>${esc(PARTY_INFO[S.mode].desc)}</p></div>` : ''}`;
 }
-const HOWTO = `<div class="panel howto"><h2>📖 Cómo se juega</h2><ol>
-  <li>🕵️ Hay que descubrir <b>quién</b> lo ha hecho, <b>dónde</b> y <b>con qué</b>. Esas 3 cartas están en el <b>sobre secreto</b>.</li>
-  <li>🃏 Tus cartas (pestaña <b>Cartas</b>) <b>no</b> son la solución: ya salen tachadas en tu <b>📒 Libreta</b>.</li>
-  <li>🎲 En tu turno, tira el dado y entra en una habitación (<b>no hace falta el número exacto</b>). Dentro, haz una <b>sospecha</b>.</li>
-  <li>🤫 Si alguien tiene una de esas cartas, te la enseña en secreto. Si te toca a ti, eliges cuál enseñas.</li>
-  <li>✨ Casillas: 🔍 Lupa, 🕯️ Interrogatorio, ☎️ Teléfono, 🎩 Mayordomo, 🐩 Coco, 💭 Sospecha libre, 🗝️ Atajo, 🕸️ Trampa… y juegos para todos que dan <b>pistas</b>.</li>
-  <li>🔍 Con una pista espías a quien quieras y eliges qué tipo de carta ver (quién, dónde o con qué).</li>
-  <li>🎩 Cada pocos turnos, el mayordomo descarta una carta delante de todos.</li>
-  <li>⚖️ Cuando lo tengas claro, <b>acusa</b>. Si aciertas, ganas; si fallas, ¡quedas eliminado!</li>
+const HT_SQ = ['lupa', 'interrogatorio', 'telefono', 'mayordomo', 'coco', 'sospecha', 'atajo', 'trampa', 'suerte'];
+const HOWTO = `<div class="panel howto"><h2>📖 Cómo se juega</h2>
+  <p class="ht-goal">🎯 Hay que descubrir <b>quién</b> lo hizo, <b>dónde</b> y <b>con qué</b>. Esas 3 cartas están escondidas en el <b>sobre secreto</b> 🔒.</p>
+  <ol>
+  <li><b>🃏 Mira tus cartas.</b> Las que tienes tú <b>no</b> son la solución: ya salen tachadas en tu <b>📒 Libreta</b>.</li>
+  <li><b>🎲 En tu turno, tira el dado</b> y elige a dónde vas. Para entrar en una <b>habitación 🚪</b> no hace falta el número exacto.</li>
+  <li><b>💭 En una habitación, haz una sospecha:</b> eliges <b>quién</b> y <b>con qué</b> (el <b>dónde</b> es la habitación en la que estás).<div class="ht-ex">Ejemplo: «Creo que fue <b>Carlos</b>, en la <b>cocina</b>, con el <b>mando</b>».</div></li>
+  <li><b>🤫 Te enseñan una carta en secreto.</b> El siguiente que tenga alguna de esas 3 cartas te enseña <b>una</b>, solo en tu móvil. Así sabes que esa no es. Si te toca enseñar a ti, el móvil te avisa y eliges cuál.</li>
+  <li><b>✨ Casillas especiales</b> del tablero:<div class="ht-sq">${HT_SQ.map((k) => `<span class="t-${k}"><i>${SPACE_INFO[k].emoji}</i><b>${esc(SPACE_INFO[k].label)}</b> ${esc(SPACE_INFO[k].desc)}</span>`).join('')}<span class="t-trivia"><i>🎮</i><b>Juegos</b> Votación, trivial, reflejos… ¡ganan pistas!</span></div></li>
+  <li><b>🔍 Las pistas</b> se ganan en casillas y juegos. Cada pista sirve para <b>mirar en secreto una carta</b> de quien quieras (y eliges si quieres ver un quién, un dónde o un con qué). Hasta 2 por turno.</li>
+  <li><b>🎩 El mayordomo</b>, cada pocos turnos, dice delante de todos una carta que <b>no</b> está en el sobre. Se tacha sola en todas las libretas.</li>
+  <li><b>⚖️ ¿Lo tienes claro? ¡Acusa!</b> (al empezar o al acabar tu turno). Si aciertas las 3, <b>¡ganas!</b> Si fallas, quedas eliminado… pero sigues enseñando tus cartas.</li>
 </ol></div>`;
 
 function introView() {
@@ -296,6 +325,7 @@ function targetPicker(attr, withKind) {
   return `${withKind ? `<h3>¿Qué quieres ver?</h3><div class="row kinds">${[['', '🎲 Cualquiera'], ...KINDS].map(([k, t]) => `<button class="btn ${kind === k ? '' : 'ghost'} sm" data-kind="${k}">${t}</button>`).join('')}</div>` : ''}
     <h3>¿A quién?</h3><div class="stack">${others.map((p) => `<button class="btn ghost dir-btn" data-${attr}="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${p.handCount} cartas${S.me.priv.filter((r) => r.from === p.id && r.card).length ? ` · ya has visto ${new Set(S.me.priv.filter((r) => r.from === p.id && r.card).map((r) => r.card)).size}` : ''}</small></span></button>`).join('')}</div>`;
 }
+const tip = (h) => `<div class="tip">${h}</div>`;
 const endCd = (T) => (T.endsAt ? `<p class="center muted" style="margin:8px 0 0">⏱️ El turno pasa solo en <b class="cd" data-end="${T.endsAt}"></b> s</p>` : '');
 
 function gameView() {
@@ -342,7 +372,7 @@ function gameView() {
     return `<div class="panel center"><div class="me-av">${avatar(cur, photos)}</div><h2>Turno de ${esc(cur.name)}</h2><p class="muted">${what}</p></div>
       ${m.out ? '<div class="panel">❌ Te has equivocado en la acusación: ya no puedes ganar, pero sigues enseñando cartas cuando te las pidan.</div>' : ''}
       ${pc.length ? `<div class="panel butler-p">🎩 <b>Pista del mayordomo:</b> ${esc(CARD[pc[pc.length - 1].card].name)} no está en el sobre.<br><small class="muted">Ya está tachado en tu libreta.</small></div>` : ''}
-      <p class="muted center">Mira la tele 📺 · Apunta lo que descubras en la 📒 Libreta</p>`;
+      ${m.out ? '' : tip(`💡 <b>Mientras esperas:</b> mira la tele 📺 y apunta en la 📒 <b>Libreta</b> lo que vayas descubriendo. Si alguien sospecha de una carta que tienes, el móvil te avisará para que se la enseñes.`)}`;
   }
 
   // ---- el meu torn ----
@@ -354,6 +384,7 @@ function gameView() {
   if (T.step === 'accuse') {
     const ok = ui.sel.as && ui.sel.ai && ui.sel.ar;
     return `<div class="panel hot"><h2>⚖️ Acusación final</h2><p>Si aciertas, <b>¡ganas!</b> Si fallas, quedas eliminado. Piénsatelo bien…</p></div>
+      ${tip('💡 Elige las 3 cartas que crees que hay en el sobre. Las <b>tachadas</b> seguro que no son: mira tu 📒 Libreta.')}
       <h3>¿Quién?</h3>${pickGrid('suspect', G.s, 'as')}
       <h3>¿Dónde?</h3>${pickGrid('room', G.r, 'ar')}
       <h3>¿Con qué?</h3>${pickGrid('item', G.i, 'ai')}
@@ -370,20 +401,25 @@ function gameView() {
     case 'start': {
       const pt = S.passages?.[m.pos];
       const passTo = room && pt !== undefined ? roomOf(pt) : null;
-      return `${room ? roomHead(room, `Estás ${esc(CARD[room].a)}`) : ''}<div class="panel center"><h2>🎲 ¡Te toca!</h2>
-        ${m.summoned && room ? `<p>Te han llevado ${esc(toRoom(CARD[room].a))}. Puedes sospechar aquí sin tirar el dado.</p>` : ''}
-        ${m.mates?.length ? '<p class="muted">👫 Jugáis en pareja: decididlo juntos, cualquiera de los dos móviles puede jugar.</p>' : ''}</div>
+      const hints = [m.summoned && room ? `💭 Te han traído ${esc(toRoom(CARD[room].a))}: puedes <b>sospechar aquí</b> sin tirar el dado, o tirar y moverte.` : `👉 <b>Tira el dado</b> y elige a dónde ir. Lo mejor es <b>entrar en una habitación 🚪</b>: allí podrás hacer una sospecha.`,
+        passTo ? `🗝️ Desde aquí hay un <b>pasadizo secreto</b>: te lleva directo ${esc(toRoom(CARD[passTo].a))} sin tirar.` : '',
+        m.pistas > 0 && leftPistas > 0 ? `🔍 Tienes <b>${m.pistas} pista${m.pistas === 1 ? '' : 's'}</b>: cada una sirve para mirar en secreto una carta de otro jugador.` : '',
+        m.mates?.length ? '👫 Jugáis en pareja: decididlo juntos, cualquiera de los dos móviles puede jugar.' : ''].filter(Boolean);
+      // primer el botó principal (que es vegi sense fer scroll), després els consells
+      return `${room ? roomHead(room, `Estás ${esc(CARD[room].a)}`) : ''}
         <div class="stack"><button class="btn" data-act="roll">🎲 Tirar el dado</button>
         ${m.summoned && room ? `<button class="btn green" data-act="suggestHere">💭 Sospechar aquí (${esc(CARD[room].short)})</button>` : ''}
-        ${passTo ? `<button class="btn ghost" data-act="passage">🚪 Pasadizo secreto ${esc(toRoom(CARD[passTo].a))}</button>` : ''}</div>${extra()}`;
+        ${passTo ? `<button class="btn ghost" data-act="passage">🚪 Pasadizo secreto ${esc(toRoom(CARD[passTo].a))}</button>` : ''}</div>${extra()}
+        <div style="margin-top:14px">${tip(hints.join('<br>'))}</div>`;
     }
     case 'choose':
-      return `<div class="panel center"><div class="big-emoji">🎲</div><h2>¡Has sacado un ${T.roll.v}!</h2><p class="muted">¿Hacia dónde vas? Para entrar en una habitación no hace falta el número exacto.</p></div>
+      return `<div class="panel center"><div class="big-emoji">🎲</div><h2>¡Has sacado un ${T.roll.v}!</h2><p class="muted">¿Hacia dónde vas?</p></div>
+        ${tip('👉 <b>Elige una casilla.</b> Las <b>verdes</b> son habitaciones 🚪: allí harás una sospecha (no hace falta el número exacto). Debajo de cada una pone qué pasa si caes ahí.')}
         <div class="stack">${T.options.map((o, i) => { const L = spaceLabel(s.board, o.to); const r = roomOf(o.to); return `<button class="btn ${r ? 'green' : 'ghost'} dir-btn" data-choose="${i}"><span class="e">${o.dir === 'cw' ? '➡️' : '⬅️'}</span>${r ? `<span class="rpic">${roomSVG(r)}</span>` : `<span class="e">${L.emoji}</span>`}<span>${esc(L.label)}<small>${o.steps < T.roll.v ? `🚪 Entras a ${o.steps} casilla${o.steps === 1 ? '' : 's'} · ` : ''}${esc(L.desc || '')}</small></span></button>`; }).join('')}</div>`;
     case 'suggest': {
       const free = !!T.free;
       const ok = ui.sel.ss && ui.sel.si && (!free || ui.sel.sr);
-      return `${free ? sqHead('sospecha', 'Puedes sospechar de <b>cualquier habitación</b> sin moverte.') : roomHead(room, `💭 Estás ${esc(CARD[room].a)}`)}<p class="muted">Haz tu sospecha: los demás te tendrán que enseñar una carta si tienen alguna.</p>
+      return `${free ? sqHead('sospecha', 'Puedes sospechar de <b>cualquier habitación</b> sin moverte.') : roomHead(room, `💭 Estás ${esc(CARD[room].a)}`)}${tip(`👉 <b>Haz tu sospecha:</b> toca <b>quién</b>${free ? ', <b>dónde</b>' : ''} y <b>con qué</b>. Mejor elige cartas que <b>no</b> estén tachadas (las tachadas ya sabes que no son). Si alguien tiene una, te la enseñará en secreto.`)}
         <h3>¿Quién lo ha hecho?</h3>${pickGrid('suspect', G.s, 'ss')}
         ${free ? `<h3>¿Dónde?</h3>${pickGrid('room', G.r, 'sr')}` : ''}
         <h3>¿Con qué?</h3>${pickGrid('item', G.i, 'si')}
@@ -408,9 +444,13 @@ function gameView() {
       return `<h2>🗝️ ¿A qué habitación quieres ir?</h2><p class="muted">Allí harás una sospecha.</p>${pickGrid('room', G.r, 'pr')}<div style="margin-top:14px"><button class="btn green" data-act="pickRoom" ${ui.sel.pr ? '' : 'disabled'}>Ir allí</button></div>`;
     case 'pickPlayer':
       return `<h2>🔀 ¿Con quién te cambias de sitio?</h2><div class="stack">${s.players.filter((p) => !p.partnerOf && p.id !== sid()).map((p) => `<button class="btn ghost dir-btn" data-swap="${p.id}">${avatar(p, photos)}<span>${esc(p.name)}<small>${esc(spaceLabel(s.board, p.pos).label)}</small></span></button>`).join('')}</div>`;
-    case 'end':
-      return `<div class="panel center"><h2>✅ ¿Nada más?</h2><p class="muted">Puedes usar ${leftPistas < 2 ? 'otra' : 'una'} pista, acusar o pasar el turno.</p></div>
-        <div class="stack"><button class="btn green" data-act="endTurn">👉 Acabar mi turno</button></div>${extra()}${endCd(T)}`;
+    case 'end': {
+      const what = T.suerte ? `<div class="panel center sqp sm t-suerte"><div class="big-emoji">${T.suerte.emoji || '🎁'}</div><h3 style="margin:2px 0">Carta de la suerte</h3><p>${esc(T.suerte.text)}</p></div>`
+        : T.space && SPACE_INFO[T.space] && !['suerte', 'lupa', 'interrogatorio', 'telefono', 'pregunta', 'trivia', 'reflejos', 'numero'].includes(T.space) && !T.refute ? sqHead(T.space, esc(SPACE_INFO[T.space].long || SPACE_INFO[T.space].desc)).replace('sqp ', 'sqp sm ') : '';
+      return `${what}${what ? '' : '<div class="panel center" style="padding:12px"><h2 style="margin:0">✅ ¿Nada más?</h2></div>'}
+        <div class="stack"><button class="btn green" data-act="endTurn">👉 Acabar mi turno</button></div>${extra()}${endCd(T)}
+        <div style="margin-top:14px">${tip(`💡 ${m.pistas > 0 && leftPistas > 0 ? `🔍 <b>Usa ${leftPistas < 2 ? 'otra' : 'una'} pista</b> para mirar una carta de otro jugador, ` : ''}⚖️ <b>acusa</b> si ya sabes la solución, o 👉 <b>acaba tu turno</b>.`)}</div>`;
+    }
   }
   return '';
 }
@@ -451,12 +491,18 @@ function notesView() {
       const known = inHand || seenFrom || pub;
       const mk = mark(c.id);
       const why = inHand ? (seat()?.mates?.length ? '🃏 La tenéis vosotros' : '🃏 La tienes tú') : seenFrom === 'tel' ? '☎️ El mayordomo: no está en el sobre' : seenFrom ? `👁️ La tiene ${nm(seenFrom)}` : pub ? '🎩 Descartada por el mayordomo' : '';
-      return `<div class="note ${sure ? 'sure' : known || mk === '❌' ? 'known' : ''}">${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
+      const MK = { '❌': ['m-no', '❌ No'], '❓': ['m-q', '❓ Duda'], '✅': ['m-yes', '✅ ¡Es!'] }[mk] || ['m-0', 'Toca'];
+      const tap = !sure && !known;
+      return `<div class="note ${sure ? 'sure' : known || mk === '❌' ? 'known' : ''} ${tap ? 'tap ' + MK[0] : ''}" ${tap ? `data-mark="${c.id}" role="button"` : ''}>${CARD[c.id].kind === 'suspect' ? avatar(c.id, photos) : `<span class="e">${c.emoji}</span>`}<div class="n"><span class="nn">${esc(c.name)}</span>
         ${sure ? '<div class="s">☎️ ¡Está en el sobre!</div>' : known ? `<div class="s">${why}</div>` : ''}</div>
-        ${sure ? '<span class="tagm ok">✅ en el sobre</span>' : known ? '<span class="tagm">✗ descartada</span>' : `<button class="mk" data-mark="${c.id}">${mk || '·'}</button>`}</div>`;
+        ${sure ? '<span class="tagm ok">✅ en el sobre</span>' : known ? '<span class="tagm">✗ descartada</span>' : `<span class="mk ${MK[0]}">${MK[1]}</span>`}</div>`;
     }).join('')}`;
   };
-  return `<h2>📒 Mi libreta de detective</h2><p class="muted">Lo que sabes seguro se tacha solo. Toca el botón para apuntar: ❌ descartado · ❓ dudoso · ✅ ¡creo que es!</p>
+  const G = S.inGame;
+  return `<h2>📒 Mi libreta de detective</h2>
+    <div class="nb-help"><p>✔️ Lo que sabes <b>seguro</b> se tacha <b>solo</b>: tus cartas, las que te enseñan y las pistas del mayordomo 🎩.</p>
+    <p>👆 Para tus sospechas, <b>toca una fila</b> y va cambiando: <span class="mk m-no">❌ No</span> <span class="mk m-q">❓ Duda</span> <span class="mk m-yes">✅ ¡Es!</span></p>
+    ${G ? `<p class="muted">En esta partida hay <b>${G.suspects.length}</b> sospechosos, <b>${G.rooms.length}</b> habitaciones y <b>${G.items.length}</b> objetos: solo salen esos.</p>` : ''}</div>
     ${sec('¿Quién?', GS())}${sec('¿Dónde?', GR())}${sec('¿Con qué?', GI())}`;
 }
 

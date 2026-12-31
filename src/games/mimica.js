@@ -13,7 +13,7 @@ const USED_KEEP = WORDS.length - 60; // si queden menys de 60 paraules noves a l
 
 const rid = () => Math.random().toString(36).slice(2, 9);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const isOn = (st, pid) => st.players.find((p) => p.id === pid)?.connected !== false;
+const isOn = (st, pid) => { const p = st.players.find((x) => x.id === pid); return !!p && p.connected !== false; }; // qui ja no és a la sala (l'han tret) compta com a desconnectat
 const teamById = (G, id) => G.teams.find((t) => t.id === id);
 
 export function start(st, now) {

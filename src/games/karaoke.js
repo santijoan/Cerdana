@@ -2,23 +2,28 @@
 // i els altres el puntuen d'1 a 5 estrelles.
 // Els vots es guarden amb clau pid+'#' perquè cap clau acabi en "At" (el despausat mou els camps …At).
 // Fases (G.step.k): intro → choose → ready → sing → vote | applause → reveal → (següent equip) … → partyOver
+// Afinòmetre: el mòbil de qui canta pot escoltar amb el micròfon i envia una nota 0-100 ('mic'); es guarda a G.mic i a la
+// revelació se suma als vots (fins a +1 ⭐) o es fa la mitjana amb l'aplaudiment (mode d'un sol equip).
+// Si un vídeo no es pot reproduir (la tele ho diu amb 'bad'), es canvia per una altra cançó (com a molt 2 vegades).
 import { KSONGS } from '../../public/games/karaoke-songs.js';
 import { ok, err } from '../party.js';
 
 export const LIMITS = { min: 1, max: 12 };
-export const KK = { INTRO_MS: 7000, CHOOSE_MS: 20000, CHOOSE_OFF_MS: 5000, READY_MS: 5000, SING_MS: 240000, NOVID_MS: 90000, VOTE_MS: 15000, APPLAUSE_MS: 10000, REVEAL_MS: 7500, EARLY_MS: 1500 };
+export const KK = { INTRO_MS: 7000, CHOOSE_MS: 20000, CHOOSE_OFF_MS: 5000, READY_MS: 5000, SING_MS: 240000, NOVID_MS: 90000, BAD_SING_MS: 25000, MAX_SWAPS: 2, VOTE_MS: 15000, APPLAUSE_MS: 10000, REVEAL_MS: 7500, EARLY_MS: 1500 };
 
 const rid = () => Math.random().toString(36).slice(2, 9);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
-const isOn = (st, pid) => st.players.find((p) => p.id === pid)?.connected !== false;
+const isOn = (st, pid) => { const p = st.players.find((x) => x.id === pid); return !!p && p.connected !== false; }; // qui ja no és a la sala (l'han tret) compta com a desconnectat
 const teamOn = (st, t) => t.pids.some((id) => isOn(st, id));
 const T = (G, id) => G.teams.find((t) => t.id === id);
 
 // 4 cançons que encara no s'han cantat, barrejant idiomes (castellà i anglès)
 // SING_MS = màxim 4 minuts; la tele avisa quan sap quant dura el vídeo (op 'left') o quan s'acaba ('ended')
 function options(G, avoid = []) {
-  let pool = KSONGS.filter((v) => !G.used.includes(v.id) && !avoid.includes(v.id));
+  const bad = G.bad || [];
+  let pool = KSONGS.filter((v) => !G.used.includes(v.id) && !avoid.includes(v.id) && !bad.includes(v.id));
+  if (pool.length < 4) pool = KSONGS.filter((v) => !G.used.includes(v.id) && !bad.includes(v.id));
   if (pool.length < 4) pool = KSONGS.filter((v) => !G.used.includes(v.id));
   if (pool.length < 4) pool = [...KSONGS];
   const out = [];
@@ -43,6 +48,8 @@ export function start(st, now) {
   }
   G.idx = -1;
   G.used = [];
+  G.bad = [];
+  G.mic = null;
   G.perfs = [];
   G.score = Object.fromEntries(G.teams.map((t) => [t.id, 0]));
   G.votes = {};
@@ -69,12 +76,25 @@ function nextTeam(st, now) {
 function choose(st, song, auto, now) {
   const G = st.party, S = G.step;
   G.used.push(song);
+  G.mic = null;
   setStep(st, { k: 'ready', team: S.team, round: S.round, n: S.n, song, auto: !!auto, endsAt: now + KK.READY_MS }, now);
+}
+
+// el vídeo d'aquesta cançó no es pot veure (ni el de recanvi): se'n posa una altra i es torna a comptar
+function swapSong(st, now) {
+  const G = st.party, S = G.step;
+  if (!G.bad.includes(S.song)) G.bad.push(S.song);
+  const next = options(G)[0];
+  if (!next) return false;
+  G.used.push(next);
+  G.mic = null;
+  setStep(st, { k: 'ready', team: S.team, round: S.round, n: S.n, song: next, auto: !!S.auto, swaps: (S.swaps || 0) + 1, swapped: S.song, endsAt: now + KK.READY_MS + 2000 }, now);
+  return true;
 }
 
 function sing(st, now) {
   const G = st.party, S = G.step;
-  setStep(st, { k: 'sing', team: S.team, round: S.round, n: S.n, song: S.song, startAt: now, endsAt: now + KK.SING_MS }, now);
+  setStep(st, { k: 'sing', team: S.team, round: S.round, n: S.n, song: S.song, swaps: S.swaps || 0, startAt: now, endsAt: now + KK.SING_MS }, now);
 }
 
 const votersOf = (st, teamId) => st.party.teams.filter((t) => t.id !== teamId).flatMap((t) => t.pids);
@@ -104,11 +124,16 @@ function reveal(st, now) {
   const applause = S.k === 'applause';
   const vals = applause ? [] : S.voters.map((id) => G.votes[id + '#']).filter((v) => v >= 1 && v <= 5);
   const avg = vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : 0;
-  const meter = applause ? Math.min(100, 35 + G.claps * 3) : null;
-  const perf = { team: S.team, round: S.round, song: S.song, avg, votes: vals.length, voters: applause ? 0 : S.voters.length, applause: meter };
+  const claps = applause ? Math.min(100, 35 + G.claps * 3) : null;
+  // afinòmetre: nota del micròfon (0-100) si el mòbil de qui cantava l'ha enviada
+  const mic = G.mic && G.mic.n === S.n ? G.mic.score : null;
+  const bonus = mic != null ? Math.round(mic) / 100 : 0; // fins a +1 ⭐
+  const total = Math.round((avg + bonus) * 100) / 100;
+  const meter = applause ? (mic != null ? Math.round((claps + mic) / 2) : claps) : null;
+  const perf = { team: S.team, round: S.round, song: S.song, avg, votes: vals.length, voters: applause ? 0 : S.voters.length, applause: meter, claps, mic, total };
   G.perfs.push(perf);
-  if (!applause) G.score[S.team] = Math.round((G.score[S.team] + avg) * 100) / 100;
-  setStep(st, { k: 'reveal', team: S.team, round: S.round, n: S.n, song: S.song, avg, votes: vals.length, voters: perf.voters, applause: meter, last: G.idx >= G.queue.length - 1, endsAt: now + KK.REVEAL_MS }, now);
+  if (!applause) G.score[S.team] = Math.round((G.score[S.team] + total) * 100) / 100;
+  setStep(st, { k: 'reveal', team: S.team, round: S.round, n: S.n, song: S.song, avg, votes: vals.length, voters: perf.voters, applause: meter, claps, mic, bonus, total, last: G.idx >= G.queue.length - 1, endsAt: now + KK.REVEAL_MS + (mic != null ? 2000 : 0) }, now);
 }
 
 function finish(st) {
@@ -160,6 +185,16 @@ export function act(st, me, team, msg, now) {
       endSing(st, now);
       return ok();
     }
+    case 'mic': {
+      // nota de l'afinòmetre (parcial durant la cançó o final en acabar): es queda la millor dels mòbils de l'equip
+      if (!mine || Number(msg.n) !== S.n || !['sing', 'vote', 'applause'].includes(S.k)) return ok({ silentFor: me.id });
+      const sc = Math.round(Number(msg.score));
+      if (!(sc >= 0 && sc <= 100)) return err('Nota no válida');
+      if (!G.mic || G.mic.n !== S.n) G.mic = { n: S.n, score: 0, by: {} };
+      G.mic.by[me.id + '#'] = sc;
+      G.mic.score = Math.max(...Object.values(G.mic.by));
+      return ok({ silentFor: me.id });
+    }
     case 'vote': {
       if (S.k !== 'vote') return err("Ahora no se vota");
       if (mine) return err('No os podéis votar a vosotros mismos 😉');
@@ -183,6 +218,7 @@ export function act(st, me, team, msg, now) {
 export function tvAct(st, msg, now) {
   const G = st.party, S = G.step;
   if (st.phase !== 'party') return err();
+  if (!G.bad) G.bad = [];
   if (msg.op === 'ended') { if (S.k === 'sing' && msg.id === S.id) endSing(st, now); return ok(); }
   // la tele ja sap quant falta perquè s'acabi el vídeo de karaoke: es canta fins al final (màxim 4 min des de l'inici)
   if (msg.op === 'left') {
@@ -198,6 +234,20 @@ export function tvAct(st, msg, now) {
     if (S.k !== 'sing' || msg.id !== S.id) return ok();
     const end = Math.max(now + 15000, S.startAt + KK.NOVID_MS);
     if (end < S.endsAt) { S.endsAt = end; st.timer = { at: S.endsAt, kind: 'party' }; }
+    return ok();
+  }
+  // vídeos que en aquesta tele ja han fallat altres vegades: no es proposen
+  if (msg.op === 'avoid') {
+    const ids = (Array.isArray(msg.ids) ? msg.ids : []).filter((x) => typeof x === 'string' && KSONGS.some((v) => v.id === x)).slice(0, 60);
+    G.bad = [...new Set([...(G.bad || []), ...ids])];
+    return ok();
+  }
+  // aquest vídeo no es pot reproduir: una altra cançó (si encara som a temps), si no, es canta sense vídeo
+  if (msg.op === 'bad') {
+    if (!['ready', 'sing'].includes(S.k) || msg.id !== S.id) return ok();
+    if ((S.swaps || 0) < KK.MAX_SWAPS && (S.k === 'ready' || now - S.startAt < KK.BAD_SING_MS) && swapSong(st, now)) return ok();
+    if (!G.bad.includes(S.song)) G.bad.push(S.song);
+    if (S.k === 'sing') { const end = Math.max(now + 15000, S.startAt + KK.NOVID_MS); if (end < S.endsAt) { S.endsAt = end; st.timer = { at: S.endsAt, kind: 'party' }; } }
     return ok();
   }
   if (msg.op === 'skip') { if (msg.id && msg.id !== S.id) return ok(); advance(st, now); return ok(); }
@@ -223,6 +273,9 @@ export function pub(st) {
 
 export function priv(st, pid) {
   const G = st.party;
-  return G.step.k === 'vote' ? { vote: G.votes[pid + '#'] || 0 } : {};
+  const S = G.step, t = G.teams.find((x) => x.pids.includes(pid));
+  if (S.k === 'vote') return { vote: G.votes[pid + '#'] || 0 };
+  if (t && S.team === t.id && G.mic && G.mic.n === S.n) return { mic: G.mic.by[pid + '#'] ?? null };
+  return {};
 }
 

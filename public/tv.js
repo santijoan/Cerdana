@@ -191,6 +191,7 @@ function renderLobby() {
     if (!pairSel || pairSel === id) { pairSel = pairSel === id ? null : id; return renderLobby(); }
     const a = pairSel; pairSel = null; net.act('swapPair', { p1: a, p2: id });
   }));
+  if (party?.teams === 'groups') groupsLobby(s); // Reinos de Olivaria: 1–3 equips grans (bloc propi, compacte)
   $('#cases').classList.toggle('hidden', ['bingo', 'videos', 'pelis', 'numeros', 'trivial'].includes(s.mode) || !!PARTY_INFO[s.mode]);
   $('#bStart').textContent = s.mode === 'bingo' ? '🎵 Empezar el bingo' : s.mode === 'numeros' ? '🔢 Empezar el bingo' : s.mode === 'videos' ? '🎬 Empezar el bingo' : s.mode === 'pelis' ? '🍿 Empezar el bingo' : s.mode === 'trivial' ? '❓ Empezar el trivial' : PARTY_INFO[s.mode] ? `${PARTY_INFO[s.mode].emoji} Empezar: ${PARTY_INFO[s.mode].name}` : 'Empezar la investigación';
   const len = s.length || 'rapida';
@@ -220,7 +221,38 @@ function renderLobby() {
   $('#bStart').disabled = n < minP;
   const ready = duo && n > 1 ? `${n} jugadores · ${Math.max(1, Math.floor(n / 2))} equipo${Math.floor(n / 2) === 1 ? '' : 's'} listos` : `${n} jugador${n === 1 ? '' : 'es'} listo${n === 1 ? '' : 's'}`;
   $('#lobbyHint').textContent = n < minP ? (minP === 1 ? 'Hace falta al menos 1 jugador' : `Hacen falta al menos ${minP} jugadores${duo ? ' (por parejas)' : ''}`) : maxT && nT > maxT ? `⚠️ Como mucho ${maxT} ${duo ? 'parejas' : 'jugadores'} en este juego${duo ? '' : ': ¡probad por parejas!'}` : mode === 'misteri' && !duo && n >= 7 ? `${ready} · 💡 Sois muchos: por parejas irá más rápido` : ready;
+  if (party?.teams === 'groups' && n >= 1) { const ng = (s.groups || []).filter((g) => g.length).length || 1; $('#lobbyHint').textContent = `${n} jugador${n === 1 ? '' : 'es'} · ${ng} equipo${ng === 1 ? '' : 's'}`; }
+  fitLobby();
 }
+// Reinos de Olivaria: equips grans (st.groups). Toca dues persones d'equips diferents per canviar-les
+let grpSel = null;
+function groupsLobby(s) {
+  const g = s.groups || [], gn = s.groupN || 'auto';
+  if (!g.flat().includes(grpSel)) grpSel = null;
+  const col = ['#1c7ed6', '#2f9e44', '#e8590c'];
+  $('#teams').innerHTML = `<div class="cqg"><span>¿Cuántos equipos?</span>${[['auto', '🪄 Auto'], ['1', '🤝 1 (todos juntos)'], ['2', '2'], ['3', '3']].map(([v, t]) => `<button class="tm ${String(gn) === v ? 'on' : ''}" data-gn="${v}" ${v !== 'auto' && Number(v) > Math.max(1, s.players.length) ? 'disabled' : ''}>${t}</button>`).join('')}<button class="tm sm" id="gShuffle" title="Hacer otros equipos al azar">🔀 Mezclar</button>
+    <div class="cqg-row">${g.map((x, k) => `<span class="cqg-t" style="--gc:${col[k % 3]}"><em>${k + 1}</em>${x.map((id) => P(id)).filter(Boolean).map((p) => `<button class="pp ${grpSel === p.id ? 'sel' : ''}" data-gp="${p.id}" title="Toca a dos personas para cambiarlas de equipo">${avatar(p, photos)}<b>${esc(p.name)}</b></button>`).join('') || '<small>vacío</small>'}</span>`).join('')}</div>
+    <small>${esc(PARTY_INFO.conquista.desc)} Toca a dos personas para cambiarlas de equipo.</small></div>`;
+  $$('#teams [data-gn]').forEach((b) => (b.onclick = () => net.act('setGroups', { v: b.dataset.gn })));
+  $('#gShuffle')?.addEventListener('click', () => { grpSel = null; net.act('shuffleGroups'); });
+  $$('#teams [data-gp]').forEach((b) => (b.onclick = () => {
+    const id = b.dataset.gp;
+    if (!grpSel || grpSel === id) { grpSel = grpSel === id ? null : id; return renderLobby(); }
+    const a = grpSel; grpSel = null; net.act('swapGroup', { p1: a, p2: id });
+  }));
+}
+// la sala sempre ha de cabre a la pantalla (també a 1280×720): es va compactant fins que no desborda
+function fitLobby() {
+  const L = $('.lobby'), left = $('.lobby-left');
+  if (!L || $('#s-lobby').classList.contains('hidden')) return;
+  L.classList.remove('fit1', 'fit2', 'fit3');
+  for (const k of ['fit1', 'fit2', 'fit3']) {
+    if (left.scrollHeight <= left.clientHeight + 2) break;
+    L.classList.add(k);
+  }
+}
+window.addEventListener('resize', () => { if (S?.phase === 'lobby') fitLobby(); });
+document.fonts?.ready?.then(() => { if (S?.phase === 'lobby') fitLobby(); });
 // memòria dels bingos de vídeos/pelis (de la més antiga a la més recent): s'ajunta amb la de la sala, no la trepitja
 function keepSeen(k, srv) { try { const old = JSON.parse(localStorage[k] || '[]'), inSrv = new Set(srv); const m = [...old.filter((id) => !inSrv.has(id)), ...srv].slice(-600); const j = JSON.stringify(m); if (localStorage[k] !== j) localStorage[k] = j; } catch {} }
 $('#bStart').onclick = () => { audio(); SFX.magic(); let seen = []; try { seen = JSON.parse(localStorage.quizSeen || '[]'); } catch {} let pel = []; try { pel = JSON.parse(localStorage.pelisSeen || '[]'); } catch {} let vid = []; try { vid = JSON.parse(localStorage.vidSeen || '[]'); } catch {} net.act('start', S?.mode === 'trivial' ? { seen } : S?.mode === 'pelis' ? { seen: pel } : S?.mode === 'videos' ? { seen: vid } : {}); };
@@ -258,6 +290,10 @@ function storyIntro() {
 $('#bIntro').onclick = () => { audio(); stopVoice(); net.act('introDone'); };
 
 // ---------- TAULER ----------
+// noms curts per a les caselles (que es llegeixin des del sofà) i quines són minijocs per a tothom
+const SQ_SHORT = { interrogatorio: 'Interrogar', pregunta: 'Votación', sospecha: 'Sospecha libre', coco: 'Olfato de Coco', atajo: 'Atajo secreto' };
+const MINI_SQ = ['pregunta', 'trivia', 'reflejos', 'numero'];
+const SQ_ORDER = ['lupa', 'interrogatorio', 'telefono', 'mayordomo', 'coco', 'sospecha', 'atajo', 'suerte', 'trampa', 'pregunta', 'trivia', 'reflejos', 'numero', 'pista'];
 let boardSig = '';
 function buildBoard() {
   const D = S.dims || { cols: 13, rows: 11 }, PS = S.passages || {};
@@ -270,34 +306,42 @@ function buildBoard() {
   b.classList.toggle('b-rapida', D.cols < 13);
   $('#stageWrap').style.gridArea = `2 / 2 / ${D.rows} / ${D.cols}`;
   $$('.sp', b).forEach((e) => e.remove());
+  const frag = document.createDocumentFragment(); // (tot d'una vegada: un sol repintat a la Smart TV)
   for (const sp of S.board) {
     const { r, c } = spaceCoord(sp.i, D.cols, D.rows);
     const el = document.createElement('div');
-    el.className = 'sp ' + (sp.type === 'room' ? 'room' : 't-' + sp.type);
+    el.className = 'sp ' + (sp.type === 'room' ? 'room' + (PS[sp.i] !== undefined ? ' haspass' : '') : 't-' + sp.type) + (MINI_SQ.includes(sp.type) ? ' mg' : '');
     el.dataset.i = sp.i;
     el.style.gridRow = r + 1; el.style.gridColumn = c + 1;
     if (sp.type === 'room') {
       const R = CARD[sp.room];
       const pass = PS[sp.i] !== undefined ? S.board[PS[sp.i]]?.room : null;
-      el.innerHTML = `<div class="rbg">${roomSVG(R.id)}</div>${pass ? `<span class="pass2" title="Pasadizo secreto">🚪➜ ${esc(CARD[pass].short)}</span>` : ''}<div class="l">${R.emoji} ${esc(R.short)}</div><div class="guests"></div>`;
+      el.innerHTML = `<div class="rbg">${roomSVG(R.id)}</div><div class="l${R.short.length > 9 ? ' lw' : ''}"><span class="re">${R.emoji}</span> ${esc(R.short)}</div><div class="guests"></div>${pass ? `<span class="pass2" title="Pasadizo secreto: desde aquí se va directo a ${esc(CARD[pass].name)}">🗝️ ➜ ${esc(CARD[pass].short)}</span>` : ''}`;
     } else {
       const I = SPACE_INFO[sp.type] || SPACE_INFO.suerte;
-      el.innerHTML = `<div class="e">${I.emoji}</div><div class="l">${esc(I.label)}</div>`;
+      const lab = SQ_SHORT[sp.type] || I.label;
+      el.innerHTML = `${MINI_SQ.includes(sp.type) ? '<span class="mgt">JUEGO</span>' : ''}<div class="e">${I.emoji}</div><div class="l${Math.max(...lab.split(' ').map((w) => w.length)) >= 9 ? ' lw' : ''}">${esc(lab)}</div>`;
     }
-    b.appendChild(el);
+    frag.appendChild(el);
   }
+  b.appendChild(frag);
   Object.keys(shownPos).forEach((k) => delete shownPos[k]);
+  cellCache = {}; b._opt = b._here = undefined;
 }
-window.addEventListener('resize', () => S?.phase === 'turn' && placePawns());
+window.addEventListener('resize', () => { cellCache = {}; if (S?.phase === 'turn') placePawns(); });
 
 const shownPos = {};
 const walking = {};
 let lastMoveId = null;
+// centres de les caselles: es mesuren una sola vegada (fins que es refà el tauler o canvia la mida de la pantalla)
+let cellCache = {};
 function cellCenter(i) {
+  if (cellCache[i]) return cellCache[i];
   const el = $(`.sp[data-i="${i}"]`);
   const wrap = $('.board-wrap').getBoundingClientRect();
   const r = el.getBoundingClientRect();
-  return { x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top + r.height / 2, w: r.width, h: r.height };
+  if (!r.width) return { x: 0, y: 0, w: 0, h: 0 }; // (pantalla amagada: no es desa)
+  return (cellCache[i] = { x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top + r.height / 2, w: r.width, h: r.height });
 }
 function placePawns() {
   const s = S;
@@ -306,6 +350,8 @@ function placePawns() {
   const groups = {};
   const D = seats(s);
   D.forEach((p) => { const pos = shownPos[p.id] ?? p.pos; (groups[pos] = groups[pos] || []).push(p.id); });
+  const centers = {};
+  for (const pos of Object.keys(groups)) centers[pos] = cellCenter(+pos); // primer totes les lectures, després les escriptures
   for (const p of D) {
     let el = layer.querySelector(`[data-p="${p.id}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'pawn'; el.dataset.p = p.id; layer.appendChild(el); }
@@ -313,18 +359,20 @@ function placePawns() {
     if (el._h !== html) { el.innerHTML = html; el._h = html; }
     const pos = shownPos[p.id] ?? p.pos;
     const g = groups[pos], k = g.indexOf(p.id), n = g.length;
-    const c = cellCenter(pos);
+    const c = centers[pos];
     let dx = 0, dy = 0;
-    // la fitxa es fa petita si n'hi ha moltes i queda a la part de baix, perquè es vegi el nom de la casella
-    const m = Math.min(c.w, c.h, remPx * 6.2), size = m * (n === 1 ? 0.56 : n === 2 ? 0.44 : n <= 4 ? 0.36 : 0.3); // (tauler ràpid: caselles grans, fitxes no tan grans)
-    el.style.setProperty('--ps', size + 'px');
-    if (n > 1) { const cols = Math.min(n, n <= 4 ? 2 : 3), rows = Math.ceil(n / cols); const col = k % cols, row = Math.floor(k / cols); dx = (col - (cols - 1) / 2) * size * 1.02; dy = (row - (rows - 1) / 2) * size * 0.9; }
-    el.style.left = c.x + dx + 'px';
+    // fitxes grans; si n'hi ha moltes a la mateixa casella es fan petites i s'agrupen
+    const m = Math.min(c.w, c.h, remPx * 7), size = m * (n === 1 ? 0.6 : n === 2 ? 0.48 : n <= 4 ? 0.4 : 0.3);
+    const ps = Math.round(size) + 'px';
+    if (el._ps !== ps) { el.style.setProperty('--ps', ps); el._ps = ps; }
+    if (n > 1) { const cols = Math.min(n, n <= 4 ? 2 : 3), rows = Math.ceil(n / cols); const col = k % cols, row = Math.floor(k / cols); dx = (col - (cols - 1) / 2) * size * 1.04; dy = (row - (rows - 1) / 2) * size * 0.92; }
     // a les estances el nom és a dalt (fitxa a baix); a les caselles normals el nom és a baix (fitxa sobre la icona)
     const isRoom = S.board[pos].type === 'room';
-    el.style.top = c.y + dy + (isRoom ? c.h * (n > 4 ? 0.12 : 0.2) : -c.h * 0.08) + 'px';
+    const x = c.x + dx, y = c.y + dy + (isRoom ? c.h * (n > 4 ? 0.06 : 0.08) : -c.h * (n > 2 ? 0.08 : 0.15));
+    const tf = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; // (només transform: a la Smart TV no recalcula res)
+    if (el._tf !== tf) { el.style.transform = tf; el._tf = tf; }
     el.classList.toggle('cur', s.turn?.pid === p.id);
-    el.style.opacity = p.out ? 0.45 : 1;
+    el.classList.toggle('out', !!p.out);
   }
   $$('.pawn', layer).forEach((el) => { if (!D.find((p) => p.id === el.dataset.p)) el.remove(); });
 }
@@ -360,9 +408,17 @@ function renderGame(prev, force) {
   buildBoard();
   $('#codeChip').textContent = code;
   $('#caseTitle').textContent = `${CASE().emoji} ${CASE().title}`;
-  $$('.sp.opt').forEach((e) => { e.classList.remove('opt'); delete e.dataset.dir; });
-  $$('.sp.optroom').forEach((e) => e.classList.remove('optroom'));
-  if (s.turn?.step === 'choose') s.turn.options.forEach((o) => { const e = $(`.sp[data-i="${o.to}"]`); if (!e) return; e.classList.add('opt'); e.classList.toggle('optroom', !!o.room && o.steps < s.turn.roll.v); e.dataset.dir = o.dir === 'cw' ? '➡️' : '⬅️'; });
+  // destins possibles després de tirar el dado: es ressalten (i la resta del tauler s'enfosqueix una mica)
+  const optSig = s.turn?.step === 'choose' ? s.turn.id + ':' + s.turn.options.map((o) => o.to).join(',') : '';
+  const board = $('#board');
+  if (board._opt !== optSig) {
+    board._opt = optSig;
+    $$('.sp.opt', board).forEach((e) => { e.classList.remove('opt', 'optroom'); delete e.dataset.dir; });
+    board.classList.toggle('choosing', !!optSig);
+    if (optSig) s.turn.options.forEach((o) => { const e = $(`.sp[data-i="${o.to}"]`); if (!e) return; e.classList.add('opt'); e.classList.toggle('optroom', !!o.room); e.dataset.dir = `${o.dir === 'cw' ? '➡️' : '⬅️'} ${o.steps}`; });
+  }
+  const cur = P(s.turn?.pid), herePos = cur ? String(cur.pos) : '';
+  if (board._here !== herePos) { board._here = herePos; $$('.sp.here', board).forEach((e) => e.classList.remove('here')); if (herePos) $(`.sp[data-i="${herePos}"]`)?.classList.add('here'); }
   $$('.sp.room').forEach((e) => {
     const room = s.board[e.dataset.i].room;
     const g = Object.entries(s.npcPos || {}).filter(([, r]) => r === room).map(([id]) => avatar(id, photos)).join('');
@@ -433,6 +489,12 @@ function setStageBg(room) {
   if (room) { bg.style.background = ''; bg.innerHTML = `<div class="room-ill">${roomSVG(room)}</div><div class="room-name">${CARD[room].emoji} ${esc(CARD[room].name)}</div>`; }
   else { bg.style.background = ''; bg.innerHTML = ''; }
 }
+const toRoomA = (a) => String(a || '').replace(/^en el /, 'al ').replace(/^en /, 'a ');
+// llegenda de les caselles que hi ha en aquest tauler (surt al mig mentre es tira el dado)
+function legendHTML() {
+  const types = [...new Set(S.board.filter((b) => b.type !== 'room').map((b) => b.type))].sort((a, b) => SQ_ORDER.indexOf(a) - SQ_ORDER.indexOf(b));
+  return `<div class="legend"><div class="lg-t">Casillas del tablero</div><div class="lg-g">${types.map((t) => { const I = SPACE_INFO[t] || SPACE_INFO.suerte; return `<div class="lg t-${t}"><span class="le">${I.emoji}</span><span><b>${esc(SQ_SHORT[t] || I.label)}</b><small>${esc(I.desc)}</small></span></div>`; }).join('')}<div class="lg room"><span class="le">🚪</span><span><b>Habitación</b><small>Entra y haz una sospecha</small></span></div>${Object.keys(S.passages || {}).length ? '<div class="lg room"><span class="le">🗝️</span><span><b>Pasadizo secreto</b><small>De esa habitación a otra, sin dado</small></span></div>' : ''}</div></div>`;
+}
 function renderStage(prev, force) {
   const s = S, T = s.turn;
   if (!T) return;
@@ -449,14 +511,21 @@ function renderStage(prev, force) {
   const tlim = (end, txt) => (end ? `<div class="tlim">${txt} <b class="timer-in" data-end="${end}"></b> s</div>` : '');
   let h = '';
   switch (T.step) {
-    case 'start':
-      h = `<div class="kick">Turno ${T.n}</div>${who(`🔍 ${me.pistas} pista${me.pistas === 1 ? '' : 's'}`)}
-        <div class="sub">${me.summoned && room ? `Le han traído ${esc(room.a)} ${room.emoji}: puede hacer una sospecha sin tirar el dado.` : 'Tira el dado desde el móvil 🎲'}</div>`;
+    case 'start': {
+      const pt = s.passages?.[me.pos], passTo = room && pt !== undefined && s.board[pt]?.type === 'room' ? CARD[s.board[pt].room] : null;
+      h = `<div class="turnin"><div class="kick">Turno ${T.n}</div>${who(`🔍 ${me.pistas} pista${me.pistas === 1 ? '' : 's'}`)}
+        <div class="sub">${me.summoned && room ? `Le han traído ${esc(room.a)} ${room.emoji}: puede hacer una sospecha sin tirar el dado.` : '🎲 Tira el dado desde el móvil'}</div>
+        ${passTo ? `<div class="passhint">🗝️ Desde aquí hay un <b>pasadizo secreto</b> ${esc(toRoomA(passTo.a))} ${passTo.emoji}</div>` : ''}</div>${legendHTML()}`;
       break;
+    }
     case 'choose': {
       const v = T.roll.v;
-      const o = T.options.map((op) => { const L = spaceLabel(s.board, op.to); return `<span class="chip">${op.dir === 'cw' ? '➡️' : '⬅️'} ${L.emoji} ${esc(L.label)}</span>`; }).join('');
-      h = `${who('')}<div class="dice rolling" id="dice">${dicePips(1 + Math.floor(Math.random() * 6))}</div><div class="sub" id="diceTxt">&nbsp;</div><div class="chips">${o}</div>`;
+      const o = T.options.map((op) => {
+        const sp = s.board[op.to], L = spaceLabel(s.board, op.to);
+        const t = sp.type === 'room' ? 'room' : sp.type, I = SPACE_INFO[sp.type];
+        return `<div class="ocard ${sp.type === 'room' ? 'room' : 't-' + t}"><span class="od">${op.dir === 'cw' ? '➡️' : '⬅️'} ${op.steps}</span><span class="oe">${L.emoji}</span><b>${esc(sp.type === 'room' ? CARD[sp.room].short : SQ_SHORT[t] || I.label)}</b><small>${esc(sp.type === 'room' ? '🚪 Entra y sospecha' : I.desc)}</small></div>`;
+      }).join('');
+      h = `<div class="chooserow">${who('')}<div class="dice rolling" id="dice">${dicePips(1 + Math.floor(Math.random() * 6))}</div></div><div class="sub" id="diceTxt">&nbsp;</div><div class="ocards">${o}</div>`;
       setTimeout(() => { const d = $('#dice'); if (d) { d.classList.remove('rolling'); d.classList.add('land'); d.innerHTML = dicePips(v); $('#diceTxt').textContent = `¡Ha sacado un ${v}! ¿Hacia dónde irá?`; SFX.ding(); } }, 1100);
       SFX.dice();
       break;
@@ -571,7 +640,7 @@ function turnEffects(prev) {
   if (!PT || PT.id !== T.id) {
     const p = P(T.pid);
     SFX.ding();
-    lowerThird(p, `Turno de ${p.name}`, `Turno ${T.n} · ${p.pistas} pista${p.pistas === 1 ? '' : 's'}`);
+    // (el cartell «Turno de…» ja no surt a sobre del tauler: l'escenari del mig ja ho anuncia en gran)
     if (T.n === 1 && !PT) say(N.start);
     say(sayTurn(p));
   }
@@ -775,6 +844,8 @@ const WALK_LINES = {
 function walkerTick() {
   setTimeout(walkerTick, R(28000, 50000));
   if (!S || S.phase !== 'turn' || sceneOn || document.hidden) return;
+  // només quan l'escenari està tranquil (no tapa la llegenda ni els destins) i mai en mode TV ligera (anima «left»)
+  if (isLite() || !['suggest', 'refute', 'ask', 'lupa', 'interrogate', 'telefono', 'pickRoom', 'pickPlayer'].includes(S.turn?.step)) return;
   const pool = [...new Set(['coco', 'coco', ...SUSPECTS.map((x) => x.id).filter((id) => !S.players.find((p) => p.char === id))])];
   const id = pool[Math.floor(Math.random() * pool.length)];
   const lines = WALK_LINES[id] || ['Hmm…'];

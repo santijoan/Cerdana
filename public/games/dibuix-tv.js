@@ -62,7 +62,13 @@ function clock(s, ctx, root) {
   cdEl.textContent = sec;
   if (ring) ring.style.strokeDashoffset = String(283 * (1 - left / total));
   root.querySelector('.dbt-clock')?.classList.toggle('hurry', sec <= 10);
-  if (sec <= 5 && sec > 0 && sec !== lastTick) { lastTick = sec; ctx.SFX.tick(); }
+  // últims 10 s: compte enrere gran al mig de la tele i un "tic" cada segon (el so segueix el botó de so de la tele)
+  let big = root.querySelector('#dbtBig');
+  if (!big) { big = document.createElement('div'); big.id = 'dbtBig'; big.className = 'dbt-big'; root.querySelector('.dbt-clock')?.parentElement?.appendChild(big); }
+  const show = sec <= 10 && sec > 0 && !s.paused;
+  big.classList.toggle('on', show);
+  if (show && big.dataset.s !== String(sec)) { big.dataset.s = String(sec); big.textContent = sec; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
+  if (sec <= 10 && sec > 0 && sec !== lastTick && !s.paused) { lastTick = sec; ctx.SFX.tick(); if (sec <= 3) setTimeout(() => ctx.SFX.tick(), 120); }
 }
 
 // ---------- revelació ----------

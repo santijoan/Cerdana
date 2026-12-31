@@ -6,6 +6,9 @@ export const SAY = [
   '¡Menuda actuación!',
   '¡Cantamos sin vídeo!',
   '¡Fuertes esos aplausos!',
+  'Ese vídeo no funciona. ¡Os ponemos otra canción!',
+  '¡El afinómetro se ha vuelto loco!',
+  '¡El afinómetro dice que no está nada mal!',
 ];
 export const LANGS = { es: 'Español', en: 'Inglés' };
 export const LANG_TAG = { es: 'ESP', en: 'ENG' };
