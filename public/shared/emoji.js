@@ -16,7 +16,9 @@
       return col > 8; // els emojis de veritat tenen color; el "tofu" és gris o negre
     } catch { return true; }
   }
-  const need = localStorage.emojiImg === '1' || (localStorage.emojiImg !== '0' && !(supports('\u{1FAD2}') && supports('\u{1F9A2}')));
+  // iPhone/iPad/Mac i mòbils moderns ja dibuixen els emojis: només s'activa sola a les teles o navegadors vells
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  const need = localStorage.emojiImg === '1' || (localStorage.emojiImg !== '0' && !apple && !(supports('\u{1FAD2}') && supports('\u{1F9A2}')));
   if (!need) return;
   document.documentElement.classList.add('emoji-img');
   const st = document.createElement('style');

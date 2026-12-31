@@ -130,7 +130,8 @@
 <div id="pauseOv" class="hidden"><div><div style="font-size:9rem">⏸️</div><h1 class="title-font gold">Partida en pausa</h1><p>Todo queda guardado. Podéis apagar la tele y continuar otro día abriendo la misma dirección.</p><button class="btn big" id="bResume">▶️ Continuar</button></div></div>
 
 <script src="/vendor/qrcode.js"></script>
-<script type="module" src="/tv.js"></script>
+<!-- navegadors vells (Smart TV amb Chrome 76…): si no entenen ?. ni ??, es carrega la còpia /legacy (node tools/legacy.mjs) -->
+<script>(function(){var ok=true;try{new Function('a','return a?.b??(a||=1)')}catch(e){ok=false}try{if(localStorage.legacyJs==='1')ok=false}catch(e){}var pre=ok?'':'/legacy';if(!ok){document.documentElement.className+=' oldjs';var ls=document.querySelectorAll('link[rel=stylesheet]');for(var i=0;i<ls.length;i++){var h=ls[i].getAttribute('href');if(h&&h.charAt(0)==='/'&&h.charAt(1)!=='/')ls[i].setAttribute('href','/legacy'+h)}}var s=document.createElement('script');s.type='module';s.src=pre+'/tv.js';document.body.appendChild(s)})()</script>
 <script src="/shared/emoji.js"></script>
 </body>
 </html>

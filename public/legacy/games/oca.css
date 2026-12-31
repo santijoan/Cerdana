@@ -1,0 +1,70 @@
+.oca-wrap{height:100%;display:grid;grid-template-columns:minmax(0, 1fr) 27rem;gap:1.4rem;padding:1.2rem 1.6rem;box-sizing:border-box}
+.oca-bbox{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.oca-board{position:relative;width:100%;height:100%;border-radius:1.6rem;background:#6b3f1d;box-shadow:0 0 0 .5rem #4a2a12, 0 1.2rem 2.4rem #0008}
+.oca-svg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;display:block}
+.oca-svg text{font-family:Georgia, 'Times New Roman', serif;fill:#3b2412}
+.oca-svg .on{font-size:22px;font-weight:700}
+.oca-svg .ol{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-anchor:middle}
+.oca-svg .d{fill:#f4ead8}
+.oca-svg .ot{font-size:46px;font-weight:700;font-style:italic;text-anchor:middle;fill:#2f4f17}
+.oca-svg .os{font-size:21px;text-anchor:middle;fill:#2f4f17}
+.oca-svg .o63{font-size:64px;font-weight:700;text-anchor:middle}
+#ocaTokens{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.otk{position:absolute;left:0;top:0;width:0;height:0;transition:transform .22s ease-out;will-change:transform}
+.otk-in{position:absolute;left:0;top:0;transform:translate(-50%, -62%)}
+.otk-hop{display:flex}
+.otk-hop.a{animation:otkHopA .24s ease-out}
+.otk-hop.b{animation:otkHopB .24s ease-out}
+@keyframes otkHopA{45%{transform:translateY(-1.3rem)}
+}
+@keyframes otkHopB{45%{transform:translateY(-1.3rem)}
+}
+.otk .av{width:3.6rem;height:3.6rem;font-size:1.25rem;box-shadow:0 0 0 .3rem var(--tc), 0 .35rem .6rem #0009}
+.otk .tavs .av + .av{margin-left:-2.2rem}
+.otk.multi .av{width:2.7rem;height:2.7rem;font-size:1rem}
+.otk.multi .tavs .av + .av{margin-left:-1.1rem}
+.otk.trio .av{width:2.3rem;height:2.3rem;font-size:.85rem;box-shadow:0 0 0 .22rem var(--tc), 0 .25rem .4rem #0009}
+.otk.trio .tavs .av + .av{margin-left:-.8rem}
+.otk.sm .av{width:2.8rem;height:2.8rem;font-size:1rem;box-shadow:0 0 0 .22rem var(--tc), 0 .25rem .4rem #0009}
+.otk.xs .av{width:2.3rem;height:2.3rem;font-size:.85rem}
+.otk.sm .tavs .av + .av{margin-left:-1.3rem}
+.otk.cur .otk-in{animation:otkPulse 1.2s ease-in-out infinite}
+@keyframes otkPulse{50%{transform:translate(-50%, -62%) scale(1.16)}
+}
+.otk.cur .av{box-shadow:0 0 0 .3rem var(--tc), 0 0 0 .55rem #fff, 0 .35rem .6rem #0009}
+.oca-side{display:flex;flex-direction:column;background:#0000002e;border:1px solid var(--line);border-radius:1.6rem;padding:1.2rem 1.2rem 4.4rem;overflow:hidden;min-height:0}.oca-side > * + *{margin-top:.9rem}
+.okick{text-transform:uppercase;letter-spacing:.3em;color:var(--gold);font-weight:800;font-size:1.1rem;margin-bottom:.5rem}
+.ohow{font-size:1.25rem;line-height:1.35;margin:0 0 .5rem}
+.ohow.sm{font-size:1.1rem;opacity:.9;margin:.4rem 0 0}
+.olegend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.olegend > * + *{margin-top:.35rem}
+.olegend li{display:flex;align-items:center;font-size:1.05rem;line-height:1.25}.olegend li > * + *{margin-left:.6rem}
+.olegend svg{flex:0 0 2.6rem;width:2.6rem;height:2.6rem;background:#f3e0b3;border-radius:.5rem;padding:.15rem;box-sizing:border-box}
+.oca-side.ohowing #ocaDice, .oca-side.ohowing .oca-msg{display:none}
+.osub{margin-top:.6rem;font-size:1.3rem;opacity:.85}
+#ocaTurn .tchip{font-size:1.6rem}
+#ocaDice{display:flex;justify-content:center;min-height:10rem}
+.oca-msg{min-height:4rem;font-size:1.4rem;text-align:center}
+.oev{padding:.5rem .8rem;border-radius:.8rem;background:#ffffff12;margin-bottom:.4rem;animation:pop .4s}
+.oev.oca, .oev.win, .oev.again, .oev.puente, .oev.dados, .oev.rescue{background:#f5c45133;color:#ffe08a}
+.oev.calavera, .oev.pozo, .oev.cárcel, .oev.posada, .oev.laberinto{background:#ff6b6b33}
+#ocaTeams{display:flex;flex-direction:column;overflow:auto;min-height:0}#ocaTeams > * + *{margin-top:.5rem}
+.oteam{display:flex;align-items:center;padding:.5rem .7rem;border-radius:1rem;background:#ffffff0c;border-left:.4rem solid var(--tc);flex-wrap:wrap}.oteam > *{margin:calc(.7rem / 2) calc(.7rem / 2)}
+.oteam.cur{background:#ffffff22;box-shadow:inset 0 0 0 2px var(--tc)}
+.oteam .av{width:2.8rem;height:2.8rem}
+.oteam b{flex:1;font-size:1.2rem}
+.oteam .op{font-size:1.1rem;opacity:.85}
+.oteam .osk{font-size:1rem;color:#ffb4a2;width:100%;padding-left:3.5rem}
+.oca-side:has(.oteam:nth-child(5)){}.oca-side:has(.oteam:nth-child(5)) > * + *{margin-left:.6rem}
+.oca-side:has(.oteam:nth-child(5)) #ocaDice{min-height:7rem}
+.oca-side:has(.oteam:nth-child(5)) #ocaDice .dice{width:6.2rem;height:6.2rem;padding:.8rem;border-radius:1.3rem;margin:.4rem}
+.oca-side:has(.oteam:nth-child(5)) #ocaDice .dice b{width:1.2rem;height:1.2rem}
+.oca-side:has(.oteam:nth-child(5)) .oca-msg{font-size:1.2rem;min-height:3rem}
+.oca-side:has(.oteam:nth-child(5)) #ocaTeams{}.oca-side:has(.oteam:nth-child(5)) #ocaTeams > * + *{margin-left:.3rem}
+.oca-side:has(.oteam:nth-child(5)) .oteam{padding:.25rem .6rem}.oca-side:has(.oteam:nth-child(5)) .oteam > * + *{margin-left:.5rem}
+.oca-side:has(.oteam:nth-child(5)) .oteam .av{width:2.1rem;height:2.1rem}
+.oca-side:has(.oteam:nth-child(5)) .oteam b{font-size:1.1rem}
+.oca-side:has(.oteam:nth-child(5)) .oteam .op{font-size:1rem}
+.oca-side:has(.oteam:nth-child(5)) .oteam .osk{padding-left:2.6rem;font-size:.9rem}
+.lite .otk{transition-duration:.12s}
+.lite .otk.cur .otk-in{animation:none}
+

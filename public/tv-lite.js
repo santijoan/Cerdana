@@ -3,9 +3,12 @@
 // i es pot forçar amb el botó 🪶 de la barra (es recorda a localStorage.tvLite: '1' sí, '0' no).
 const UA = navigator.userAgent || '';
 export const SMART_TV = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|VIDAA|Hisense|Philips|NETTV|AFT[A-Z0-9]|Android TV|GoogleTV|CrKey|Roku|Viera|AQUOS|TV Safari|DTV|Opera TV|OMI\/|Large Screen|\bTV\b/i.test(UA);
+// app d'Android (APK de la tele): el WebView d'Android porta "; wv)" o "Version/4.0 Chrome/…"; i un Android sense "Mobile" és una tele o una tauleta
+export const ANDROID_WV = /; wv\)|Version\/\d+(\.\d+)* Chrome\//.test(UA) && /Android/i.test(UA);
+const ANDROID_BIG = /Android/i.test(UA) && !/Mobile/i.test(UA);
 const weak = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 const stored = () => { try { return localStorage.tvLite; } catch { return undefined; } };
-let auto = SMART_TV || weak;
+let auto = SMART_TV || ANDROID_WV || ANDROID_BIG || weak;
 let on = stored() === '1' || (stored() !== '0' && auto);
 const subs = new Set();
 function apply() { document.documentElement.classList.toggle('lite', on); subs.forEach((f) => { try { f(on); } catch {} }); }

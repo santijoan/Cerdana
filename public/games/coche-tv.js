@@ -125,7 +125,7 @@ async function ensureGfx(s, ctx) {
       if (!host.isConnected) { g.dispose(); return null; }
       gfx = g;
       $('ccLoad')?.remove();
-      window.__coche = { get gfx() { return gfx; }, get sim() { return sim; }, inputs, setInput: (pid, o) => { inputs[pid] = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, ...(inputs[pid] || {}), ...o, at: performance.now() }; } };
+      window.__coche = { get gfx() { return gfx; }, get sim() { return sim; }, endTurn: () => { if (sim && cur?.s.party?.stage === 'play') endTurn(); }, get stage() { return cur?.s.party?.stage; }, inputs, setInput: (pid, o) => { inputs[pid] = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, ...(inputs[pid] || {}), ...o, at: performance.now() }; } };
       if (!raf) { lastT = 0; raf = requestAnimationFrame(loop); }
       if (cur) render(cur.s, null, document.getElementById('party'), cur.ctx);
     } catch (e) {
@@ -204,15 +204,19 @@ function loop(t) {
   }
   engineTick(sim, running && G.stage === 'play');
   hud(flyover);
+  if (sim && !flyover && (G.stage === 'play' || G.stage === 'ready') && t - (loop.lastMm || 0) >= (gfx.Q.tier === 0 ? 66 : 33)) {
+    const mdt = Math.min(0.2, (t - (loop.lastMm || t)) / 1000); loop.lastMm = t;
+    sim.players.forEach((pl, i) => minimap($('ccMm' + i), pl, i, mdt));
+  }
   sendState();
   raf = requestAnimationFrame(loop);
 }
 
 // ---------- esdeveniments de la simulació: sons, rètols i narrador ----------
 function sayLimited(text, gap = 6000) { const n = performance.now(); if (n - lastSay < gap) return; lastSay = n; cur.ctx.say(text); }
-function toast(text, half = -1) {
+function toast(text, half = -1, cls = '') {
   const hud = $('ccHud'); if (!hud) return;
-  const d = document.createElement('div'); d.className = 'cct-toast' + (half >= 0 && sim.players.length > 1 ? ' half' + half : '');
+  const d = document.createElement('div'); d.className = 'cct-toast' + (cls ? ' ' + cls : '') + (half >= 0 && sim?.players.length > 1 ? ' half' + half : '');
   d.textContent = text; hud.appendChild(d); setTimeout(() => d.remove(), 2500);
 }
 function handleEvents() {
@@ -237,6 +241,7 @@ function handleEvents() {
       case 'board': SND.ring(); toast(`🚕 ¡${e.who} se sube!`, h); break;
       case 'pickup': SND.ring(); toast('🛍️ ¡Recado hecho! Vuelve al coche', h); break;
       case 'newMission': toast(e.text, h); break;
+      case 'time': toast(`⏱️ +${e.s} s`, h, 'tm'); break;
       case 'missionDone': SND.win(); flash = 0.35; toast(`✅ ¡Misión cumplida! +${e.pts}`, h); sayLimited(e.kind === 'coco' ? SAY[11] : SAY[7], 3000); break;
       case 'missionFail': SND.fail(); toast('⌛ ¡Demasiado tarde! Otra misión…', h); break;
       case 'cocoStart': SND.bark(); sayLimited(SAY[10], 2000); break;
@@ -306,7 +311,8 @@ function hud(flyover) {
     hudKey = key;
     P.innerHTML = show ? sim.players.map((pl, i) => `<div class="cct-p p${i} ${split ? '' : 'solo'}" style="--tc:${pl.color}"><div class="cct-card">${cur.ctx.teamAvs({ pids: [pl.pid] })}<b>${esc(pl.name)}</b><span class="cct-pts" id="ccPts${i}"></span></div><div class="cct-mis" id="ccMis${i}"></div></div>
       <div class="cct-spd s${split ? i : 0} ${split && i === 0 ? 'half0' : ''}" id="ccSpd${i}"></div>
-      <div class="cct-mm m${i} ${split ? '' : 'solo'}"><canvas id="ccMm${i}" width="220" height="220"></canvas></div>`).join('') + (split ? '<div class="cct-split"></div>' : '') : '';
+      <div class="cct-mm m${i} ${split ? '' : 'solo'}"><canvas id="ccMm${i}" width="${gfx.Q.tier ? 300 : 220}" height="${gfx.Q.tier ? 300 : 220}"></canvas></div>
+      <div class="cct-nav n${split ? i : 's'} hidden" id="ccNav${i}"></div>`).join('') + (split ? '<div class="cct-split"></div>' : '') : '';
   }
   if (!show) return;
   sim.players.forEach((pl, i) => {
@@ -319,46 +325,96 @@ function hud(flyover) {
       if (me._t !== t) { me._t = t; me.innerHTML = t; }
     }
     const sp = $('ccSpd' + i); if (sp) { const kmh = pl.mode ? 0 : Math.abs(v.spd) * 3.6; const r = Math.round(kmh / 2) * 2; if (sp._v !== r) { sp._v = r; sp.innerHTML = pl.mode ? '' : gauge(r); } }
-    minimap($('ccMm' + i), pl);
+    navPanel($('ccNav' + i), pl);
   });
 }
-function minimap(cv, pl) {
+// ---------- GPS: proper gir (fletxa + metres) i distància que falta ----------
+const fmtM = (d) => (d >= 1000 ? (Math.round(d / 100) / 10).toString().replace('.', ',') + ' km' : (d >= 100 ? Math.round(d / 10) * 10 : Math.max(0, Math.round(d))) + ' m');
+// icona del gir: tija cap amunt i, a dalt, el gir (ang en radians, + = esquerra)
+function turnIcon(ang) {
+  const a = Math.max(-2.6, Math.min(2.6, ang)), u = Math.abs(ang) > 2.6;
+  if (u) return `<svg viewBox="0 0 100 100"><path d="M62 88 V40 A16 16 0 0 0 30 40 V58" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 52 L30 76 L46 52Z" fill="#fff"/></svg>`;
+  const L = 30, ex = 50 - Math.sin(a) * L, ey = 46 - Math.cos(a) * L, hx = Math.sin(a), hy = Math.cos(a);
+  const tip = [ex - hx * 14, ey - hy * 14], b1 = [ex + hy * 13, ey - hx * 13], b2 = [ex - hy * 13, ey + hx * 13];
+  return `<svg viewBox="0 0 100 100"><path d="M50 92 V54 Q50 46 ${50 - Math.sin(a) * 8} ${46 - Math.cos(a) * 8} L${ex} ${ey}" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M${tip[0]} ${tip[1]} L${b1[0]} ${b1[1]} L${b2[0]} ${b2[1]}Z" fill="#fff"/></svg>`;
+}
+function turnText(ang) {
+  const d = ang * 180 / Math.PI, s = d > 0 ? 'izquierda' : 'derecha', ad = Math.abs(d);
+  return ad > 150 ? 'Da la vuelta' : ad > 110 ? `Gira muy a la ${s}` : ad > 55 ? `Gira a la ${s}` : `Ligeramente a la ${s}`;
+}
+function navPanel(el, pl) {
+  if (!el) return;
+  const N = !sim.practice && pl.mission ? sim.nav(pl) : null;
+  let h = '';
+  if (N) {
+    const near = N.toTarget < 30 || N.remain < 30;
+    const back = !pl.mode && Math.abs(N.rel) > 2.3 && N.toTarget > 25; // mira al revés de la ruta
+    const T = N.turn;
+    let icon, big, txt;
+    if (near) { icon = '<div class="cct-nav-pin">📍</div>'; big = fmtM(N.toTarget); txt = '¡Ya casi estás!'; }
+    else if (back) { icon = turnIcon(Math.PI); big = ''; txt = 'Da la vuelta'; }
+    else if (T && T.d < 220) { icon = turnIcon(T.ang); big = fmtM(T.d); txt = turnText(T.ang); }
+    else { icon = turnIcon(0); big = fmtM(T ? T.d : N.remain); txt = 'Sigue recto'; }
+    h = `<div class="cct-nav-ic">${icon}</div><div class="cct-nav-t"><b>${big}</b><span>${txt}</span></div><div class="cct-nav-d">🏁 ${fmtM(N.remain)}</div>`;
+  }
+  el.classList.toggle('hidden', !h);
+  if (el._t !== h) { el._t = h; el.innerHTML = h; }
+}
+// Minimapa: el plànol (pintat un cop en carregar) gira amb el cotxe (amunt = endavant), el zoom s'obre amb
+// la velocitat i tot es suavitza; s'hi dibuixa la ruta, l'objectiu (si és fora, una agulla a la vora que
+// n'indica la direcció i els metres), les olives a prop, l'altre cotxe, el nord i el meu cotxe.
+const mmState = [{}, {}];
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function minimap(cv, pl, i, dt) {
   if (!cv || !gfx) return;
-  const g = cv.getContext('2d'), S = cv.width, C = gfx.city, mm = C.minimap, k = C.mmk;
+  const g = cv.getContext('2d'), S = cv.width, C = gfx.city, mm = C.minimap, k = C.mmk, st = mmState[i] || (mmState[i] = {});
   const pos = sim.posOf(pl), a = pl.mode ? pl.ped.a : sim.vehicles[pl.veh].a;
   const spd = pl.mode ? 0 : Math.abs(sim.vehicles[pl.veh].spd);
-  const z = (S / 2) / (pl.mode ? 70 : 120 + spd * 3) / k; // px de canvas per px del minimapa
+  if (st.pl !== pl || st.a === undefined) { st.pl = pl; st.a = a; st.r = 110; }
+  st.a += wrapA(a - st.a) * Math.min(1, dt * 7);
+  st.r += ((pl.mode ? 55 : 100 + spd * 3) - st.r) * Math.min(1, dt * 1.5);
+  const R = S / 2, cx = R, cy = R + S * 0.16, z = R / st.r; // px de canvas per metre
+  const th = Math.PI + st.a, cs = Math.cos(th), sn = Math.sin(th);
+  const toC = (x, zz) => { const dx = (x - pos.x) * z, dz = (zz - pos.z) * z; return [cx + dx * cs - dz * sn, cy + dx * sn + dz * cs]; };
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = '#6d6553'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#d9cdb2'; g.fillRect(0, 0, S, S);
   g.save();
-  g.translate(S / 2, S / 2 + S * 0.12); g.rotate(Math.PI + a); g.scale(z, z);
+  g.translate(cx, cy); g.rotate(th); g.scale(z / k, z / k);
   g.translate(-(pos.x - C.minX) * k, -(pos.z - C.minZ) * k);
   g.drawImage(mm, 0, 0);
-  const P = (x, zz) => [(x - C.minX) * k, (zz - C.minZ) * k];
-  // ruta del GPS
-  const route = !sim.practice && pl.mission ? sim.routeFor(pl) : null;
-  if (route) { g.strokeStyle = pl.color; g.lineWidth = 5 / z; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); route.forEach(([x, zz], i) => { const [X, Y] = P(x, zz); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
-  // olives a prop
-  g.fillStyle = '#9acd32';
-  for (const o of sim.olives) if (o.on && Math.abs(o.x - pos.x) < 200 && Math.abs(o.z - pos.z) < 200) { const [X, Y] = P(o.x, o.z); g.beginPath(); g.arc(X, Y, 2.2 / z, 0, 7); g.fill(); }
-  // altres pilots
-  for (const o of sim.players) if (o !== pl) { const q = sim.posOf(o); const [X, Y] = P(q.x, q.z); g.fillStyle = o.color; g.beginPath(); g.arc(X, Y, 5 / z, 0, 7); g.fill(); }
-  if (pl.mission) { const [X, Y] = P(pl.mission.tx, pl.mission.tz); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 8 / z, 0, 7); g.fill(); g.fillStyle = pl.mission.kind === 'coco' ? '#ff8787' : '#e03131'; g.beginPath(); g.arc(X, Y, 5.5 / z, 0, 7); g.fill(); }
   g.restore();
-  // el meu cotxe (fletxa al centre)
-  g.save(); g.translate(S / 2, S / 2 + S * 0.12);
-  g.fillStyle = pl.color; g.strokeStyle = '#fff'; g.lineWidth = 2.5;
-  g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
-  // fletxa cap a l'objectiu si és fora del mapa visible
-  if (pl.mission) {
-    const dx = pl.mission.tx - pos.x, dz = pl.mission.tz - pos.z, d = Math.hypot(dx, dz) * k * z;
-    if (d > S * 0.45) {
-      const ang = Math.atan2(dx, dz) - a; // relatiu a la direcció del cotxe
-      g.save(); g.translate(S / 2, S / 2); g.rotate(-ang + Math.PI); g.translate(0, -S * 0.42);
-      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -9); g.lineTo(8, 6); g.lineTo(-8, 6); g.closePath(); g.fill(); g.restore();
-    }
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  // ruta del GPS (des d'on és el cotxe)
+  const N = !sim.practice && pl.mission ? sim.nav(pl) : null;
+  if (N) {
+    const P = N.pts, from = Math.max(1, N.seg);
+    const line = () => { g.beginPath(); const [x0, y0] = toC(pos.x, pos.z); g.moveTo(x0, y0); for (let j = from; j < P.length; j++) { const [X, Y] = toC(P[j][0], P[j][1]); g.lineTo(X, Y); } };
+    line(); g.strokeStyle = '#0d1230cc'; g.lineWidth = S * 0.045; g.stroke();
+    line(); g.strokeStyle = pl.mission.kind === 'coco' ? '#ff8787' : pl.color; g.lineWidth = S * 0.026; g.stroke();
   }
-  g.fillStyle = '#fff'; g.font = '700 15px sans-serif'; g.textAlign = 'center'; g.fillText('N', S / 2 + Math.sin(Math.PI + a) * -S * 0.44, S / 2 + Math.cos(Math.PI + a) * S * 0.44 * -1 + 5);
+  // olives a prop
+  g.fillStyle = '#7fae1f';
+  for (const o of sim.olives) if (o.on && Math.abs(o.x - pos.x) < st.r * 1.5 && Math.abs(o.z - pos.z) < st.r * 1.5) { const [X, Y] = toC(o.x, o.z); g.beginPath(); g.arc(X, Y, S * 0.011, 0, 7); g.fill(); }
+  // altres pilots
+  for (const o of sim.players) if (o !== pl) { const q = sim.posOf(o); const [X, Y] = toC(q.x, q.z); g.fillStyle = o.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X, Y, S * 0.025, 0, 7); g.fill(); g.stroke(); }
+  // objectiu: agulla; si cau fora del cercle, a la vora, amb fletxa i metres
+  if (pl.mission) {
+    let [X, Y] = toC(pl.mission.tx, pl.mission.tz);
+    const dx = X - R, dy = Y - R, dd = Math.hypot(dx, dy), lim = R * 0.8, out = dd > lim;
+    if (out) { X = R + dx / dd * lim; Y = R + dy / dd * lim; }
+    const col = pl.mission.kind === 'coco' ? '#ff8787' : '#e03131';
+    if (out) { g.save(); g.translate(X, Y); g.rotate(Math.atan2(dy, dx)); g.fillStyle = col; g.beginPath(); g.moveTo(S * 0.075, 0); g.lineTo(S * 0.035, -S * 0.03); g.lineTo(S * 0.035, S * 0.03); g.closePath(); g.fill(); g.restore(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, S * 0.04, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(X, Y, S * 0.028, 0, 7); g.fill();
+    if (out && N) { g.font = `700 ${Math.round(S * 0.06)}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const ty = Y + (Y > R ? -S * 0.08 : S * 0.08); g.lineWidth = 4; g.strokeStyle = '#0d1230'; g.strokeText(fmtM(N.remain), X, ty); g.fillStyle = '#fff'; g.fillText(fmtM(N.remain), X, ty); }
+  }
+  // nord (el món té el nord a -z)
+  { const [nx, ny] = toC(pos.x, pos.z - 1); const vx = nx - cx, vy = ny - cy, l = Math.hypot(vx, vy) || 1, X = R + vx / l * R * 0.84, Y = R + vy / l * R * 0.84;
+    g.fillStyle = '#0d1230cc'; g.beginPath(); g.arc(X, Y, S * 0.055, 0, 7); g.fill(); g.fillStyle = '#ff6b6b'; g.font = `700 ${Math.round(S * 0.065)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', X, Y + 1); }
+  // el meu cotxe (fletxa al centre, sempre amunt; si el mapa encara està girant, la diferència)
+  g.save(); g.translate(cx, cy); g.rotate(-(a - st.a));
+  const u = S / 220;
+  g.fillStyle = pl.color; g.strokeStyle = '#fff'; g.lineWidth = 2.5 * u;
+  g.beginPath(); g.moveTo(0, -12 * u); g.lineTo(9 * u, 10 * u); g.lineTo(0, 5 * u); g.lineTo(-9 * u, 10 * u); g.closePath(); g.fill(); g.stroke(); g.restore();
 }
 
 // ---------- rètols grans (instruccions, torn, resultat) ----------

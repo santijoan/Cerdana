@@ -203,7 +203,7 @@ export function view(S, ctx) {
   const n = (my.plan || []).length;
   const me = ctx.myTeam, rdy = G.ready?.[me.id] || [];
   const wait = me.pids.filter((pid) => !rdy.includes(pid) && ctx.P(pid)?.connected !== false && pid !== ctx.pid).map((pid) => ctx.esc(ctx.P(pid)?.name || ''));
-  const ready = `<div class="cqp-rdy">${my.ready ? `<button class="btn ghost" data-cqready="0">✅ ¡Listos! ${wait.length ? `<small>esperando a ${wait.join(', ')}…</small>` : '<small>esperando a los demás reinos…</small>'}</button>` : `<button class="btn green" data-cqready="1">✅ ¡Listos! <small>(${n} orden${n === 1 ? '' : 'es'})</small></button>`}</div>`;
+  const ready = `<div class="cqp-rdy">${my.ready ? `<button class="btn ghost" data-cqready="0">✅ ¡Listos! ${wait.length ? `<small>esperando a ${wait.join(', ')}…</small>` : '<small>esperando a los demás reinos…</small>'}</button>` : `<button class="btn green" data-cqready="1">✅ ¡Listos! <small>(${n} ${n === 1 ? 'orden' : 'órdenes'})</small></button>`}</div>`;
   const tabs = [['b', '🏗️', 'Construir'], ['r', '⚔️', 'Reclutar'], ['m', '🗺️', 'Mover'], ['p', '📜', `Plan (${n})`]];
   return `<div class="cqp plan" style="--tc:${F.color};--td:${F.dark}">${header(S, ctx)}${my.auto ? '<div class="cqp-auto">🤖 El piloto automático ha hecho un plan. Podéis cambiarlo.</div>' : ''}<div class="cqp-body">${body}</div>${ready}
     <nav class="cqp-tabs">${tabs.map(([k, e, t]) => `<button class="${tab === k ? 'on' : ''}" data-cqtab="${k}"><span>${e}</span>${t}</button>`).join('')}</nav></div>`;

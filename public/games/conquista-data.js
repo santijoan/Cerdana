@@ -135,22 +135,23 @@ export const ROLES = {
 export const ROLE_ORDER = ['gob', 'gen', 'cap', 'con'];
 
 // temps (ms)
-export const T = { intro: 100000, event: 6500, harvest: 4500, march: 4200, summary: 6500, final: 7000, firstPlan: 120000, battleMax: 36000, big: 10500, small: 4600, gap: 600 };
+export const T = { intro: 120000, event: 6500, harvest: 4500, march: 4200, summary: 6500, final: 7000, firstPlan: 120000, battleMax: 36000, big: 10500, small: 4600, gap: 600 };
 
 // Narrador: frases fixes (gravades amb tools/voice.py)
 export const SAY_TUT = [
-  '¡Bienvenidos a los Reinos de Olivaria! Una tierra de olivos, ríos y castillos.',
-  'Cada equipo gobierna un reino. Vuestras tierras dan comida, madera y oro en cada ronda.',
-  'Con los recursos, construid granjas, minas y murallas. Vuestra aldea crecerá hasta ser una ciudad.',
-  'Reclutad soldados. Las legiones vencen a los jinetes, los jinetes a los arqueros, y los arqueros a las legiones. Las catapultas derriban murallas.',
-  'Desde el móvil, mandad a vuestros ejércitos a una región vecina. Si es enemiga, ¡habrá batalla!',
-  'Las batallas se ven aquí, en la tele. Cuentan los soldados, el terreno, las murallas, y un poco de suerte con los dados.',
-  'Todos planean a la vez, en secreto. Cuando el reloj llega a cero, o todos están listos, ¡los ejércitos marchan!',
+  'Señoras y señores, bienvenidos a los Reinos de Olivaria, una tierra de olivos, ríos y castillos. Permítanme explicarles el juego en un minuto.',
+  'Cada equipo gobierna un reino: humanos, elfos o enanos. En cada ronda, sus tierras les darán comida, madera y oro.',
+  'Con esos recursos, construyan granjas, minas y murallas. Su aldea crecerá hasta convertirse en una gran ciudad.',
+  'Recluten soldados. La infantería vence a los jinetes, los jinetes a los arqueros, y los arqueros a la infantería. Y las catapultas derriban murallas.',
+  'Desde el móvil, manden sus ejércitos a una región vecina. Si es enemiga, habrá batalla. El móvil les dirá si es buena idea.',
+  'Las batallas se verán aquí, en la tele. Cuentan los soldados, el terreno, las murallas, y un poco de suerte con los dados.',
+  'Todos planean a la vez y en secreto. Cuando se acaba el tiempo, o cuando todos pulsan listos, los ejércitos marchan.',
 ];
 export const SAY_MODE = {
-  reinos: 'Guerra de Reinos: cada reino lucha por la gloria. Y la Horda de Ceniza ataca a todos. Gana quien tenga más gloria al final.',
-  alianza: 'La Gran Alianza: humanos, elfos y enanos, unidos contra el Señor Oscuro. Conquistad la Torre de Ceniza antes de que la sombra lo cubra todo.',
+  reinos: 'En la Guerra de Reinos, cada reino lucha por la gloria, y la Horda de Ceniza ataca a todos. Gana quien tenga más gloria al final.',
+  alianza: 'En la Gran Alianza, humanos, elfos y enanos se unen contra el Señor Oscuro. Conquisten la Torre de Ceniza antes de que la sombra lo cubra todo.',
 };
+export const SAY_ROLES = 'Cada uno tiene un papel: gobernador, general, capitán o consejero. Pero todos pueden hacerlo todo. ¡Que empiece la guerra!';
 export const SAY_ROUND = '¡Comienza una nueva estación!';
 export const SAY_FIXED = {
   harvest: '¡Recoged la cosecha!', plan: 'Planead vuestra estrategia.', ten: 'Quedan diez segundos.', allReady: '¡Todos los reinos están listos!',
@@ -167,7 +168,7 @@ export const SAY_DEF = { loma: 'El Reino de la Loma resiste en', plata: 'Los Elf
 export const regionSay = (id) => R[id].name + '.';
 
 export const SAY = [
-  ...SAY_TUT, ...Object.values(SAY_MODE), SAY_ROUND, ...Object.values(SAY_FIXED),
+  ...SAY_TUT, ...Object.values(SAY_MODE), SAY_ROLES, SAY_ROUND, ...Object.values(SAY_FIXED),
   ...Object.values(SAY_CONQ), ...Object.values(SAY_DEF), ...REGIONS.map((r) => regionSay(r.id)),
   ...Object.values(EVENTS).map((e) => e.say),
 ];

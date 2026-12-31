@@ -1,11 +1,12 @@
 // Reinos de Olivaria (tele): mapa d'Olivaria amb aldees i exèrcits, panells dels reinos i de la Horda,
 // tutorial animat, cartes d'esdeveniment, marxes, cinemàtiques de batalla i resum de cada ronda.
 // Res es torna a pintar sencer al rellotge de 500 ms: només els comptadors.
-import { FACTIONS, NEUTRAL, R, REGIONS, U, UNITS, EVENTS, CFG, ROLES, TERR, BUILD, SAY_TUT, SAY_MODE, SAY_FIXED, SAY_CONQ, SAY_DEF, SAY_ROUND, regionSay, sum5, T as TM } from './conquista-data.js';
+import { FACTIONS, NEUTRAL, R, REGIONS, U, UNITS, EVENTS, CFG, ROLES, TERR, BUILD, SAY_TUT, SAY_MODE, SAY_ROLES, SAY_FIXED, SAY_CONQ, SAY_DEF, SAY_ROUND, regionSay, sum5, T as TM } from './conquista-data.js';
 import { mountMap, updateMap, marchArrows, clearFx, floaters, flash, villageSVG, baseImg, sideColor, sideFac } from './conquista-map.js';
 import { playBattle } from './conquista-battle.js';
 import { SFX } from './conquista-sfx.js';
 import { isLite } from '../tv-lite.js';
+import { isSpeaking, audioPrefs } from '../tv-audio.js';
 
 export const tick = true;
 let curS = null, news = [], built = '', M = null, snap = null, stageKey = '', said = new Set(), timers = [], battle = null, battleIdx = -1, lastSide = '', lastTop = '', tutStep = -1, tutTimer = null, overKey = '', lastCd = -1, rumorKey = '';
@@ -270,7 +271,10 @@ const TUT = [
   { t: 'La batalla', e: '🎲', h: () => `<div class="ct ct-bat"><div class="ct-side a">🛡️🛡️🛡️🛡️🛡️<br>🏹🏹<b>7</b></div><div class="ct-dice"><span>⚄</span><span>⚂</span></div><div class="ct-side d">🧱<br>🛡️🛡️🛡️<b>3</b></div><div class="ct-out">¡Conquistada!</div><p>Cuentan los soldados, el terreno ⛰️, las murallas 🧱… ¡y un poco de suerte! 🎲</p></div>` },
   { t: 'Todos a la vez', e: '⏱️', h: () => `<div class="ct ct-sim"><div class="ct-ring"><b>75</b><small>segundos</small></div><div class="ct-phs"><span>📱✅</span><span>📱✍️</span><span>📱✅</span></div><p>Todos planean <b>en secreto y a la vez</b>. Al acabar el tiempo (o cuando todos pulsan <b>✅ ¡Listos!</b>), ¡los ejércitos marchan!</p></div>` },
   { t: 'Cómo se gana', e: '🏆', h: (s) => s.party.cfg.mode === 'alianza' ? `<div class="ct ct-win al"><div class="ct-allies"><span>🦅</span><span>🍃</span><span>🔨</span></div><div class="ct-vs">VS</div><div class="ct-dark">💀<b>Torre de Ceniza</b></div><p>🤝 <b>La Gran Alianza</b>: todos juntos. Podéis atacar a la vez el mismo sitio (<b>ataque conjunto</b>). ¡Conquistad la <b>Torre de Ceniza</b> antes de la ronda ${s.party.rounds}! Si la sombra 🌑 cubre 14 regiones, gana la Horda.</p></div>` : `<div class="ct ct-win"><div class="ct-glory"><span>🗺️ región <b>+1</b></span><span>🏰 tu capital <b>+2</b></span><span>👑 capital enemiga <b>+3</b></span><span>⚔️ batalla ganada <b>+1</b></span><span>🏛️ maravilla <b>+5</b></span></div><p>⚔️ <b>Guerra de Reinos</b>: gana quien tenga <b>más gloria</b> al final de la ronda ${s.party.rounds}. ¡Cuidado con la Horda de Ceniza, que ataca a todos!</p></div>` },
+  { t: 'Vuestro papel', e: '👑', h: (s) => `<div class="ct ct-roles"><div class="ct-rl">${Object.values(ROLES).map((r) => `<div class="ct-uc s"><span>${r.e}</span><div><b>${r.name}</b><small>${r.d}</small></div></div>`).join('')}</div><p>Cada móvil se abre en la pestaña de su papel… <b>pero todos pueden hacer de todo</b>. ¡Hablad entre vosotros!</p></div>` },
 ];
+const tutLine = (i, s) => (i < SAY_TUT.length ? SAY_TUT[i] : i === SAY_TUT.length ? SAY_MODE[s.party.cfg.mode] : SAY_ROLES);
+const tutEst = (t) => 1200 + t.length * 62; // durada aproximada de la frase (ms)
 function intro(s, root, ctx) {
   const G = s.party, over = root.querySelector('.cq-over');
   over.className = 'cq-over on tut';
@@ -281,20 +285,39 @@ function intro(s, root, ctx) {
     <div class="ct-body"><div class="ct-stage"></div><ol class="ct-list">${TUT.map((x, i) => `<li data-k="${i}"><span>${x.e}</span>${x.t}</li>`).join('')}</ol></div>
     <div class="ct-foot"><div class="ct-cfgs"><div><small>Modo</small>${cfgBtns('mode')}</div><div><small>Dificultad</small>${cfgBtns('diff')}</div><div><small>Duración</small>${cfgBtns('len')}</div><div><small>Tiempo por ronda</small>${cfgBtns('pace')}</div></div><div class="ct-teams">${teams}<small class="muted">Roles: 👑 Gobernador · ⚔️ General · 🛡️ Capitán · 📜 Consejero (todos pueden hacer de todo)</small></div></div>
   </div>`;
-  over.querySelector('#cqGo').onclick = () => { SFX.unlock(); ctx.act('go'); };
+  over.querySelector('#cqGo').onclick = () => { SFX.unlock(); ++tok; clearInterval(tutTimer); ctx.stopVoice?.(); ctx.act('go'); };
   over.querySelectorAll('.cq-cfg').forEach((b) => (b.onclick = () => ctx.act('cfg', { c: { [b.dataset.k]: b.dataset.v } })));
-  const show = (i) => {
+  // com a l'explicació del Misteri: el majordom llegeix cada pas i es passa al següent quan acaba de parlar
+  let tok = 0;
+  const show = (i, speak = true) => {
     tutStep = i;
+    const my = ++tok;
+    clearInterval(tutTimer); tutTimer = null;
     const st = over.querySelector('.ct-stage'); if (!st) return;
-    st.innerHTML = `<div class="ct-step"><h2 class="title-font">${TUT[i].e} ${TUT[i].t}</h2>${TUT[i].h(curS || s)}</div>`;
-    over.querySelectorAll('.ct-list li').forEach((li) => li.classList.toggle('on', +li.dataset.k === i));
-    if (i < SAY_TUT.length) ctx.say(SAY_TUT[i]); else ctx.say(SAY_MODE[(curS || s).party.cfg.mode]);
+    const line = tutLine(i, curS || s);
+    st.innerHTML = `<div class="ct-step"><h2 class="title-font">${TUT[i].e} ${TUT[i].t}</h2>${TUT[i].h(curS || s)}</div><div class="ct-say"><span>🎩</span><p>${ctx.esc(line)}</p></div>`;
+    over.querySelectorAll('.ct-list li').forEach((li) => { li.classList.toggle('on', +li.dataset.k === i); li.classList.toggle('past', +li.dataset.k < i); });
+    if (speak) ctx.say(line);
+    const t0 = Date.now();
+    let heard = false;
+    tutTimer = setInterval(() => {
+      if (my !== tok || !over.querySelector('.ct-stage')) { clearInterval(tutTimer); return; }
+      const el = Date.now() - t0;
+      if (isSpeaking()) heard = true;
+      const done = heard ? !isSpeaking() && el > 1500 : el > (audioPrefs.voice && el < 1500 ? Infinity : tutEst(line));
+      if (done || el > tutEst(line) * 2 + 5000) {
+        clearInterval(tutTimer); tutTimer = null;
+        if (i < TUT.length - 1) setTimeout(() => { if (my === tok) show(i + 1); }, heard ? 700 : 300);
+        else over.querySelector('#cqGo')?.classList.add('pulse');
+      }
+    }, 250);
   };
-  const idx0 = Math.min(TUT.length - 1, Math.floor((ctx.now() - G.stageAt) / 9500));
-  show(Math.max(0, idx0));
-  const run = () => { clearInterval(tutTimer); tutTimer = setInterval(() => { if (tutStep < TUT.length - 1) show(tutStep + 1); else clearInterval(tutTimer); }, 9500); };
-  run();
-  over.querySelectorAll('.ct-list li').forEach((li) => (li.onclick = () => { ctx.stopVoice?.(); show(+li.dataset.k); run(); }));
+  // si la tele es connecta a mitja explicació, es continua més o menys per on anava
+  let acc = 0, idx0 = 0;
+  const el0 = ctx.now() - G.stageAt;
+  while (idx0 < TUT.length - 1 && acc + tutEst(tutLine(idx0, s)) + 700 < el0) { acc += tutEst(tutLine(idx0, s)) + 700; idx0++; }
+  show(idx0);
+  over.querySelectorAll('.ct-list li').forEach((li) => (li.onclick = () => { ctx.stopVoice?.(); show(+li.dataset.k); }));
 }
 // la configuració canvia → es torna a pintar el peu (sense reiniciar el tutorial)
 export function overBody(s, ctx) {

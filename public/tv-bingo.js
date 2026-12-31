@@ -11,14 +11,20 @@ const MEDIA = (id) => (pelis ? MOVIE[id] : VIDEO[id]);
 // molts jugadors: llista compacta (i a dues columnes) perquè hi càpiguen tots
 const sideCls = (S) => { const n = S.players.filter((p) => !p.partnerOf).length; return n > 14 ? 'many many2' : n > 8 ? 'many' : ''; };
 
-// ---------- reproductor de YouTube (bingo de videoclips) ----------
+// ---------- reproductor de YouTube (bingos de videoclips i de pel·lícules) ----------
+// Doble memòria intermèdia: dos reproductors. Mentre sona (o es revela) un vídeo, el següent ja es carrega en silenci
+// a l'altre reproductor (amagat), aturat al tros on començarà; quan arriba la cançó nova, es canvien i prou.
+// Així una tele lenta (Android TV, WebView) ja el té carregat i no s'encalla a l'arrencada.
 let ytSkip = '', ytDead = '', flashUntil = 0, ytStartedAt = 0;
 let ytFails = 0, ytTry = 0, ytTryAt = 0, ytReady = '', ytStarted = '', ytStart = 0, ytMusicAt = 0;
 let yt = null, ytKey = '', ytAlt = false, ytSeek = null, ytNet = null, ytWant = false;
 // rellotge de la cançó: la tele avisa el servidor quan el vídeo arrenca tard o s'encalla (buffering), i el servidor l'espera
-let ytCur = null, ytFresh = false, ytStall = '', ytVol = -1, ytCap = null;
+let ytCur = null, ytFresh = false, ytStall = '', ytStallAt = 0, ytVol = -1, ytCap = null, ytWaitFrom = 0, ytStalls = 0, ytReadyAt = 0;
+const slots = [null, null]; // { el, p, mk } · el reproductor actiu és slots[act]; l'altre, el de la càrrega prèvia
+let act = 0, pre = null; // pre: { id, slot, vid, alt, phase: 'load' | 'ready' | 'fail', start }
+const QV = () => (isLite() ? (ytStalls >= 2 ? 'small' : 'medium') : null);
 function ytClockAct(k, extra = {}) { if (!ytNet || !ytCur || ytCur.revealed) return; try { ytNet.act('bclock', { k, n: ytCur.n, rep: ytCur.rep || 0, ...extra }); } catch {} }
-const ytQuality = () => { if (!isLite()) return; try { yt?.setPlaybackQuality?.('medium'); } catch {} };
+const ytQuality = (p = yt) => { const q = QV(); if (!q) return; try { p?.setPlaybackQuality?.(q); } catch {} };
 function loadYT() {
   if (window.YT && window.YT.Player) return Promise.resolve();
   return new Promise((res) => {
@@ -29,30 +35,101 @@ function loadYT() {
 }
 function ytBox() {
   let w = document.getElementById('ytwrap');
-  if (!w) { w = document.createElement('div'); w.id = 'ytwrap'; w.innerHTML = '<div id="ytp"></div><div class="ytcap"></div>'; document.body.appendChild(w); }
+  if (!w) {
+    w = document.createElement('div'); w.id = 'ytwrap';
+    w.innerHTML = '<div class="ytslot" id="yts0"><div id="ytp0"></div></div><div class="ytslot pre" id="yts1"><div id="ytp1"></div></div><div class="ytcap"></div>';
+    document.body.appendChild(w);
+    const st = document.createElement('style'); // (aquí i no a tv.css: va amb el reproductor)
+    st.textContent = '#ytwrap .ytslot{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1}#ytwrap .ytslot.pre{opacity:0;z-index:0;pointer-events:none}#ytwrap .ytcap{z-index:2}'
+      + '#ytload{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:9;padding:1rem 2.2rem;border-radius:1.4rem;background:#05071ae6;color:#ffe7a8;font:700 2rem Fredoka,sans-serif;box-shadow:0 0 0 .25rem #ffd36b;display:none}#ytload.on{display:block}'
+      + 'html.ytcover #bingo .bg-main{visibility:hidden}';
+    document.head.appendChild(st);
+    const ld = document.createElement('div'); ld.id = 'ytload'; ld.textContent = '⏳ Cargando el vídeo… un momento'; document.body.appendChild(ld);
+  }
   return w;
 }
+// on comença cada vídeo: pel·lícules, a l'escena triada; cançons, cap a un quart (normalment la tornada)
+function startFor(id, d) {
+  const mv = pelis ? MOVIE[id] : null;
+  return mv ? Math.max(0, Math.min(Number(mv.start) || (/^(granfamilia|mrmarshall|marcelino|mortadelo)$/.test(mv.id) ? 0 : 8), d - 30)) : Math.max(25, Math.min(d * 0.27, d - 45));
+}
+const slotEl = (i) => { ytBox(); return document.getElementById('yts' + i); };
+// crea (un sol cop) el reproductor d'una ranura; els avisos van a l'actiu o a la càrrega prèvia segons la ranura
+function mkPlayer(i, vid) {
+  const s = slots[i] || (slots[i] = { el: slotEl(i), p: null, mk: null });
+  if (s.p) return Promise.resolve(s.p);
+  if (s.mk) return s.mk;
+  const q = QV();
+  s.mk = loadYT().then(() => new Promise((res) => {
+    const p = new window.YT.Player('ytp' + i, { width: '100%', height: '100%', videoId: vid, host: 'https://www.youtube-nocookie.com',
+      playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, enablejsapi: 1, origin: location.origin, ...(q ? { vq: q } : {}) },
+      events: { onReady: () => { s.p = p; s.fresh = vid; res(p); },
+        onStateChange: (e) => (i === act ? ytState(e) : preState(i, e)),
+        onError: (e) => (i === act ? ytError(e) : preError(i, e)) } });
+  }));
+  return s.mk;
+}
+// carrega un vídeo en una ranura que ja té reproductor (o el crea amb aquest vídeo)
+async function slotLoad(i, vid) {
+  const had = !!slots[i]?.p;
+  const p = await mkPlayer(i, vid);
+  try { p.mute(); } catch {}
+  if (had || slots[i].fresh !== vid) { const q = QV(); p.loadVideoById({ videoId: vid, startSeconds: 0, ...(q ? { suggestedQuality: q } : {}) }); }
+  else { slots[i].fresh = ''; try { p.playVideo(); } catch {} }
+  ytQuality(p);
+  return p;
+}
 async function ytPlay(v, key, offset) {
-  ytBox(); await loadYT();
   const vid = ytAlt && v.alt ? v.alt : v.yt;
   ytSeek = { key, offset };
-  if (!yt) {
-    yt = await new Promise((res) => {
-      const p = new window.YT.Player('ytp', { width: '100%', height: '100%', videoId: vid, host: 'https://www.youtube-nocookie.com',
-        playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, enablejsapi: 1, origin: location.origin, ...(isLite() ? { vq: 'medium' } : {}) },
-        events: { onReady: () => res(p), onStateChange: ytState, onError: ytError } });
-    });
-    yt.mute(); ytQuality(); yt.playVideo();
-  } else { yt.mute(); yt.loadVideoById({ videoId: vid, startSeconds: 0, ...(isLite() ? { suggestedQuality: 'medium' } : {}) }); ytQuality(); }
+  if (pre && pre.slot === act) pre = null; // (no pot ser, però per si de cas)
+  const p = await slotLoad(act, vid);
+  if (ytKey === key) { yt = p; showSlot(act); }
 }
+function showSlot(i) { slots[i]?.el?.classList.remove('pre'); const o = slots[1 - i]; if (o?.el) o.el.classList.add('pre'); }
+// ---- càrrega prèvia del vídeo següent ----
+async function preload(id) {
+  const v = MEDIA(id); if (!v?.yt) return;
+  const i = 1 - act;
+  const my = pre = { id, slot: i, vid: v.yt, alt: false, phase: 'load', start: 0, t0: Date.now() };
+  try { await slotLoad(i, my.vid); } catch { if (pre === my) my.phase = 'fail'; }
+}
+function preState(i, e) {
+  const P = pre; if (!P || P.slot !== i || !slots[i]?.p) return;
+  const p = slots[i].p;
+  try { const vd = p.getVideoData?.()?.video_id; if (vd && vd !== P.vid) return; } catch {}
+  if (P.phase === 'load' && e.data === 1) {
+    // ja arrenca: es posa (en silenci i aturat) al tros on començarà, i el reproductor continua carregant des d'aquí
+    P.start = startFor(P.id, p.getDuration() || 180);
+    try { p.seekTo(P.start, true); p.pauseVideo(); } catch {}
+    P.phase = 'ready'; P.readyAt = Date.now();
+  } else if (P.phase === 'ready' && e.data === 1) { try { p.pauseVideo(); } catch {} } // no ha de sonar d'amagat
+}
+function preError(i, e) {
+  const P = pre; if (!P || P.slot !== i) return;
+  console.warn('YT preload error', e?.data, P.id);
+  const v = MEDIA(P.id);
+  if (!P.alt && v?.alt) { P.alt = true; P.vid = v.alt; P.phase = 'load'; slotLoad(i, P.vid).catch(() => { P.phase = 'fail'; }); }
+  else P.phase = 'fail';
+}
+// la cançó nova és la que ja s'havia carregat: es canvia de reproductor
+function adopt(vk) {
+  const P = pre, old = act;
+  pre = null; act = P.slot; yt = slots[act].p; ytAlt = P.alt;
+  showSlot(act);
+  try { slots[old]?.p?.stopVideo(); } catch {} // l'anterior para (i deixa de gastar xarxa i descodificador)
+  try { yt.mute(); } catch {}
+  ytQuality();
+  if (P.phase === 'ready') { ytSeek = null; ytFails = 0; ytTry = 0; ytStart = P.start; ytReady = vk; ytReadyAt = P.readyAt; }
+  else ytSeek = { key: vk, offset: 0 };
+}
+// segons de vídeo ja carregats per davant de la posició actual
+function ytAhead(p = yt) { try { const d = p.getDuration(), f = p.getVideoLoadedFraction(), t = p.getCurrentTime(); return d > 0 ? f * d - t : 0; } catch { return 0; } }
 function ytState(e) {
-  // quan el vídeo ja és carregat: salta al tros més conegut (cap a un quart de la cançó, normalment la tornada)
-  // i s'espera aturat i en silenci fins que el presentador acaba de parlar
+  // quan el vídeo ja és carregat: salta al tros més conegut i s'espera aturat i en silenci fins que el presentador acaba de parlar
   if (e.data === 1 && ytSeek && ytSeek.key === ytKey) {
-    const d = yt.getDuration() || 180;
-    const mv = pelis ? MOVIE[ytKey.split('|')[0]] : null;
-    ytStart = mv ? Math.max(0, Math.min(Number(mv.start) || (/^(granfamilia|mrmarshall|marcelino|mortadelo)$/.test(mv.id) ? 0 : 8), d - 30)) : Math.max(25, Math.min(d * 0.27, d - 45));
-    ytSeek = null; ytFails = 0; ytTry = 0; ytReady = ytKey;
+    ytStart = startFor(ytKey.split('|')[0], yt.getDuration() || 180);
+    ytSeek = null; ytFails = 0; ytTry = 0; ytReady = ytKey; ytReadyAt = Date.now();
     ytQuality();
     if (Date.now() + ytClock() < ytMusicAt - 400) { yt.seekTo(ytStart, true); yt.pauseVideo(); }
     else ytGo();
@@ -60,22 +137,22 @@ function ytState(e) {
   }
   // ja sona: si s'encalla (3 = buffering), el rellotge de la cançó s'espera fins que torni a sonar (1)
   if (ytStarted && ytStarted === ytKey) {
-    if (e.data === 3 && ytStall !== ytKey) { ytStall = ytKey; ytClockAct('stall'); }
-    else if (e.data === 1 && ytStall === ytKey) { ytStall = ''; ytClockAct('play'); }
+    if (e.data === 3 && ytStall !== ytKey) { ytStall = ytKey; ytStallAt = Date.now() + ytClock(); ytStalls++; ytClockAct('stall'); ytQuality(); }
+    else if (e.data === 1 && ytStall === ytKey) { ytUnstall(); }
   }
 }
+function ytUnstall() { if (!ytStall) return; ytStall = ''; ytStallAt = 0; ytClockAct('play'); }
 let ytClock = () => 0;
 function ytGo() {
   if (!yt || ytStarted === ytKey) return;
   if (ytDead && ytDead === ytKey) { try { yt.pauseVideo(); } catch {} return; } // ja s'ha passat a la pista: no ha de sonar d'amagat
-  ytStarted = ytKey; ytStartedAt = Date.now();
+  ytStarted = ytKey; ytStartedAt = Date.now(); ytWaitFrom = 0;
   const late = (Date.now() + ytClock() - ytMusicAt) / 1000;
-  // si la tele ha vist la cançó des del principi i el vídeo arrenca tard (tele lenta, xarxa), no se salta res:
+  // si la tele ha vist la cançó des del principi i el vídeo arrenca tard (tele lenta, xarxa, s'esperava que carregués), no se salta res:
   // comença per la tornada i el servidor endarrereix el rellotge. Si la tele s'ha connectat a mitja cançó, es posa al dia.
-  const off = !ytFresh && late > 4 ? late : 0; // si només s'ha esperat que acabés de parlar en Coco, comença pel principi de la tornada
+  const off = !ytFresh && late > 4 ? late : 0;
   if (ytFresh && late > 0.8) ytClockAct('late', { ms: Math.round(late * 1000) });
-  ytStall = ytKey; // fins que no soni de debò (estat 1), el rellotge compta com a encallat
-  ytClockAct('stall');
+  if (ytStall !== ytKey) { ytStall = ytKey; ytStallAt = Date.now() + ytClock(); ytClockAct('stall'); } // fins que no soni de debò (estat 1), el rellotge compta com a encallat
   yt.seekTo(ytStart + off, true); yt.unMute(); yt.setVolume(100); ytVol = 100; yt.playVideo();
 }
 function ytError(e) {
@@ -83,13 +160,22 @@ function ytError(e) {
   const v = MEDIA(ytKey.split('|')[0]), key = ytKey;
   if (!v || !key) return;
   ytTry = (ytTry || 0) + 1;
-  // 1r: torna-ho a provar · 2n: vídeo de recanvi · després: següent cançó
-  ytReady = ''; ytStarted = ''; // el reintent ha de tornar a arrencar el vídeo
-  if (ytTry === 1 && v.alt) { ytAlt = true; ytPlay(v, key, 0); return; }
+  // 1r: vídeo de recanvi (o torna-ho a provar) · 2n: torna-ho a provar · després: següent cançó / pista
+  ytReady = ''; ytStarted = ''; ytWaitFrom = 0; // el reintent ha de tornar a arrencar el vídeo
+  if (ytStall === key) { ytStall = ''; ytStallAt = 0; ytClockAct('play'); } // mentre es reintenta, el rellotge no es queda penjat
+  if (ytTry === 1 && v.alt && !ytAlt) { ytAlt = true; ytPlay(v, key, 0); return; }
   if (ytTry <= 2) { setTimeout(() => { if (ytKey === key) ytPlay(v, key, 0); }, 1200); return; }
   // només es salta la cançó si encara no havia de començar la música (com a molt 3 seguides)
   if (!pelis && Date.now() + ytClock() < ytMusicAt && (ytFails = (ytFails || 0) + 1) <= 3) ytSkip = key; // (pel·lícules: mai se salta, es mostra la pista) // se salta quan en Coco acabi de parlar
   else ytDead = key; // el vídeo no va: es mostra el disc i el títol en lloc del vídeo
+}
+// hora "de joc" per al compte enrere de la tele: mentre el vídeo no ha arrencat o està encallat, el rellotge no corre
+function playNow(now, cur, vk) {
+  if (!cur || cur.id || !vk || vk !== ytKey || ytDead === vk) return now;
+  const mAt = cur.musicAt || cur.startAt;
+  if (ytStarted !== vk) return Math.max(Math.min(now, mAt), now - 9000); // (com a molt el que s'espera a arrencar)
+  if (ytStall === vk && ytStallAt) return Math.min(now, ytStallAt);
+  return now;
 }
 // ---------- en Coco DJ, el presentador ----------
 const djWatch = {};
@@ -231,7 +317,11 @@ function djShow(H, st) {
   el.classList.toggle('talk', on && isSpeaking());
   if (on && el._t !== st.text) { el._t = st.text; el.classList.remove('spoke'); el.querySelector('.dj-bubble').textContent = st.text; }
 }
-export function stopVideo() { document.getElementById('djbox')?.classList.remove('on', 'walk', 'bubble'); ytKey = ''; ytReady = ''; ytStarted = ''; ytWant = false; try { yt?.pauseVideo(); } catch {} document.getElementById('ytwrap')?.classList.remove('on', 'show'); }
+export function stopVideo() {
+  document.getElementById('djbox')?.classList.remove('on', 'walk', 'bubble'); ytKey = ''; ytReady = ''; ytStarted = ''; ytWant = false; ytStall = ''; pre = null;
+  for (const s of slots) { try { s?.p?.stopVideo(); } catch {} }
+  document.getElementById('ytwrap')?.classList.remove('on', 'show'); document.getElementById('ytload')?.classList.remove('on'); document.documentElement.classList.remove('ytcover');
+}
 const said = new Set(); // frases ja dites (per no repetir-les)
 const once = (k, ...parts) => { if (said.has(k)) return; said.add(k); say(...parts); };
 
@@ -269,10 +359,14 @@ export function renderBingo(S, H) {
     const vk = cur && S.phase === 'bingo' && !S.paused && musicOn() ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
     ytCur = cur ? { n: cur.n, rep: cur.rep || 0, revealed: !!cur.id } : null;
     if (vk !== ytKey) {
-      ytKey = vk; ytTryAt = Date.now(); ytAlt = false; ytTry = 0; ytReady = ''; ytStarted = ''; ytDead = ''; ytSkip = ''; ytStall = '';
+      ytKey = vk; ytTryAt = Date.now(); ytAlt = false; ytTry = 0; ytReady = ''; ytStarted = ''; ytDead = ''; ytSkip = ''; ytStall = ''; ytStallAt = 0; ytWaitFrom = 0;
       ytFresh = !!cur && now < mAt + 1500;
       if (vk && pelis && !MOVIE[cur.audio]?.yt) ytDead = vk; // sense vídeo: directament la pista d'emojis
-      else if (vk) { ytWant = true; ytBox().classList.add('on'); ytPlay(MEDIA(cur.audio), vk, 0); }
+      else if (vk) {
+        ytWant = true; ytBox().classList.add('on');
+        if (pre && pre.id === cur.audio && pre.phase !== 'fail' && slots[pre.slot]?.p) adopt(vk); // ja carregat a l'altre reproductor
+        else ytPlay(MEDIA(cur.audio), vk, 0);
+      }
       else { try { yt?.pauseVideo(); } catch {} ytBox().classList.remove('on', 'show'); }
     }
     const box = ytBox();
@@ -286,7 +380,19 @@ export function renderBingo(S, H) {
     if (cap !== null && cap !== ytCap) { ytCap = cap; box.querySelector('.ytcap').innerHTML = cap; }
     // quan el presentador acaba (o arriba l'hora), comença la música
     if (ytSkip && ytSkip === vk && !isSpeaking()) { ytSkip = ''; net.act('bnext'); }
-    if (vk && ytReady === vk && ytStarted !== vk && now >= mAt - 200 && (!isSpeaking() || now > mAt + 3000)) { try { ytGo(); } catch {} }
+    // (i no arrenca fins que en té uns segons carregats, com a molt uns segons d'espera: el rellotge no corre mentrestant)
+    if (vk && ytReady === vk && ytStarted !== vk && now >= mAt - 200 && (!isSpeaking() || now > mAt + 3000)) {
+      if (!ytWaitFrom) ytWaitFrom = Date.now();
+      const need = isLite() ? 4 : 2.5;
+      if (!ytFresh || Date.now() - ytReadyAt > 4000 || ytAhead() >= need || Date.now() - ytWaitFrom > (isLite() ? 7000 : 5000)) { try { ytGo(); } catch {} }
+    }
+    // la següent ja es va carregant (a la presentació, o quan aquesta ja s'ha revelat), en silenci a l'altre reproductor
+    const nx = B.next;
+    if (nx && S.phase === 'bingo' && !S.paused && musicOn() && (!pre || pre.id !== nx) && !(pelis && !MOVIE[nx]?.yt)
+      && (!cur || (cur.id && cur.audio !== nx && now > cur.revealAt + (isLite() ? 2500 : 1000)))) preload(nx);
+    // avís de "carregant" si el vídeo es fa esperar (o s'ha encallat) i el rellotge està aturat
+    const waitLoad = !!vk && ytDead !== vk && !cur?.id && ((ytStarted !== vk && ytFresh && now > mAt + 1500 && !isSpeaking()) || (ytStall === vk && ytStallAt && now - ytStallAt > 1500));
+    document.getElementById('ytload')?.classList.toggle('on', waitLoad);
     // per si no arriba l'avís del reproductor: quan ja sona de debò, el rellotge continua
     if (ytStall && ytStall === vk && ytStarted === vk) { try { if (yt?.getPlayerState?.() === 1) { ytStall = ''; ytClockAct('play'); } } catch {} }
     // vigilant: si el vídeo no és a punt quan toca, prova el de recanvi
@@ -299,6 +405,8 @@ export function renderBingo(S, H) {
     const wantVol = isSpeaking() ? Math.min(25, vol) : vol;
     try { if (ytStarted === vk && wantVol !== ytVol) { ytVol = wantVol; yt?.setVolume(wantVol); } } catch {}
     box.classList.toggle('fade', fadeLeft < 1200);
+    // amb el vídeo a sobre, el que hi ha a sota no es pinta (ni s'anima): menys feina per a la tele
+    document.documentElement.classList.toggle('ytcover', box.classList.contains('show') && fadeLeft >= 1200 && box.classList.contains('on'));
     // presentador (en Coco DJ): surt mentre presenta la cançó i als moments de ball
     if (!pelis) djControl(S, B, cur, now, mAt, H); else djShow(H, null);
   }
@@ -354,9 +462,10 @@ export function renderBingo(S, H) {
   if (B.num) return renderNum(S, H, root, now, P);
   if (B.pelis) return renderPelis(S, H, root, now, P, cur);
   const started = !!cur;
-  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
+  const pn = B.video ? playNow(now, cur, ytKey) : now; // (el compte enrere s'atura mentre el vídeo carrega)
+  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(pn, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
   const introPh = !!(B.video && cur && !cur.id && now < (cur.musicAt || 0));
-  const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || BINGO_SONG_MS))) : 0;
+  const prog = cur ? Math.max(0, Math.min(1, (pn - (cur.musicAt || cur.startAt)) / (B.songMs || BINGO_SONG_MS))) : 0;
   const song = cur?.id ? SONG[cur.id] : null;
   const main = !started
     ? `<div class="bg-howto"><div class="bg-big">${B.video ? '🎬' : '🎵'}</div><h1 class="title-font gold">${B.video ? '¡Bingo de videoclips!' : '¡Bingo musical!'}</h1>
@@ -432,8 +541,9 @@ function flash(root, txt, p, H) {
 function renderPelis(S, H, root, now, P, cur) {
   const { esc, avatar, photos, net, SFX } = H;
   const B = S.bingo;
-  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
-  const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || 25000))) : 0;
+  const pn = B.video ? playNow(now, cur, ytKey) : now; // (el compte enrere s'atura mentre el vídeo carrega)
+  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(pn, cur.musicAt || 0)) / 1000)) : Math.max(0, Math.ceil((B.startAt - now) / 1000));
+  const prog = cur ? Math.max(0, Math.min(1, (pn - (cur.musicAt || cur.startAt)) / (B.songMs || 25000))) : 0;
   const m = cur ? MOVIE[cur.audio] : null, shown = cur?.id ? MOVIE[cur.id] : null;
   const vk = cur ? `${cur.audio}|${cur.rep}|${cur.startAt}` : '';
   const clue = !!cur && (ytDead === vk || !m?.yt || !H.musicOn());

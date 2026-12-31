@@ -12,6 +12,7 @@ const angWrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.
 export const fwd = (a) => [Math.sin(a), Math.cos(a)];
 
 function rngOf(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const TIME_SPD = 4.5; // m/s de mitjana que es dona per arribar (una família que no corre gaire, amb algun cop)
 const RECADOS = ['el pan', 'los churros', 'el aceite de oliva', 'el periódico', 'unas flores para la abuela', 'el botijo', 'las gafas de la abuela', 'el hueso de Coco', 'unos pestiños', 'la lotería'];
 
 // opts: { city, graph, map, drivers: [{ pid, tid, color, name, char }], practice, seed, Q }
@@ -83,7 +84,8 @@ export function createSim(opts) {
       const who = fam[Math.floor(R() * fam.length)];
       const A = pickPoi(pos.x, pos.z, 60, 260), B = pickPoi(A.rx, A.rz, 150, 450, A);
       Object.assign(m, { who: who.id, whoName: who.name, A, B, tx: A.rx, tz: A.rz });
-      m.budget = (pathLen(pos.x, pos.z, A.rx, A.rz) + pathLen(A.rx, A.rz, B.rx, B.rz)) / 6 + 35;
+      // temps per tram: ara només fins a recollir-la; en pujar-hi se'n suma per al segon tram (vegeu addTime)
+      m.budget = pathLen(pos.x, pos.z, A.rx, A.rz) / TIME_SPD + 30;
       m.text = `🚕 Recoge a ${who.name} en ${A.n}`;
     } else if (kind === 'recado') {
       const thing = RECADOS[Math.floor(R() * RECADOS.length)];
@@ -99,7 +101,7 @@ export function createSim(opts) {
       if (!best) for (const rd of pedSpots) for (let i = 0; i < rd.p.length; i += 2) { const d = Math.hypot(rd.p[i] - A.rx, rd.p[i + 1] - A.rz); if (d > 12 && d < bd + 40 && d < 150 && clear(rd.p[i], rd.p[i + 1])) { bd = d - 40; best = [rd.p[i], rd.p[i + 1]]; } }
       const [tx, tz] = best || [A.rx + 6, A.rz];
       Object.assign(m, { thing, A, tx, tz, foot: true });
-      m.budget = pathLen(pos.x, pos.z, A.rx, A.rz) / 7 + Math.hypot(tx - A.rx, tz - A.rz) / 2.5 + 45;
+      m.budget = pathLen(pos.x, pos.z, A.rx, A.rz) / TIME_SPD + Math.hypot(tx - A.rx, tz - A.rz) / 1.8 + 50;
       m.text = `🛍️ Ve a pie a por ${thing} (cerca de ${A.n})`;
     } else if (kind === 'carrera') {
       const B = pickPoi(pos.x, pos.z, 450, 1100);
@@ -110,7 +112,7 @@ export function createSim(opts) {
       cps.push([B.rx, B.rz]);
       const list = cps.slice(-6);
       Object.assign(m, { B, cps: list, tx: list[0][0], tz: list[0][1] });
-      m.budget = pathLen(pos.x, pos.z, B.rx, B.rz) / 7.5 + 30;
+      m.budget = pathLen(pos.x, pos.z, list[0][0], list[0][1]) / TIME_SPD + 25; // cada aro en suma més
       m.text = `🏁 Carrera hasta ${B.n}: ¡pasa por los aros!`;
     } else {
       // Coco s'escapa: surt a un node a 120–260 m
@@ -118,16 +120,22 @@ export function createSim(opts) {
       const n0 = cand.length ? cand[Math.floor(R() * cand.length)] : mainNodes[0];
       sim.coco = { x: G.nodes[n0].x, z: G.nodes[n0].z, a: 0, from: n0, to: G.nodes[n0].e[0][0], t: 0, spd: 3, y: 0, owner: pl.pid, bark: 0 };
       Object.assign(m, { tx: sim.coco.x, tz: sim.coco.z });
-      m.budget = 75;
+      m.budget = 95;
       m.text = '🐩 ¡Coco se ha escapado! ¡Atrápalo!';
       sim.events.push({ k: 'cocoStart', pid: pl.pid });
     }
-    m.budget = Math.round(clamp(m.budget, 35, 200));
+    m.budget = Math.round(clamp(m.budget, 40, 200));
     pl.mission = m;
-    pl.route = null; pl.routeT = -9;
+    pl.route = null; pl.routeT = -9; pl.nav = null;
     sim.events.push({ k: 'newMission', pid: pl.pid, text: m.text });
   }
   const posOf = (pl) => (pl.mode ? pl.ped : sim.vehicles[pl.veh]);
+  // en arribar a cada punt (recollir, aro, encàrrec fet) es dona temps per al tram següent
+  function addTime(pl, sec) {
+    const m = pl.mission, add = Math.round(clamp(sec, 10, 150));
+    m.budget = Math.min(m.budget + add, sim.t - m.t0 + 240);
+    sim.events.push({ k: 'time', pid: pl.pid, s: add });
+  }
 
   function finishMission(pl, ok, extra = 0) {
     const m = pl.mission;
@@ -152,20 +160,20 @@ export function createSim(opts) {
     m.hint = '';
     if (sim.t - m.t0 > m.budget) return finishMission(pl, false);
     if (m.kind === 'taxi') {
-      if (d < 8 && inCar && spd < 3) {
-        if (m.step === 0) { m.step = 1; m.tx = m.B.rx; m.tz = m.B.rz; m.text = `🚕 Lleva a ${m.whoName} a ${m.B.n}`; pl.route = null; sim.events.push({ k: 'board', pid: pl.pid, who: m.whoName }); }
+      if (d < 11 && inCar && spd < 4) {
+        if (m.step === 0) { m.step = 1; addTime(pl, pathLen(m.A.rx, m.A.rz, m.B.rx, m.B.rz) / TIME_SPD + 20); m.tx = m.B.rx; m.tz = m.B.rz; m.text = `🚕 Lleva a ${m.whoName} a ${m.B.n}`; pl.route = null; sim.events.push({ k: 'board', pid: pl.pid, who: m.whoName }); }
         else finishMission(pl, true);
-      } else if (d < 8 && !inCar && m.step === 0) m.hint = '¡Sube al coche para recogerla!';
+      } else if (d < 11 && !inCar && m.step === 0) m.hint = '¡Sube al coche para recogerla!';
     } else if (m.kind === 'recado') {
-      if (m.step === 0 && d < 3.2 && !inCar) { m.step = 1; const own = sim.vehicles[pl.own]; m.tx = own.x; m.tz = own.z; m.text = `🛍️ ¡Ya tienes ${m.thing}! Vuelve a un coche`; pl.route = null; sim.events.push({ k: 'pickup', pid: pl.pid }); }
+      if (m.step === 0 && d < 3.2 && !inCar) { m.step = 1; const own = sim.vehicles[pl.own]; addTime(pl, Math.hypot(own.x - pos.x, own.z - pos.z) / 1.8 + 15); m.tx = own.x; m.tz = own.z; m.text = `🛍️ ¡Ya tienes ${m.thing}! Vuelve a un coche`; pl.route = null; sim.events.push({ k: 'pickup', pid: pl.pid }); }
       else if (m.step === 0 && d < 12 && inCar) m.hint = '🚪 ¡Bájate del coche! Esto se hace a pie';
       else if (m.step === 1) { if (inCar) finishMission(pl, true); else { const own = sim.vehicles[pl.own]; m.tx = own.x; m.tz = own.z; } }
     } else if (m.kind === 'carrera') {
-      if (inCar && d < 10) {
+      if (inCar && d < 12) {
         pl.pts += 30; sim.events.push({ k: 'ring', pid: pl.pid, pts: 30 });
         m.step++;
         if (m.step >= m.cps.length) finishMission(pl, true);
-        else { m.tx = m.cps[m.step][0]; m.tz = m.cps[m.step][1]; pl.route = null; }
+        else { addTime(pl, pathLen(m.tx, m.tz, m.cps[m.step][0], m.cps[m.step][1]) / TIME_SPD + 10); m.tx = m.cps[m.step][0]; m.tz = m.cps[m.step][1]; pl.route = null; }
       }
     } else if (m.kind === 'coco' && sim.coco) {
       m.tx = sim.coco.x; m.tz = sim.coco.z;
@@ -234,10 +242,19 @@ export function createSim(opts) {
     const grip = hb ? 1.6 : (surf === 'dirt' ? 4.5 : surf === 'cobble' ? 7 : 9);
     vr *= Math.exp(-grip * dt);
     // direcció: com més de pressa, menys gira (i al revés si va enrere)
-    const target = inp ? clamp(inp.x, -1, 1) : 0;
-    v.steer += (target - v.steer) * Math.min(1, dt * 9);
-    const sp = Math.abs(vf), steerMax = 0.62 / (1 + sp / 14);
-    const yawRate = -(vf / 2.6) * Math.tan(v.steer * steerMax) * (hb ? 1.35 : 1); // a creix cap a l'esquerra
+    //  · corba de resposta segons la velocitat: de pressa, els tocs petits del dit giren menys (el volant
+    //    sencer continua sent tot el gir); a poc a poc, resposta lineal per maniobrar als carrerons
+    //  · el volant torna al centre més de pressa que no gira (no es queda "enganxat" en deixar-lo anar)
+    //  · gir limitat per l'adherència (~1 g): a 70 km/h ja no fa una corba de 10 m que fa trompar el cotxe
+    const sp = Math.abs(vf);
+    let target = inp ? clamp(inp.x, -1, 1) : 0;
+    target = Math.sign(target) * Math.pow(Math.abs(target), 1 + 0.7 * Math.min(1, sp / 18));
+    const back = Math.abs(target) < Math.abs(v.steer) || target * v.steer < 0;
+    v.steer += (target - v.steer) * Math.min(1, dt * (back ? 14 : 10));
+    const steerMax = 0.62 / (1 + sp / 14);
+    let yawRate = -(vf / 2.6) * Math.tan(v.steer * steerMax) * (hb ? 1.35 : 1); // a creix cap a l'esquerra
+    const wLim = (hb ? 16 : rough > 0.9 ? 7.5 : 10) / Math.max(2.5, sp);
+    yawRate = clamp(yawRate, -wLim, wLim);
     v.w += (yawRate - v.w) * Math.min(1, dt * (hb ? 4 : 10));
     v.a = angWrap(v.a + v.w * dt);
     // derrapada: part de la velocitat de gir es converteix en lliscament
@@ -432,16 +449,103 @@ export function createSim(opts) {
     v.roll += (Math.atan2(hr - hl, 1.6) + clamp(-(v.lat || 0) * 0.012 - (v.w || 0) * Math.abs(v.spd || 0) * 0.004, -0.08, 0.08) - v.roll) * k;
   };
 
-  // ruta del GPS (es recalcula cada 1,5 s)
-  sim.routeFor = (pl) => {
-    if (!pl.mission) return null;
-    if (pl.route && sim.t - pl.routeT < (pl.mission.kind === 'coco' ? 0.4 : 1.5)) return pl.route;
-    const pos = posOf(pl), m = pl.mission;
-    const pth = G.path(G.nearest(pos.x, pos.z), G.nearest(m.tx, m.tz));
-    pl.route = pth ? [[pos.x, pos.z], ...pth.map((i) => [G.nodes[i].x, G.nodes[i].z]), [m.tx, m.tz]] : [[pos.x, pos.z], [m.tx, m.tz]];
+  // ---- GPS ----
+  // La ruta surt del tram de carrer on és el cotxe (tenint en compte cap on mira: fer mitja volta costa) i
+  // arriba al tram de l'objectiu. Es recalcula només si l'objectiu es mou, si et surts de la ruta (>14 m)
+  // o, per a Coco, cada mig segon. Cada fotograma es projecta la posició sobre la ruta: d'aquí surten
+  // el punt cap on apunta la fletxa, el proper gir (direcció i distància) i els metres que falten.
+  const headingOf = (pl) => (pl.mode ? pl.ped.a : sim.vehicles[pl.veh].a);
+  const visible = (x, z, px, pz) => city.blocked(x, z, px, pz) > 0.98;
+  function planRoute(pl) {
+    const pos = posOf(pl), m = pl.mission, tx = m.tx, tz = m.tz;
+    const v = pl.mode ? null : sim.vehicles[pl.veh], moving = v && Math.abs(v.spd) > 1.5;
+    const [hx, hz] = fwd(headingOf(pl));
+    // fins a 3 trams de sortida (els que es veuen des del cotxe, sense parets pel mig)
+    let starts = (G.nearestEdges ? G.nearestEdges(pos.x, pos.z, 40) : []).filter((e) => e.d < 6 || visible(pos.x, pos.z, e.px, e.pz)).slice(0, 3);
+    const goalsE = (G.nearestEdges ? G.nearestEdges(tx, tz, 60) : []).slice(0, 2);
+    const seeds = [], goals = [];
+    for (const e of starts) {
+      const off = e.d * 1.5;
+      for (const [n, along] of [[e.a, e.t * e.L], [e.b, (1 - e.t) * e.L]]) {
+        const N = G.nodes[n], dx = N.x - e.px, dz = N.z - e.pz, dl = Math.hypot(dx, dz);
+        // anar cap enrere vol dir fer mitja volta: penalització (més si va de pressa)
+        const back = dl > 0.5 && (dx * hx + dz * hz) / dl < -0.3 ? (moving ? 30 + Math.abs(v.spd) * 2 : 12) : 0;
+        seeds.push([n, along + off + back, e]);
+      }
+    }
+    for (const e of goalsE) { const tail = Math.hypot(tx - e.px, tz - e.pz); goals.push([e.a, e.t * e.L + tail, e], [e.b, (1 - e.t) * e.L + tail, e]); }
+    let res = null;
+    if (seeds.length && goals.length && G.pathMulti) res = G.pathMulti(seeds.map(([n, c]) => [n, c]), goals.map(([n, c]) => [n, c]), tx, tz);
+    else { const a = G.nearest(pos.x, pos.z), b = G.nearest(tx, tz), p2 = G.path(a, b); if (p2) res = { nodes: p2, cost: 0 }; }
+    const pts = [[pos.x, pos.z]];
+    if (res && res.nodes.length) {
+      const n0 = res.nodes[0], s = seeds.find(([n]) => n === n0);
+      if (s) pts.push([s[2].px, s[2].pz]);
+      for (const n of res.nodes) pts.push([G.nodes[n].x, G.nodes[n].z]);
+      const nl = res.nodes[res.nodes.length - 1], g = goals.filter(([n]) => n === nl).sort((p, q) => p[1] - q[1])[0];
+      if (g) pts.push([g[2].px, g[2].pz]);
+      // mateix tram (o el tram del costat) que l'objectiu i a la vista: directe
+      const direct = Math.hypot(tx - pos.x, tz - pos.z);
+      if (direct < 35 && visible(pos.x, pos.z, tx, tz) && res.cost > direct * 1.6) pts.length = 1;
+    }
+    pts.push([tx, tz]);
+    // treu punts repetits i fa la taula de distàncies acumulades
+    const P = [pts[0]]; for (let i = 1; i < pts.length; i++) { const q = P[P.length - 1]; if (Math.hypot(pts[i][0] - q[0], pts[i][1] - q[1]) > 0.3) P.push(pts[i]); }
+    if (P.length === 1) P.push([tx + 0.01, tz]);
+    const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    pl.nav = { pts: P, cum, seg: 1, tx, tz, t: sim.t, offT: null, s: 0, L: cum[cum.length - 1] };
+    pl.route = P;
     pl.routeT = sim.t;
-    return pl.route;
+    return pl.nav;
+  }
+  // punt a la distància s de la ruta
+  const atS = (N, s) => {
+    const { pts, cum } = N; if (s <= 0) return pts[0]; if (s >= N.L) return pts[pts.length - 1];
+    let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+    const k = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k];
   };
+  const bear = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+  // estat del GPS per a un jugador (es pot cridar cada fotograma; barat)
+  sim.nav = (pl) => {
+    const m = pl.mission; if (!m || sim.practice) { pl.nav = null; return null; }
+    const pos = posOf(pl);
+    let N = pl.nav;
+    const moved = N && Math.hypot(N.tx - m.tx, N.tz - m.tz) > (m.kind === 'coco' ? 4 : 1);
+    if (!N || moved && (m.kind !== 'coco' || sim.t - N.t > 0.5) || N.offT != null && sim.t - N.offT > 0.6 && sim.t - N.t > 1) N = planRoute(pl);
+    if (N.calcT === sim.t && N.calcX === pos.x && N.calcZ === pos.z) return N;
+    N.calcT = sim.t; N.calcX = pos.x; N.calcZ = pos.z;
+    // projecció sobre la ruta (finestra al voltant del tram actual)
+    const { pts, cum } = N;
+    let best = 1e9, bs = N.s, bseg = N.seg;
+    const i0 = Math.max(1, N.seg - 1), i1 = Math.min(pts.length - 1, N.seg + 12);
+    for (let i = i0; i <= i1; i++) {
+      const A = pts[i - 1], B = pts[i], ex = B[0] - A[0], ez = B[1] - A[1], L2 = ex * ex + ez * ez || 1e-9;
+      const t = Math.max(0, Math.min(1, ((pos.x - A[0]) * ex + (pos.z - A[1]) * ez) / L2));
+      const d = Math.hypot(pos.x - A[0] - ex * t, pos.z - A[1] - ez * t);
+      if (d < best - 0.01) { best = d; bs = cum[i - 1] + Math.sqrt(L2) * t; bseg = i; }
+    }
+    N.seg = bseg; N.s = Math.max(N.s - 2, bs); N.dist = best;
+    if (best > 14) { if (N.offT == null) N.offT = sim.t; } else N.offT = null;
+    N.remain = Math.max(0, N.L - N.s) + Math.min(best, 30);
+    const spd = pl.mode ? 0 : Math.abs(sim.vehicles[pl.veh].spd);
+    // fletxa: cap a un punt de la ruta uns metres endavant (més lluny com més de pressa)
+    const la = Math.min(30, 10 + spd * 0.7);
+    N.look = atS(N, N.s + la);
+    const hd = headingOf(pl);
+    N.rel = angWrap(Math.atan2(N.look[0] - pos.x, N.look[1] - pos.z) - hd); // + = esquerra
+    // proper gir: primer vèrtex on la ruta canvia de direcció més de 35° (mirant 8 m abans i després)
+    N.turn = null;
+    for (let i = Math.max(1, N.seg); i < pts.length - 1; i++) {
+      const sv = cum[i]; if (sv < N.s + 2) continue;
+      if (sv - N.s > 400) break;
+      const ang = angWrap(bear(pts[i], atS(N, sv + 8)) - bear(atS(N, sv - 8), pts[i]));
+      if (Math.abs(ang) > 0.61) { N.turn = { d: sv - N.s, ang }; break; }
+    }
+    N.toTarget = Math.hypot(m.tx - pos.x, m.tz - pos.z);
+    return N;
+  };
+  sim.routeFor = (pl) => { const N = sim.nav(pl); return N ? N.pts.slice(Math.max(0, N.seg - 1)) : null; };
   sim.posOf = posOf;
   sim.timeLeft = (pl) => (pl.mission ? Math.max(0, Math.ceil(pl.mission.budget - (sim.t - pl.mission.t0))) : 0);
   return sim;

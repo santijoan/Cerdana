@@ -1,0 +1,15 @@
+html.lite #snow{display:none !important}
+html.lite *, html.lite *::before, html.lite *::after{animation-iteration-count:1 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+html.lite #banner, html.lite #pauseOv{background:#05071af2 !important}
+html.lite #djbox .dj-svg, html.lite .prop, html.lite .sc-big, html.lite .kk-spot, html.lite .kk-mic, html.lite .pq-board,
+html.lite .tk-mini, html.lite .howto-tv .tpoint .h, html.lite .ctv-ex-c{filter:none !important}
+html.lite #ytwrap.show{box-shadow:0 0 0 .4rem var(--gold) !important}
+html.lite #ytwrap{transition:opacity .4s !important;transform:none !important}
+html.lite #ytwrap.pelis #ytp, html.lite #ytwrap.pelis iframe{transform:none !important}
+html.lite .over .av, html.lite .pawn.cur .av{box-shadow:0 0 0 .3rem var(--gold) !important}
+html.lite #djbox .dj-walker, html.lite #djbox .dj-head, html.lite #djbox .dj-ear, html.lite #djbox .dj-tail,
+html.lite #djbox .dj-leg-a, html.lite #djbox .dj-leg-b, html.lite #djbox .dj-pupil, html.lite #djbox .dj-lids rect,
+html.lite #djbox .dj-mic, html.lite #djbox .dj-shades, html.lite #djbox .dj-char{animation:none !important}
+html.lite .dbt-doodles{display:none !important}
+html.lite .dbs{transition:none !important}
+

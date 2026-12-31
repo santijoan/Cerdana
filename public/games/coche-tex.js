@@ -11,51 +11,67 @@ function noise(g, w, h, amt, r, n = 1) {
   g.putImageData(img, 0, 0);
 }
 
-// Façana: a dalt (meitat superior del canvas) un pis amb balcó; a baix (meitat inferior) la planta baixa amb sòcol.
-// El shader de la paret repeteix la meitat de dalt per a cada pis (vegeu wallMaterial).
+// Façanes: atles vertical de 4 variants (cada bloc de S×S: a dalt un pis, a baix la planta baixa).
+// El shader de la paret tria la variant (vegeu wallMaterial a coche-city.js) i repeteix el pis per a cada planta.
+//   0 · encalada, porticons verds, balcó de ferro i sòcol ocre
+//   1 · encalada, reixes, finestres de fusta fosca i sòcol d'almagra (el vermell típic d'Andalusia)
+//   2 · pintada d'ocre/albero amb marcs blancs, porticons marrons i balcó
+//   3 · palau renaixentista de pedra daurada (carreus, finestres amb frontó, cornisa)
+export const FACADE_VARIANTS = 4;
 export function facade(S = 256) {
-  const c = cv(S), g = c.getContext('2d', { willReadFrequently: true }), r = rng(7), H = S / 2;
-  g.fillStyle = '#f4f0e6'; g.fillRect(0, 0, S, S);
-  noise(g, S, S, 18, r);
-  // taques suaus de calç
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${200 + r() * 40},${190 + r() * 40},${170 + r() * 30},0.08)`; g.beginPath(); g.arc(r() * S, r() * S, 6 + r() * S * 0.12, 0, 7); g.fill(); }
-  const win = (x, y, w, h, balcony, shutterCol) => {
-    // marc de pedra
-    g.fillStyle = '#d9cdb5'; g.fillRect(x - w * 0.12, y - h * 0.08, w * 1.24, h * 1.12);
-    // vidre fosc amb reflex
-    const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#2b3646'); gr.addColorStop(0.55, '#4b5d75'); gr.addColorStop(1, '#1d2430');
-    g.fillStyle = gr; g.fillRect(x, y, w, h);
-    g.strokeStyle = '#e8e2d4'; g.lineWidth = Math.max(1, S / 128); g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); g.moveTo(x, y + h * 0.4); g.lineTo(x + w, y + h * 0.4); g.stroke();
-    // porticons oberts a banda i banda
-    g.fillStyle = shutterCol; g.fillRect(x - w * 0.42, y, w * 0.3, h); g.fillRect(x + w * 1.12, y, w * 0.3, h);
-    g.strokeStyle = '#0003'; g.lineWidth = 1; for (let k = 1; k < 7; k++) { const yy = y + h * k / 7; g.beginPath(); g.moveTo(x - w * 0.42, yy); g.lineTo(x - w * 0.12, yy); g.moveTo(x + w * 1.12, yy); g.lineTo(x + w * 1.42, yy); g.stroke(); }
-    if (balcony) { // balcó de ferro forjat
-      g.fillStyle = '#5c5146'; g.fillRect(x - w * 0.2, y + h * 0.98, w * 1.4, h * 0.06);
-      g.strokeStyle = '#222'; g.lineWidth = Math.max(1, S / 170);
-      g.beginPath(); g.moveTo(x - w * 0.18, y + h * 0.62); g.lineTo(x + w * 1.18, y + h * 0.62); g.stroke();
-      for (let k = 0; k <= 9; k++) { const xx = x - w * 0.18 + w * 1.36 * k / 9; g.beginPath(); g.moveTo(xx, y + h * 0.62); g.lineTo(xx, y + h * 0.98); g.stroke(); }
-      // test de flors (geranis)
-      g.fillStyle = '#b5532f'; g.fillRect(x + w * 0.05, y + h * 0.86, w * 0.22, h * 0.1);
-      g.fillStyle = '#2f7d32'; g.beginPath(); g.arc(x + w * 0.16, y + h * 0.84, w * 0.12, 0, 7); g.fill();
-      g.fillStyle = '#e03131'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + w * (0.08 + r() * 0.16), y + h * (0.78 + r() * 0.06), w * 0.035, 0, 7); g.fill(); }
-    }
+  const c = cv(S, S * FACADE_VARIANTS), g = c.getContext('2d', { willReadFrequently: true }), r = rng(7), H = S / 2;
+  const lw = (k) => Math.max(1, S / k);
+  const glass = (x, y, w, h) => { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#2b3646'); gr.addColorStop(0.55, '#4b5d75'); gr.addColorStop(1, '#1d2430'); g.fillStyle = gr; g.fillRect(x, y, w, h); };
+  const mullion = (x, y, w, h, col = '#e8e2d4') => { g.strokeStyle = col; g.lineWidth = lw(128); g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); g.moveTo(x, y + h * 0.4); g.lineTo(x + w, y + h * 0.4); g.stroke(); };
+  const shutters = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x - w * 0.42, y, w * 0.3, h); g.fillRect(x + w * 1.12, y, w * 0.3, h); g.strokeStyle = '#0003'; g.lineWidth = 1; for (let k = 1; k < 7; k++) { const yy = y + h * k / 7; g.beginPath(); g.moveTo(x - w * 0.42, yy); g.lineTo(x - w * 0.12, yy); g.moveTo(x + w * 1.12, yy); g.lineTo(x + w * 1.42, yy); g.stroke(); } };
+  const balcony = (x, y, w, h, flowers = true) => {
+    g.fillStyle = '#5c5146'; g.fillRect(x - w * 0.2, y + h * 0.98, w * 1.4, h * 0.06);
+    g.strokeStyle = '#222'; g.lineWidth = lw(170);
+    g.beginPath(); g.moveTo(x - w * 0.18, y + h * 0.62); g.lineTo(x + w * 1.18, y + h * 0.62); g.stroke();
+    for (let k = 0; k <= 9; k++) { const xx = x - w * 0.18 + w * 1.36 * k / 9; g.beginPath(); g.moveTo(xx, y + h * 0.62); g.lineTo(xx, y + h * 0.98); g.stroke(); }
+    if (flowers) { g.fillStyle = '#b5532f'; g.fillRect(x + w * 0.05, y + h * 0.86, w * 0.22, h * 0.1); g.fillStyle = '#2f7d32'; g.beginPath(); g.arc(x + w * 0.16, y + h * 0.84, w * 0.12, 0, 7); g.fill(); g.fillStyle = '#e03131'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + w * (0.08 + r() * 0.16), y + h * (0.78 + r() * 0.06), w * 0.035, 0, 7); g.fill(); } }
   };
-  // pis de dalt (y 0..H)
-  win(S * 0.36, H * 0.22, S * 0.28, H * 0.56, true, '#2f6b4f');
-  // cornisa entre pisos
-  g.fillStyle = '#d8ccb3'; g.fillRect(0, H - S * 0.025, S, S * 0.025);
-  g.fillStyle = '#0002'; g.fillRect(0, H, S, S * 0.008);
-  // planta baixa (y H..S): finestra amb reixa i sòcol
-  const y0 = H;
-  win(S * 0.38, y0 + H * 0.2, S * 0.24, H * 0.46, false, '#6b4a2f');
-  g.strokeStyle = '#1c1c1c'; g.lineWidth = Math.max(1.5, S / 110);
-  for (let k = 0; k <= 5; k++) { const xx = S * 0.36 + S * 0.28 * k / 5; g.beginPath(); g.moveTo(xx, y0 + H * 0.17); g.lineTo(xx, y0 + H * 0.7); g.stroke(); }
-  g.beginPath(); g.moveTo(S * 0.36, y0 + H * 0.3); g.lineTo(S * 0.64, y0 + H * 0.3); g.moveTo(S * 0.36, y0 + H * 0.58); g.lineTo(S * 0.64, y0 + H * 0.58); g.stroke();
-  // sòcol (zócalo) ocre fosc
-  const zg = g.createLinearGradient(0, y0 + H * 0.78, 0, S); zg.addColorStop(0, '#a58b6a'); zg.addColorStop(1, '#7c6648');
-  g.fillStyle = zg; g.fillRect(0, y0 + H * 0.8, S, H * 0.2);
-  g.fillStyle = '#0003'; g.fillRect(0, y0 + H * 0.8, S, S * 0.006);
-  noise(g, S, S, 10, r);
+  const grille = (x, y, w, h) => { g.strokeStyle = '#1c1c1c'; g.lineWidth = Math.max(1.5, S / 110); for (let k = 0; k <= 5; k++) { const xx = x + w * k / 5; g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + h); g.stroke(); } g.beginPath(); g.moveTo(x, y + h * 0.25); g.lineTo(x + w, y + h * 0.25); g.moveTo(x, y + h * 0.75); g.lineTo(x + w, y + h * 0.75); g.stroke(); };
+  const lime = (y0, base, n = 40) => { g.fillStyle = base; g.fillRect(0, y0, S, S); for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${190 + r() * 40},${180 + r() * 40},${160 + r() * 30},0.08)`; g.beginPath(); g.arc(r() * S, y0 + r() * S, 6 + r() * S * 0.12, 0, 7); g.fill(); } };
+  const zocalo = (y0, top, bot) => { const zg = g.createLinearGradient(0, y0 + H * 0.78, 0, y0 + S); zg.addColorStop(0, top); zg.addColorStop(1, bot); g.fillStyle = zg; g.fillRect(0, y0 + H * 0.8, S, H * 0.2); g.fillStyle = '#0003'; g.fillRect(0, y0 + H * 0.8, S, S * 0.006); };
+  const cornice = (y0, col) => { g.fillStyle = col; g.fillRect(0, y0 + H - S * 0.025, S, S * 0.025); g.fillStyle = '#0002'; g.fillRect(0, y0 + H, S, S * 0.008); };
+  const door = (y0, x, w, col, arch) => { const y = y0 + H * 0.18, h = H * 0.82; g.fillStyle = '#d9cdb5'; g.fillRect(x - w * 0.1, y - h * 0.05, w * 1.2, h * 1.05); g.fillStyle = col; if (arch) { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.fill(); } else g.fillRect(x, y, w, h); g.strokeStyle = '#0005'; g.lineWidth = lw(150); for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + w * k / 4, y + (arch ? w * 0.4 : 0)); g.lineTo(x + w * k / 4, y + h); g.stroke(); } g.fillStyle = '#c9a227'; g.beginPath(); g.arc(x + w * 0.8, y + h * 0.55, S * 0.008, 0, 7); g.fill(); };
+  // ---- 0: encalada clàssica ----
+  { const y0 = 0; lime(y0, '#f4f0e6');
+    const fr = (x, y, w, h) => { g.fillStyle = '#d9cdb5'; g.fillRect(x - w * 0.12, y - h * 0.08, w * 1.24, h * 1.12); glass(x, y, w, h); mullion(x, y, w, h); };
+    fr(S * 0.36, y0 + H * 0.22, S * 0.28, H * 0.56); shutters(S * 0.36, y0 + H * 0.22, S * 0.28, H * 0.56, '#2f6b4f'); balcony(S * 0.36, y0 + H * 0.22, S * 0.28, H * 0.56);
+    cornice(y0, '#d8ccb3');
+    fr(S * 0.38, y0 + H * 1.2, S * 0.24, H * 0.46); shutters(S * 0.38, y0 + H * 1.2, S * 0.24, H * 0.46, '#6b4a2f'); grille(S * 0.36, y0 + H * 1.17, S * 0.28, H * 0.53);
+    zocalo(y0 + H, '#a58b6a', '#7c6648'); }
+  // ---- 1: encalada amb reixes i sòcol d'almagra ----
+  { const y0 = S; lime(y0, '#f7f4ec', 30);
+    const wx = S * 0.38, ww = S * 0.24;
+    g.fillStyle = '#4a3020'; g.fillRect(wx - S * 0.02, y0 + H * 0.2, ww + S * 0.04, H * 0.6); glass(wx, y0 + H * 0.23, ww, H * 0.54); mullion(wx, y0 + H * 0.23, ww, H * 0.54, '#4a3020');
+    // cierro (reixa sortint) al pis
+    g.fillStyle = '#2a2a2a'; g.fillRect(wx - S * 0.05, y0 + H * 0.16, ww + S * 0.1, S * 0.012); g.fillRect(wx - S * 0.05, y0 + H * 0.8, ww + S * 0.1, S * 0.016); grille(wx - S * 0.04, y0 + H * 0.18, ww + S * 0.08, H * 0.62);
+    g.fillStyle = '#e8e3d6'; g.fillRect(0, y0 + H - S * 0.02, S, S * 0.02);
+    // planta baixa: porta de fusta amb arc
+    door(y0 + H, S * 0.37, S * 0.26, '#5a3a22', true);
+    zocalo(y0 + H, '#9c3d2b', '#7a2c1f'); }
+  // ---- 2: ocre (albero) amb marcs blancs ----
+  { const y0 = S * 2; lime(y0, '#e8c98f', 30);
+    const fr = (x, y, w, h) => { g.fillStyle = '#f6f1e6'; g.fillRect(x - w * 0.16, y - h * 0.1, w * 1.32, h * 1.16); glass(x, y, w, h); mullion(x, y, w, h); };
+    fr(S * 0.37, y0 + H * 0.2, S * 0.26, H * 0.58); shutters(S * 0.37, y0 + H * 0.2, S * 0.26, H * 0.58, '#7a4a2a'); balcony(S * 0.37, y0 + H * 0.2, S * 0.26, H * 0.58, r() < 2);
+    cornice(y0, '#f6f1e6');
+    fr(S * 0.38, y0 + H * 1.2, S * 0.24, H * 0.46); grille(S * 0.36, y0 + H * 1.17, S * 0.28, H * 0.53);
+    zocalo(y0 + H, '#f2ede2', '#d8d0bf'); }
+  // ---- 3: palau de pedra daurada ----
+  { const y0 = S * 3; g.fillStyle = '#c9a66b'; g.fillRect(0, y0, S, S);
+    const rows = 8, bh = S / rows;
+    for (let y = 0; y < rows; y++) { let x = -(y % 2) * S / 6; while (x < S) { const bw = S / 3.2 + (r() - 0.5) * S / 10, t = 0.86 + r() * 0.22; g.fillStyle = `rgb(${Math.round(208 * t)},${Math.round(172 * t)},${Math.round(112 * t)})`; g.fillRect(x + 1, y0 + y * bh + 1, bw - 2, bh - 2); x += bw; } }
+    const fr = (x, y, w, h, ped) => { g.fillStyle = '#b8935a'; g.fillRect(x - w * 0.2, y - h * 0.1, w * 1.4, h * 1.18); if (ped) { g.beginPath(); g.moveTo(x - w * 0.3, y - h * 0.1); g.lineTo(x + w / 2, y - h * 0.34); g.lineTo(x + w * 1.3, y - h * 0.1); g.closePath(); g.fill(); } glass(x, y, w, h); mullion(x, y, w, h, '#b8935a'); };
+    fr(S * 0.38, y0 + H * 0.32, S * 0.24, H * 0.5, true); balcony(S * 0.38, y0 + H * 0.32, S * 0.24, H * 0.5, false);
+    // pilastres i cornisa
+    g.fillStyle = '#d9b97f'; g.fillRect(0, y0, S * 0.06, S); g.fillRect(S * 0.94, y0, S * 0.06, S);
+    g.fillStyle = '#e0c48d'; g.fillRect(0, y0 + H - S * 0.035, S, S * 0.035); g.fillStyle = '#0003'; g.fillRect(0, y0 + H, S, S * 0.01);
+    fr(S * 0.39, y0 + H * 1.25, S * 0.22, H * 0.4, false); grille(S * 0.37, y0 + H * 1.22, S * 0.26, H * 0.47);
+    const pg = g.createLinearGradient(0, y0 + S * 0.8, 0, y0 + S); pg.addColorStop(0, '#0000'); pg.addColorStop(1, '#0003'); g.fillStyle = pg; g.fillRect(0, y0 + S * 0.8, S, S * 0.2); }
+  noise(g, S, S * FACADE_VARIANTS, 14, r);
   return c;
 }
 

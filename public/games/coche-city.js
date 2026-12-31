@@ -83,13 +83,16 @@ function wallMaterial(map, lit) {
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
       #ifdef USE_MAP
-        float fl = vMapUv.y;
-        vec2 fuv = vec2(vMapUv.x, fl < 1.0 ? clamp(fl, 0.0, 1.0) * 0.5 : 0.5 + fract(fl) * 0.5);
+        // v = pis + 20 × variant (atles de 4 façanes apilades: la 0 a dalt del canvas)
+        float vi = floor((vMapUv.y + 5.0) / 20.0);
+        float fl = vMapUv.y - vi * 20.0;
+        float fy = fl < 1.0 ? clamp(fl, 0.0, 1.0) * 0.5 : 0.5 + fract(fl) * 0.5;
+        vec2 fuv = vec2(vMapUv.x, (3.0 - vi + clamp(fy, 0.004, 0.996)) * 0.25);
         vec4 sampledDiffuseColor = texture2D( map, fuv );
         diffuseColor *= sampledDiffuseColor;
       #endif`);
   };
-  m.customProgramCacheKey = () => 'ubWall';
+  m.customProgramCacheKey = () => 'ubWall4';
   return m;
 }
 // Terra: textura cuita de tot el mapa (carrers, places, ombres) × detall repetit segons el tipus de paviment
@@ -104,12 +107,13 @@ function groundMaterial(base, surf, detail, Q) {
         vec3 w = texture2D( tSurf, vMapUv ).rgb;
         vec3 dA = texture2D( tDet, vDet * 0.45 ).rgb;
         vec3 dB = texture2D( tDet, vDet * 0.22 ).rgb;
-        float d = w.r * dA.r + w.b * dB.b + (1.0 - w.r - w.b) * (0.25 + dA.g * 0.75);
+        vec3 dC = texture2D( tDet, vDet * 0.95 ).rgb; // empedrat de còdols petits (com els de l'Úbeda vella)
+        float d = w.r * mix(dC.r, dA.r, 0.25) + w.b * dB.b + (1.0 - w.r - w.b) * (0.25 + dA.g * 0.75);
         sampledDiffuseColor.rgb *= mix(1.0, d * 1.55, detK);
         diffuseColor *= sampledDiffuseColor;
       #endif`);
   };
-  m.customProgramCacheKey = () => 'ubGround' + Q.detail;
+  m.customProgramCacheKey = () => 'ubGround2' + Q.detail;
   return m;
 }
 
@@ -199,11 +203,18 @@ export async function buildCity(map, Q, onProg = () => {}) {
   const shadowData = shg.getImageData(0, 0, SHW, SHH).data;
   shc.width = shc.height = 1;
   const shadowAt = (x, z) => { const i = Math.floor((x - minX) / W * SHW), j = Math.floor((z - minZ) / D * SHH); if (i < 0 || j < 0 || i >= SHW || j >= SHH) return 0; return shadowData[(j * SHW + i) * 4 + 3] / 255; };
-  // minimapa: carrers + edificis en planta (petit)
-  const MMW = 1024, mmk = MMW / W, mm = document.createElement('canvas'); mm.width = MMW; mm.height = Math.round(D * mmk);
-  const mg = mm.getContext('2d'); mg.drawImage(gcv, 0, 0, mm.width, mm.height);
-  mg.fillStyle = '#00000030'; mg.fillRect(0, 0, mm.width, mm.height);
-  for (const b of blds) { mg.fillStyle = b.k === 'church' || b.k === 'monument' || b.k === 'tower' ? '#d9b26a' : '#efe6d2'; path(mg, b.p, mmk, true); mg.fill(); }
+  // minimapa (es pinta un cop): plànol net i llegible, com un mapa de carrers (zones verdes, places, carrers
+  // blancs amb vora, empedrat del casc antic més càlid, edificis i monuments en ocre)
+  const MMW = Q.tier ? 2048 : 1024, mmk = MMW / W, mm = document.createElement('canvas'); mm.width = MMW; mm.height = Math.round(D * mmk);
+  const mg = mm.getContext('2d');
+  mg.fillStyle = '#e3d8bf'; mg.fillRect(0, 0, mm.width, mm.height);
+  const MM_AREA = { plaza: '#f1e8d6', park: '#a9c08a', garden: '#b2c792', grass: '#bccb98', olive: '#cdc39a', parking: '#d9d4cc', water: '#8fb8d6' };
+  for (const a of map.areas || []) { mg.fillStyle = MM_AREA[a.k] || '#ddd2b8'; path(mg, a.p, mmk, true); mg.fill(); }
+  mg.lineCap = 'round'; mg.lineJoin = 'round';
+  const mmW = (rd) => Math.max(1.2, (rd.t === 'foot' || rd.t === 'steps' ? 1.6 : rd.w) * mmk);
+  for (const rd of sorted) { if (rd.t === 'foot' || rd.t === 'steps' || rd.t === 'track') continue; mg.strokeStyle = '#8f8169'; mg.lineWidth = mmW(rd) + Math.max(1.5, 1.6 * mmk); path(mg, rd.p, mmk); mg.stroke(); }
+  for (const rd of sorted) { mg.strokeStyle = rd.t === 'foot' || rd.t === 'steps' ? '#f6efe2' : rd.t === 'track' ? '#cdb994' : rd.s === 'cobble' ? '#f7ead0' : rd.t === 'pri' || rd.t === 'sec' ? '#fff4c2' : '#ffffff'; mg.lineWidth = mmW(rd); path(mg, rd.p, mmk); mg.stroke(); }
+  for (const b of blds) { const mon = b.k === 'church' || b.k === 'monument' || b.k === 'tower'; mg.fillStyle = mon ? '#d6a95a' : '#c9b796'; path(mg, b.p, mmk, true); mg.fill(); mg.strokeStyle = mon ? '#a87a35' : '#b09d7b'; mg.lineWidth = 0.8; mg.stroke(); }
   await pause(); onProg(0.28);
 
   // superfície per a la física (empedrat / asfalt / lloses / terra) a partir del mapa de pesos
@@ -245,8 +256,13 @@ export async function buildCity(map, Q, onProg = () => {}) {
     for (let i = 0; i < n; i++) { cx += p[i * 2]; cz += p[i * 2 + 1]; const y = H(p[i * 2], p[i * 2 + 1]); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
     cx /= n; cz /= n;
     const ch = chunkOf(cx, cz), rnd = hash(b.id || String(bi));
-    const stone = b.k === 'church' || b.k === 'monument' || b.k === 'tower' || b.k === 'wall';
-    const tint = hex(stone ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
+    // esglésies, torres i muralles: carreus de pedra; palaus i edificis públics: façana de palau (variant 3);
+    // cases: encalades (0, 1) o d'ocre (2), barrejades
+    const stone = b.k === 'church' || b.k === 'tower' || b.k === 'wall' || (b.k === 'monument' && Math.abs(a2) > 2500);
+    const r2 = hash((b.id || String(bi)) + 'v');
+    const variant = b.k === 'monument' || (b.k === 'civic' && r2 < 0.6) ? 3 : r2 < 0.45 ? 0 : r2 < 0.78 ? 1 : 2;
+    const tint = hex(stone ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 0xffffff : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
+    const vOff = variant * 20;
     const yb = ymin - 0.8, yt = ymax + Math.max(3, b.h) * (ymax - ymin > 6 ? 0.85 : 1);
     const wg = G(stone ? 'stone' : 'wall', ch);
     // parets
@@ -259,7 +275,7 @@ export async function buildCity(map, Q, onProg = () => {}) {
       const e0 = H((x1 + x2) / 2, (z1 + z2) / 2);
       let u1, vb, vt;
       if (stone) { u1 = L / 4.2; vb = (yb - e0) / 4.2; vt = (yt - e0) / 4.2; }
-      else { u1 = L < 2.4 ? 0.18 : Math.max(1, Math.round(L / 3.5)); vb = (yb - e0) / 3.3; vt = (yt - e0) / 3.3; }
+      else { u1 = L < 2.4 ? 0.18 : Math.max(1, Math.round(L / (variant === 3 ? 4.2 : 3.5))); vb = Math.max(-4.5, (yb - e0) / 3.3) + vOff; vt = Math.min(14.5, (yt - e0) / 3.3) + vOff; }
       const ao = 0.62;
       const v0 = wg.v(x1, yb, z1, nx, 0, nz, 0, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);
       wg.v(x2, yb, z2, nx, 0, nz, u1, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);
@@ -455,8 +471,20 @@ export async function buildCity(map, Q, onProg = () => {}) {
     });
     return hit; // fracció lliure (1 = res al mig)
   };
+  // alçada exacta de la malla del terreny (triangles de la zona): per enganxar coses al terra (ruta del GPS)
+  // sense que la malla, més basta a la tele (pas de 24 m), les tapi
+  const Hm = (x, z) => {
+    const ch = chunkOf(x, z), cx = ch % ncx, cz = (ch - cx) / ncx;
+    const x0 = minX + cx * CH, z0 = minZ + cz * CH, x1 = Math.min(maxX, x0 + CH), z1 = Math.min(maxZ, z0 + CH);
+    const nx = Math.max(1, Math.round((x1 - x0) / tstep)), nz = Math.max(1, Math.round((z1 - z0) / tstep));
+    const fx = Math.max(0, Math.min(nx - 1e-6, (x - x0) / (x1 - x0) * nx)), fz = Math.max(0, Math.min(nz - 1e-6, (z - z0) / (z1 - z0) * nz));
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const P = (a, b) => H(x0 + (x1 - x0) * a / nx, z0 + (z1 - z0) * b / nz);
+    const ha = P(i, j), hb = P(i, j + 1), hc = P(i + 1, j + 1), hd = P(i + 1, j);
+    return v >= u ? ha + (hc - hb) * u + (hb - ha) * v : ha + (hd - ha) * u + (hc - hd) * v;
+  };
   onProg(1);
-  return { group, meshes, mats, textures: [tFacade, tStone, tTiles, tDet, tBase, tSurf], H, W, D, minX, minZ, maxX, maxZ, ncx, ncz, chunkOf, near, blocked, surfaceAt, shadowAt, minimap: mm, mmk, trees };
+  return { group, meshes, mats, textures: [tFacade, tStone, tTiles, tDet, tBase, tSurf], H, Hm, W, D, minX, minZ, maxX, maxZ, ncx, ncz, chunkOf, near, blocked, surfaceAt, shadowAt, minimap: mm, mmk, trees };
 }
 
 // caixa (sense la cara de sota) dins d'un acumulador Geo: centre i mitges mides
@@ -529,7 +557,9 @@ export async function roadGraph(map, city) {
     }
     return bi;
   };
-  // A* (els carrers amples i les vies principals "pesen" menys: el GPS prefereix anar per fora)
+  // A* (els carrers amples i les vies principals "pesen" menys: el GPS prefereix anar per fora; els carrerons
+  // on el cotxe passa just, i sobretot els seus girs en angle recte, pesen més: s'hi encalla tothom)
+  const edgeK = (w, t) => (t === 'ped' ? 1.6 : 1) * (w >= 7 ? 0.85 : w < 3.4 ? 2.6 : w < 4.2 ? 1.6 : 1);
   const path = (from, to) => {
     if (from < 0 || to < 0) return null;
     const N = nodes.length, gS = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
@@ -540,7 +570,7 @@ export async function roadGraph(map, city) {
     while (heap.length) {
       const a = pop(); if (a === to) break; if (closed[a]) continue; closed[a] = 1;
       for (const [b, d, w, t] of nodes[a].e) {
-        const cost = d * (t === 'ped' ? 1.6 : w >= 7 ? 0.85 : 1);
+        const cost = d * edgeK(w, t);
         if (gS[a] + cost < gS[b]) { gS[b] = gS[a] + cost; prev[b] = a; push(b, gS[b] + Math.hypot(nodes[b].x - tx, nodes[b].z - tz) * 0.85); }
       }
     }
@@ -548,7 +578,52 @@ export async function roadGraph(map, city) {
     const out = []; for (let k = to; k >= 0; k = prev[k]) { out.push(k); if (k === from) break; }
     return out.reverse();
   };
+  // trams més propers a un punt (graella de trams): [{ a, b, t, px, pz, d, L }] ordenats per distància
+  const ECELL = 20, egrid = new Map();
+  edges.forEach(([a, b], k) => {
+    if (!main[a]) return;
+    const A = nodes[a], B = nodes[b];
+    for (let gx = Math.floor(Math.min(A.x, B.x) / ECELL); gx <= Math.floor(Math.max(A.x, B.x) / ECELL); gx++) for (let gz = Math.floor(Math.min(A.z, B.z) / ECELL); gz <= Math.floor(Math.max(A.z, B.z) / ECELL); gz++) { const kk = gx + ',' + gz; (egrid.get(kk) || egrid.set(kk, []).get(kk)).push(k); }
+  });
+  const nearestEdges = (x, z, r = 30) => {
+    const out = [], seen = new Set();
+    for (let gx = Math.floor((x - r) / ECELL); gx <= Math.floor((x + r) / ECELL); gx++) for (let gz = Math.floor((z - r) / ECELL); gz <= Math.floor((z + r) / ECELL); gz++) for (const k of egrid.get(gx + ',' + gz) || []) {
+      if (seen.has(k)) continue; seen.add(k);
+      const [a, b] = edges[k], A = nodes[a], B = nodes[b], ex = B.x - A.x, ez = B.z - A.z, L2 = ex * ex + ez * ez || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - A.x) * ex + (z - A.z) * ez) / L2)), px = A.x + ex * t, pz = A.z + ez * t, d = Math.hypot(x - px, z - pz);
+      if (d <= r) out.push({ a, b, t, px, pz, d, L: Math.sqrt(L2) });
+    }
+    return out.sort((p, q) => p.d - q.d);
+  };
+  // A* amb diversos orígens i destins (cada un amb un cost inicial / final): així la ruta surt del tram on és
+  // el cotxe (endavant o enrere segons cap on mira) i arriba al tram on és l'objectiu. seeds/goals: [[node, cost]]
+  const pathMulti = (seeds, goals, tx, tz) => {
+    const N = nodes.length, gS = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+    const gExtra = new Map(); for (const [n, c] of goals) if (!gExtra.has(n) || gExtra.get(n) > c) gExtra.set(n, c);
+    const heap = []; const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = k * 2 + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    const hh = (i) => Math.hypot(nodes[i].x - tx, nodes[i].z - tz) * 0.85;
+    for (const [n, c] of seeds) if (c < gS[n]) { gS[n] = c; prev[n] = -1; push(n, c + hh(n)); }
+    let best = Infinity, bestN = -1;
+    while (heap.length) {
+      const [f, a] = pop(); if (f >= best) break; if (closed[a]) continue; closed[a] = 1;
+      if (gExtra.has(a) && gS[a] + gExtra.get(a) < best) { best = gS[a] + gExtra.get(a); bestN = a; }
+      for (const [b, d, w, t] of nodes[a].e) {
+        const cost = d * edgeK(w, t);
+        if (gS[a] + cost < gS[b]) { gS[b] = gS[a] + cost; prev[b] = a; push(b, gS[b] + hh(b)); }
+      }
+    }
+    if (bestN < 0) return null;
+    const out = []; for (let k = bestN; k >= 0; k = prev[k]) out.push(k);
+    return { nodes: out.reverse(), cost: best };
+  };
   // els punts de control de les missions es posen al node del graf més proper (sempre s'hi pot arribar amb cotxe)
-  for (const p of map.poi || []) { const k = nearest(p.rx ?? p.x, p.rz ?? p.z); if (k >= 0) { p.rx = nodes[k].x; p.rz = nodes[k].z; } }
-  return { nodes, edges, main, nearest, path };
+  // (preferint un node d'un carrer prou ample, si n'hi ha un a menys de 70 m: als carrerons s'hi encalla tothom)
+  const roomy = (i) => nodes[i].e.length > 0 && nodes[i].e.every((e) => e[2] >= 4.2);
+  for (const p of map.poi || []) {
+    const x = p.rx ?? p.x, z = p.rz ?? p.z; let k = nearest(x, z);
+    if (k >= 0 && !roomy(k)) { let bd = 70 * 70, bk = -1; for (let i = 0; i < nodes.length; i++) { if (!main[i] || !roomy(i)) continue; const d = (nodes[i].x - x) ** 2 + (nodes[i].z - z) ** 2; if (d < bd) { bd = d; bk = i; } } if (bk >= 0) k = bk; }
+    if (k >= 0) { p.rx = nodes[k].x; p.rz = nodes[k].z; }
+  }
+  return { nodes, edges, main, nearest, path, nearestEdges, pathMulti };
 }

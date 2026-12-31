@@ -1,0 +1,291 @@
+.howto-tv.tut{display:grid;grid-template-rows:auto 1fr auto;justify-items:stretch;align-items:stretch;text-align:center;padding:1.4rem 3rem 1.2rem;gap:.6rem;z-index:40}
+.howto-tv.tut .tut-head{display:flex;flex-direction:column;align-items:center}
+.howto-tv.tut .tut-head .ht-kick{font-size:1.1rem}
+.howto-tv.tut .tut-head h1{font-size:3.6rem;margin:.1rem 0 0;animation:pop .5s}
+.howto-tv.tut .tut-stage{position:relative;min-height:0;display:grid;place-items:center}
+.howto-tv.tut .tut-stage > div{animation:fadein .5s}
+.howto-tv.tut .tut-foot{width:100%;display:flex;flex-direction:column;align-items:center}.howto-tv.tut .tut-foot > * + *{margin-top:.7rem}
+.howto-tv.tut .tut-say{display:flex;align-items:center;width:76rem;max-width:100%;background:#0b0e28cc;border:2px solid #ffffff22;border-radius:1.6rem;padding:.8rem 1.6rem;min-height:6.4rem}.howto-tv.tut .tut-say > * + *{margin-left:1.2rem}
+.howto-tv.tut .tut-mic{flex:none;width:4.2rem;height:4.2rem;border-radius:50%;display:grid;place-items:center;font-size:2.3rem;background:radial-gradient(circle at 35% 30%, #ffe7a0, #f5c451);box-shadow:0 0 0 .3rem #fff3, 0 0 1.4rem #f5c45188}
+.howto-tv.tut .tut-say p{margin:0;font-size:2rem;line-height:1.3;text-align:left;flex:1}
+.howto-tv.tut .tut-say p.in{animation:tutline .45s ease-out}
+@keyframes tutline{from{opacity:0;transform:translateY(.6rem)}
+}
+.howto-tv.tut .tut-nav{display:flex;align-items:center}.howto-tv.tut .tut-nav > * + *{margin-left:1.4rem}
+.howto-tv.tut .tut-nav .btn{width:auto;font-size:1.25rem;padding:.7rem 1.4rem}
+.howto-tv.tut .tut-nav .ht-dots{margin:0}
+.howto-tv.tut .tut-nav .ht-dots span.past{background:#f5c45177}
+.howto-tv.tut .tut-fx{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30}
+.howto-tv.tut .tfly{position:absolute;z-index:30}
+.howto-tv.tut .tfly > .card, .howto-tv.tut .tfly > .tback{width:100% !important;height:100%;font-size:1rem}
+.howto-tv.tut .card{width:10rem;font-size:1.15rem}
+.howto-tv.tut .card.mini{width:6.6rem;font-size:.8rem;border-radius:.7rem;padding:.35rem}
+.howto-tv.tut .card.micro{width:3.6rem;font-size:.46rem;border-radius:.4rem;padding:.2rem}
+.howto-tv.tut .tback{width:10rem;height:14rem;border-radius:.9rem;display:grid;place-items:center;background:repeating-linear-gradient(45deg, #b2386e, #b2386e .6rem, #8e2456 .6rem, #8e2456 1.2rem);border:.3rem solid #fffaf0;box-shadow:0 .5rem 1.2rem #0007}
+.howto-tv.tut .tback span{font-size:3.4rem;font-weight:700;color:#fff;text-shadow:0 .2rem .4rem #0006}
+.howto-tv.tut .tback.mini{width:6.6rem}
+.howto-tv.tut .tback.mini span{font-size:2.4rem}
+.howto-tv.tut .tback.mid{width:6rem}
+.howto-tv.tut .tback.mid span{font-size:2.2rem}
+.howto-tv.tut .tcap{position:absolute;left:50%;bottom:.2rem;transform:translate(-50%, 1rem);opacity:0;transition:all .5s cubic-bezier(.3, 1.6, .5, 1);background:linear-gradient(180deg, #ffe7a0, #f5c451);color:#3a2600;font-size:1.9rem;font-weight:600;padding:.55rem 1.6rem;border-radius:1.2rem;white-space:nowrap;box-shadow:0 .5rem 1.6rem #0008;z-index:20}
+.howto-tv.tut .tcap.on{opacity:1;transform:translate(-50%, 0)}
+.howto-tv.tut .tpoint{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;z-index:31;animation:fadein .3s}
+.howto-tv.tut .tpoint.up{transform:translate(-50%, -100%)}
+.howto-tv.tut .tpoint.side{transform:translate(0, -50%);flex-direction:row}.howto-tv.tut .tpoint.side > * + *{margin-left:.3rem}
+.howto-tv.tut .tpoint.side .h{animation:tpokex .8s ease-in-out infinite}
+@keyframes tpokex{50%{transform:translateX(-.8rem)}
+}
+.howto-tv.tut .tpoint .h{font-size:3.6rem;animation:tpoke .8s ease-in-out infinite;filter:drop-shadow(0 .3rem .4rem #000a)}
+.howto-tv.tut .tpoint .t{background:#fff;color:#2b2233;font-weight:700;font-size:1.3rem;padding:.25rem .9rem;border-radius:.8rem;white-space:nowrap;box-shadow:0 .3rem .8rem #0007}
+@keyframes tpoke{50%{transform:translateY(-.8rem)}
+}
+.howto-tv.tut .flash{animation:tflash .9s ease-in-out 2}
+@keyframes tflash{50%{transform:scale(1.15);color:#fff;text-shadow:0 0 1rem var(--gold)}
+}
+.howto-tv.tut .tph{--c:#888;width:19rem;border-radius:2rem;background:#11142e;border:.35rem solid #2c3160;box-shadow:0 0 0 .2rem #0008, 0 1.4rem 3rem #000a;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .4s, transform .4s}
+.howto-tv.tut .tph.on{box-shadow:0 0 0 .3rem var(--c), 0 0 2.4rem var(--c);transform:translateY(-.4rem)}
+.howto-tv.tut .tph-top{display:flex;align-items:center;padding:.55rem .9rem;background:var(--c);font-size:1.4rem}.howto-tv.tut .tph-top > * + *{margin-left:.6rem}
+.howto-tv.tut .tph-top .av{width:2.6rem;height:2.6rem;box-shadow:0 0 0 .15rem #fff}
+.howto-tv.tut .tph-top b{flex:1;text-align:left}
+.howto-tv.tut .tph-top .tph-ic{font-style:normal;font-size:1.1rem;opacity:.7}
+.howto-tv.tut .tph-scr{padding:.8rem;flex:1;display:flex;flex-direction:column;justify-content:center}
+.howto-tv.tut .tenv{position:relative;width:22rem;height:15rem}
+.howto-tv.tut .tenv-back, .howto-tv.tut .tenv-front{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:1rem}
+.howto-tv.tut .tenv-back{background:#8a5a2b}
+.howto-tv.tut .tenv-back::after{content:'';position:absolute;left:0;right:0;top:0;height:55%;background:#6f4520;clip-path:polygon(0 0, 100% 0, 50% 100%);border-radius:1rem 1rem 0 0;transform-origin:top;transition:transform .6s}
+.howto-tv.tut .tenv-in{position:absolute;left:22%;right:22%;top:4%;bottom:20%;z-index:1}
+.howto-tv.tut .tenv-in .tback{position:absolute;top:0;left:50%;width:42%;margin-left:-21%;opacity:0;transition:opacity .2s}
+.howto-tv.tut .tenv-in .tback span{font-size:2rem}
+.howto-tv.tut .tenv-in .e0{transform:translateX(-55%) rotate(-10deg)}
+.howto-tv.tut .tenv-in .e2{transform:translateX(55%) rotate(10deg)}
+.howto-tv.tut .tenv-in .tback.on, .howto-tv.tut .tenv.full .tenv-in .tback{opacity:1}
+.howto-tv.tut .tenv-front{top:42%;background:linear-gradient(170deg, #c98f4d, #a26b33);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:#5a3410dd;letter-spacing:.15em;box-shadow:0 -.4rem 1rem #0004;z-index:2}
+.howto-tv.tut .tenv-front .lock{font-style:normal;font-size:2.4rem;opacity:0;transition:opacity .4s}
+.howto-tv.tut .tenv.shut .tenv-front .lock{opacity:1}
+.howto-tv.tut .tenv.shut{animation:tshake .5s}
+.howto-tv.tut .tenv.mini{width:11rem;height:7.5rem}
+.howto-tv.tut .tenv.mini .tenv-front{font-size:.8rem}
+.howto-tv.tut .tenv.mini .tenv-front .lock{font-size:1.4rem}
+.howto-tv.tut .tenv.big{width:24rem;height:16rem}
+.howto-tv.tut .tenv.open .tenv-back::after{transform:scaleY(-1)}
+@keyframes tshake{25%{transform:rotate(-3deg)}
+75%{transform:rotate(3deg)}
+}
+.howto-tv.tut .s1{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.howto-tv.tut .s1 > * + *{margin-left:3rem}
+.howto-tv.tut .s1-piles{display:flex}.howto-tv.tut .s1-piles > * + *{margin-left:2.2rem}
+.howto-tv.tut .pile{opacity:0;transform:translateY(1.5rem);transition:all .6s}
+.howto-tv.tut .pile.on{opacity:1;transform:none}
+.howto-tv.tut .pile:nth-child(2){transition-delay:.3s}
+.howto-tv.tut .pile:nth-child(3){transition-delay:.6s}
+.howto-tv.tut .pile-l{font-size:2rem;font-weight:700;margin-bottom:.8rem}
+.howto-tv.tut .p-sus .pile-l{color:#ff8a97}
+.howto-tv.tut .p-room .pile-l{color:#6fe0d0}
+.howto-tv.tut .p-item .pile-l{color:#ffc46b}
+.howto-tv.tut .pile-c{position:relative;width:10rem;height:14rem}
+.howto-tv.tut .pile-c > div{position:absolute;top:0;right:0;bottom:0;left:0}
+.howto-tv.tut .pc0{transform:rotate(-12deg) translateX(-1.6rem)}
+.howto-tv.tut .pc1{transform:rotate(10deg) translateX(1.6rem)}
+.howto-tv.tut .pc2{transform:rotate(0)}
+.howto-tv.tut .pc-top{z-index:3;opacity:0;transform:translateY(0) scale(.8);transition:all .5s cubic-bezier(.3, 1.6, .5, 1)}
+.howto-tv.tut .pc-top.on{opacity:1;transform:translateY(-2.4rem) rotate(-3deg)}
+.howto-tv.tut .s1-arrow{font-size:5rem;color:var(--gold);animation:floaty 1.4s infinite}
+.howto-tv.tut .s1-env{position:relative}
+.howto-tv.tut .s1-q{position:absolute;left:50%;top:-5rem;transform:translateX(-50%) scale(.4);opacity:0;font-size:4.5rem;font-weight:700;color:var(--gold2);transition:all .5s cubic-bezier(.3, 1.6, .5, 1)}
+.howto-tv.tut .s1-q.on{opacity:1;transform:translateX(-50%) scale(1)}
+.howto-tv.tut .s2{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.2rem 0 4.4rem}.howto-tv.tut .s2 > * + *{margin-top:1.2rem}
+.howto-tv.tut .s2-top{display:flex;align-items:flex-end}.howto-tv.tut .s2-top > * + *{margin-left:8rem}
+.howto-tv.tut .s2-top small{display:block;font-size:1.2rem;color:var(--muted);margin-top:.4rem}
+.howto-tv.tut .s2-deck{position:relative;width:6.6rem;height:9.24rem}
+.howto-tv.tut .s2-deck .tback{position:absolute;width:6.6rem;top:0;left:0}
+.howto-tv.tut .s2-deck .tback span{font-size:2.4rem}
+.howto-tv.tut .s2-deck .d1{transform:rotate(-8deg)}
+.howto-tv.tut .s2-deck .d2{transform:rotate(5deg)}
+.howto-tv.tut .s2-deck small{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap}
+.howto-tv.tut .s2-phones{display:flex;margin-top:1.6rem}.howto-tv.tut .s2-phones > * + *{margin-left:3rem}
+.howto-tv.tut .s2-phones .tph{width:27rem}
+.howto-tv.tut .hand{display:flex;align-items:center;justify-content:center}.howto-tv.tut .hand > * + *{margin-left:.5rem}
+.howto-tv.tut .slotc{position:relative;border-radius:.7rem;outline:.15rem dashed #ffffff30}
+.howto-tv.tut .slotc .card{opacity:0;transform:rotateY(90deg);transition:all .4s}
+.howto-tv.tut .slotc.in .card{opacity:1;transform:none}
+.howto-tv.tut .slotc.nope::after{content:'✕';position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;font-size:6rem;font-weight:700;color:#e2463f;text-shadow:0 0 .6rem #fff;animation:pop .4s}
+.howto-tv.tut .more{font-size:1.1rem;color:var(--muted);opacity:0;transition:opacity .5s;white-space:nowrap}
+.howto-tv.tut .more.on{opacity:1}
+.howto-tv.tut .s3{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding-bottom:3.5rem}.howto-tv.tut .s3 > * + *{margin-left:3rem}
+.howto-tv.tut .s3-hand{display:flex;flex-direction:column;align-items:center}.howto-tv.tut .s3-hand > * + *{margin-top:.8rem}
+.howto-tv.tut .s3-l{font-size:1.5rem;font-weight:600;color:var(--muted)}
+.howto-tv.tut .s3-c{transition:all .4s;border-radius:.8rem}
+.howto-tv.tut .s3-c .card.mini{width:6rem}
+.howto-tv.tut .s3-c.hl{transform:scale(1.08);box-shadow:0 0 0 .3rem #e2463f, 0 0 1.4rem #e2463f}
+.howto-tv.tut .tph.wide{width:62rem;opacity:0;transform:translateY(1rem);transition:all .5s}
+.howto-tv.tut .tph.wide.on{opacity:1;transform:none;box-shadow:0 0 0 .2rem #0008, 0 1.4rem 3rem #000a}
+.howto-tv.tut .nb-h{font-size:1.5rem;font-weight:700;text-align:left;margin-bottom:.5rem;align-self:flex-start}
+.howto-tv.tut .nb-cols{display:grid;grid-template-columns:repeat(3, 1fr);gap:1rem}
+.howto-tv.tut .nb-t{font-weight:700;font-size:1.15rem;color:var(--gold2);text-align:left;margin-bottom:.2rem}
+.howto-tv.tut .nb-i{position:relative;display:flex;align-items:center;padding:.12rem .5rem;margin-bottom:.2rem;border-radius:.5rem;background:#ffffff0d;font-size:1.05rem;font-weight:600;text-align:left;transition:all .4s}.howto-tv.tut .nb-i > * + *{margin-left:.5rem}
+.howto-tv.tut .nb-f{width:1.6rem;height:1.6rem;border-radius:50%;overflow:hidden;flex:none}
+.howto-tv.tut .nb-f svg{width:100%;height:100%;display:block}
+.howto-tv.tut .nb-e{width:1.6rem;text-align:center;flex:none}
+.howto-tv.tut .nb-n{flex:1}
+.howto-tv.tut .nb-i.x{background:#e2463f2a}
+.howto-tv.tut .nb-i.x .nb-n{text-decoration:line-through;text-decoration-thickness:.2rem;text-decoration-color:#ff6b61;opacity:.65}
+.howto-tv.tut .nb-i.x .nb-f, .howto-tv.tut .nb-i.x .nb-e{opacity:.5}
+.howto-tv.tut .nb-i.x::after{content:'✕';color:#ff6b61;font-weight:700;font-size:1.3rem;animation:pop .4s}
+.howto-tv.tut .nb.mini .nb-i{font-size:1.25rem;padding:.3rem .6rem}
+.howto-tv.tut .nb.mini .nb-f, .howto-tv.tut .nb.mini .nb-e{width:2rem;height:2rem}
+.howto-tv.tut .s4{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding-bottom:3.5rem}.howto-tv.tut .s4 > * + *{margin-left:3rem}
+.howto-tv.tut .s4 .tph{width:17rem}
+.howto-tv.tut .s4-scr{display:flex;flex-direction:column;align-items:center;padding:.6rem 0}.howto-tv.tut .s4-scr > * + *{margin-top:1rem}
+.howto-tv.tut .s4-t{font-size:1.6rem;font-weight:700}
+.howto-tv.tut .tdie{width:7rem;height:7rem;border-radius:1.2rem;background:#fffaf0;display:grid;grid-template-columns:repeat(3, 1fr);padding:.8rem;gap:.2rem;box-shadow:0 .4rem 0 #c9b98f, 0 .8rem 1.4rem #0007}
+.howto-tv.tut .tdie i{border-radius:50%;margin:.2rem}
+.howto-tv.tut .tdie i.on{background:#2b2233}
+.howto-tv.tut .s4-die .tdie i.on{opacity:0}
+.howto-tv.tut .s4-die.roll .tdie{animation:roll .25s linear 4}
+.howto-tv.tut .s4-die.done .tdie i.on{opacity:1}
+.howto-tv.tut .s4-die.done .tdie{box-shadow:0 .4rem 0 #c9b98f, 0 0 0 .3rem var(--gold), 0 0 1.6rem var(--gold)}
+.howto-tv.tut .s4-btn{font-family:inherit;font-size:1.3rem;font-weight:700;border:0;border-radius:1rem;padding:.8rem 1.2rem;background:linear-gradient(180deg, var(--gold2), var(--gold));color:#3a2600;box-shadow:0 .3rem 0 #b8862a}
+.howto-tv.tut .s4-btn.press{transform:translateY(.25rem);box-shadow:none;filter:brightness(.9)}
+.howto-tv.tut .s4-board{position:relative}
+.howto-tv.tut .strip{display:flex;align-items:center;background:#ffffff08;padding:1.2rem;border-radius:1.4rem;border:1px solid #ffffff1a}.howto-tv.tut .strip > * + *{margin-left:.7rem}
+.howto-tv.tut .sq{position:relative;width:8rem;height:8rem;border-radius:.9rem;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff10;border:1px solid #ffffff22}
+.howto-tv.tut .sq .e{font-size:2.6rem;line-height:1}
+.howto-tv.tut .sq .l{font-size:1.05rem;font-weight:600;margin-top:.3rem}
+.howto-tv.tut .sq .n{position:absolute;top:.3rem;right:.5rem;font-size:1rem;color:var(--gold2)}
+.howto-tv.tut .sq.start{background:#ffffff06;border-style:dashed}
+.howto-tv.tut .sq.t-suerte{background:linear-gradient(160deg, #b2386e88, #b2386e33)}
+.howto-tv.tut .sq.t-pregunta{background:linear-gradient(160deg, #4f6bd888, #4f6bd833)}
+.howto-tv.tut .sq.t-trivia{background:linear-gradient(160deg, #2a9d8f88, #2a9d8f33)}
+.howto-tv.tut .sq.t-numero{background:linear-gradient(160deg, #7b5ea788, #7b5ea733)}
+.howto-tv.tut .sq.t-reflejos{background:linear-gradient(160deg, #e5a12b88, #e5a12b33)}
+.howto-tv.tut .sq.t-pista{background:linear-gradient(160deg, #7c8a9688, #7c8a9633)}
+.howto-tv.tut .sq.room{width:15rem;height:12rem;background:linear-gradient(160deg, #fff6e2, #efdcb4);border:.3rem solid #c99a4a;color:#3b2b17;justify-content:flex-start;padding:.4rem;transition:all .4s}
+.howto-tv.tut .sq.room .sq-img{width:100%;flex:1;border-radius:.5rem;overflow:hidden}
+.howto-tv.tut .sq.room .sq-img svg{width:100%;height:100%;display:block}
+.howto-tv.tut .sq.room .l{font-size:1.4rem}
+.howto-tv.tut .sq.room .n{display:none}
+.howto-tv.tut .sq.room.on{box-shadow:0 0 0 .4rem var(--gold), 0 0 2.4rem var(--gold);transform:scale(1.05)}
+.howto-tv.tut .tpawn{position:absolute;left:0;top:0;transform:translate(-50%, -50%);transition:left .4s ease-in-out, top .4s;z-index:5}
+.howto-tv.tut .tpawn .av{width:4.6rem;height:4.6rem;box-shadow:0 0 0 .3rem var(--c), 0 0 1.4rem .3rem var(--gold), 0 .5rem 1rem #000a}
+.howto-tv.tut .tpawn.hop .av{animation:thop .4s}
+@keyframes thop{50%{transform:translateY(-2.4rem) scale(1.12)}
+}
+.howto-tv.tut .roomscene{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:3.5rem}.howto-tv.tut .roomscene > * + *{margin-top:1rem}
+.howto-tv.tut .rs-bg{position:absolute;top:0;right:4rem;bottom:3.2rem;left:4rem;border-radius:1.6rem;overflow:hidden;opacity:.38;filter:saturate(1.1)}
+.howto-tv.tut .rs-bg svg{width:100%;height:100%;display:block}
+.howto-tv.tut .rs-bg::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(ellipse at 50% 45%, transparent 30%, #0b0e28 95%)}
+.howto-tv.tut .rs-tag{position:relative;font-size:1.6rem;font-weight:700;background:#0008;padding:.35rem 1.2rem;border-radius:1rem;opacity:0;transition:opacity .5s}
+.howto-tv.tut .rs-tag.on{opacity:1}
+.howto-tv.tut .tsay{position:relative;display:flex;align-items:center;opacity:0;transform:scale(.85);transition:all .5s cubic-bezier(.3, 1.6, .5, 1)}.howto-tv.tut .tsay > * + *{margin-left:1.2rem}
+.howto-tv.tut .tsay.on{opacity:1;transform:none}
+.howto-tv.tut .tsay .av{width:6.4rem;height:6.4rem;box-shadow:0 0 0 .35rem var(--c), 0 0 1.6rem var(--c)}
+.howto-tv.tut .tsay-b{position:relative;background:#fffaf0;color:#2b2233;font-size:2rem;padding:.8rem 1.6rem;border-radius:1.4rem;max-width:56rem;text-align:left;box-shadow:0 .6rem 1.4rem #0008}
+.howto-tv.tut .tsay-b::before{content:'';position:absolute;left:-1rem;top:50%;transform:translateY(-50%);border:.7rem solid transparent;border-right:1rem solid #fffaf0;border-left:0}
+.howto-tv.tut .tsay-b b{color:#8e2456}
+.howto-tv.tut .trio{position:relative;display:flex}.howto-tv.tut .trio > * + *{margin-left:2.6rem}
+.howto-tv.tut .tri{display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateY(1.5rem) rotateY(80deg);transition:all .6s cubic-bezier(.3, 1.5, .5, 1);border-radius:1rem}.howto-tv.tut .tri > * + *{margin-top:.4rem}
+.howto-tv.tut .tri.on{opacity:1;transform:none}
+.howto-tv.tut .tri-l{font-size:1.6rem;font-weight:700;color:var(--gold2)}
+.howto-tv.tut .tri.hl .card{box-shadow:0 0 0 .35rem var(--gold), 0 0 2rem var(--gold)}
+.howto-tv.tut .tri.glow .card{animation:tglow 1.2s ease-in-out infinite}
+@keyframes tglow{50%{box-shadow:0 0 0 .35rem var(--gold), 0 0 2.6rem var(--gold);transform:translateY(-.4rem)}
+}
+.howto-tv.tut .s7 .tsay-b{font-size:1.8rem}
+.howto-tv.tut .s7-no{position:absolute;top:0;right:0;bottom:3.5rem;left:0;pointer-events:none}
+.howto-tv.tut .s7-n{position:absolute;top:40%;display:flex;flex-direction:column;align-items:center;opacity:0;transform:scale(.6);transition:all .45s cubic-bezier(.3, 1.6, .5, 1)}.howto-tv.tut .s7-n > * + *{margin-top:.4rem}
+.howto-tv.tut .s7-n:first-child{left:1.5rem}
+.howto-tv.tut .s7-n:last-child{right:1.5rem}
+.howto-tv.tut .s7-n.on{opacity:1;transform:none}
+.howto-tv.tut .s7-n .av{width:6rem;height:6rem;box-shadow:0 0 0 .3rem var(--c)}
+.howto-tv.tut .s7-n .lbl{background:#fff;color:#2b2233;font-weight:700;font-size:1.4rem;padding:.3rem .9rem;border-radius:.9rem}
+.howto-tv.tut .stamp{position:absolute;left:50%;top:48%;transform:translate(-50%, -50%) rotate(-8deg) scale(2.4);opacity:0;font-size:5rem;font-weight:700;color:#ff5b52;border:.6rem solid #ff5b52;border-radius:1.4rem;padding:.3rem 2rem;background:#0b0e28dd;letter-spacing:.05em;transition:all .35s cubic-bezier(.5, 0, .5, 1.4);z-index:10;white-space:nowrap}
+.howto-tv.tut .stamp.on{opacity:1;transform:translate(-50%, -50%) rotate(-8deg) scale(1)}
+.howto-tv.tut .s6{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-bottom:4rem}.howto-tv.tut .s6 > * + *{margin-top:1rem}
+.howto-tv.tut .s6-order{display:flex;align-items:center;font-size:1.5rem;font-weight:600}.howto-tv.tut .s6-order > * + *{margin-left:1rem}
+.howto-tv.tut .s6-order .o{display:flex;align-items:center;padding:.3rem .9rem .3rem .3rem;border-radius:2rem;background:#ffffff10;transition:all .4s}.howto-tv.tut .s6-order .o > * + *{margin-left:.5rem}
+.howto-tv.tut .s6-order .o .av{width:2.6rem;height:2.6rem}
+.howto-tv.tut .s6-order .o.on{background:var(--gold);color:#3a2600;transform:scale(1.1)}
+.howto-tv.tut .s6-order i{font-style:normal;color:var(--muted)}
+.howto-tv.tut .s6-sug{display:flex;margin-left:1.6rem;padding-left:1.6rem;border-left:2px solid #ffffff33}.howto-tv.tut .s6-sug > * + *{margin-left:.3rem}
+.howto-tv.tut .s6-row{display:flex;align-items:stretch}.howto-tv.tut .s6-row > * + *{margin-left:3rem}
+.howto-tv.tut .s6-row .tph{width:25rem}
+.howto-tv.tut .s6-recv{display:flex;flex-direction:column;align-items:center}.howto-tv.tut .s6-recv > * + *{margin-top:.6rem}
+.howto-tv.tut .s6-wait{font-size:1.3rem;font-weight:600;color:var(--muted)}
+.howto-tv.tut .s6-slot{width:6.6rem;height:9.24rem;border-radius:.7rem;outline:.15rem dashed #ffffff30}
+.howto-tv.tut .s6-slot .card{animation:pop .4s}
+.howto-tv.tut .s6-recv .nb{width:100%}
+.howto-tv.tut .s6-pick{display:flex;flex-direction:column;align-items:center}.howto-tv.tut .s6-pick > * + *{margin-top:.8rem}
+.howto-tv.tut .s6-q{font-size:1.4rem;font-weight:700}
+.howto-tv.tut .s6-cards{display:flex}.howto-tv.tut .s6-cards > * + *{margin-left:.5rem}
+.howto-tv.tut .pk{position:relative;display:flex;flex-direction:column;align-items:center;transition:all .4s}.howto-tv.tut .pk > * + *{margin-top:.3rem}
+.howto-tv.tut .pk.no .card{filter:grayscale(1) brightness(.55)}
+.howto-tv.tut .pk em{font-style:normal;font-size:.95rem;color:var(--muted)}
+.howto-tv.tut .pk.has .card{box-shadow:0 0 0 .3rem var(--green), 0 0 1.4rem var(--green)}
+.howto-tv.tut .pk.sent .card{opacity:.3}
+.howto-tv.tut .s6-see{display:flex;flex-direction:column;align-items:center;font-size:1.4rem;font-weight:600;opacity:.15;transition:opacity .5s}.howto-tv.tut .s6-see > * + *{margin-top:.8rem}
+.howto-tv.tut .s6-see.on{opacity:1}
+.howto-tv.tut .s6-see small{font-size:1.2rem;color:var(--gold2)}
+.howto-tv.tut .s6-see .tback{animation:floaty 2s infinite}
+.howto-tv.tut .s8{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}.howto-tv.tut .s8 > * + *{margin-top:2.4rem}
+.howto-tv.tut .s8-sq{display:flex;gap:1.2rem}
+.howto-tv.tut .sq.big{width:12rem;height:11rem;opacity:0;transform:scale(.5);transition:all .45s cubic-bezier(.3, 1.6, .5, 1);padding:.5rem}
+.howto-tv.tut .sq.big.on{opacity:1;transform:none}
+.howto-tv.tut .sq.big .e{font-size:4rem}
+.howto-tv.tut .sq.big .l{font-size:1.5rem}
+.howto-tv.tut .sq.big small{font-size:1rem;color:#e4e2f6;margin-top:.2rem;line-height:1.15}
+.howto-tv.tut .s8-flow{display:flex;align-items:center}.howto-tv.tut .s8-flow > * + *{margin-left:1.6rem}
+.howto-tv.tut .s8-flow > *{opacity:0;transform:translateY(1rem);transition:all .5s}
+.howto-tv.tut .s8-flow > .on{opacity:1;transform:none}
+.howto-tv.tut .s8-flow i{font-style:normal;font-size:3rem;color:var(--gold)}
+.howto-tv.tut .fl{display:flex;flex-direction:column;align-items:center;font-size:1.6rem;font-weight:600;background:#ffffff10;padding:1rem 1.6rem;border-radius:1.2rem}.howto-tv.tut .fl > * + *{margin-top:.3rem}
+.howto-tv.tut .fl .big{font-style:normal;font-size:3.4rem}
+.howto-tv.tut .fl.spy{flex-direction:row;position:relative;padding-bottom:2.6rem}.howto-tv.tut .fl.spy > * + *{margin-left:1rem}
+.howto-tv.tut .fl.spy .av{width:5rem;height:5rem;box-shadow:0 0 0 .3rem var(--c)}
+.howto-tv.tut .fl.spy .lupa{font-style:normal;font-size:3rem;animation:floaty 1.5s infinite}
+.howto-tv.tut .fl.spy small{position:absolute;bottom:.5rem;left:0;right:0;font-size:1.1rem;color:var(--gold2)}
+.howto-tv.tut .s8-flip, .howto-tv.tut .s9-c{position:relative;width:6.6rem;height:9.24rem;perspective:60rem}
+.howto-tv.tut .s8-flip > div, .howto-tv.tut .s9-c > div{position:absolute;top:0;right:0;bottom:0;left:0;backface-visibility:hidden;transition:transform .7s}
+.howto-tv.tut .s8-flip .f-f, .howto-tv.tut .s9-c .f-f{transform:rotateY(180deg)}
+.howto-tv.tut .s8-flip.on .f-b, .howto-tv.tut .s9-c.flip .f-b{transform:rotateY(-180deg)}
+.howto-tv.tut .s8-flip.on .f-f, .howto-tv.tut .s9-c.flip .f-f{transform:none}
+.howto-tv.tut .s8-flip .tback{width:100%}
+.howto-tv.tut .s9{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.howto-tv.tut .s9 > * + *{margin-left:3rem}
+.howto-tv.tut .s9 .tph{width:19rem}
+.howto-tv.tut .s9-acc{display:flex;flex-direction:column}.howto-tv.tut .s9-acc > * + *{margin-top:.6rem}
+.howto-tv.tut .s9-t{font-size:1.7rem;font-weight:700;color:#ff8a80}
+.howto-tv.tut .s9-p{display:flex;align-items:center;padding:.5rem .8rem;border-radius:.9rem;background:#ffffff10;font-size:1.3rem;border:.2rem solid transparent;transition:all .3s}.howto-tv.tut .s9-p > * + *{margin-left:.6rem}
+.howto-tv.tut .s9-p .nb-f, .howto-tv.tut .s9-p .nb-e{width:2.2rem;height:2.2rem;font-size:1.5rem}
+.howto-tv.tut .s9-p b{flex:1;text-align:left}
+.howto-tv.tut .s9-p .ok{font-style:normal;opacity:0;color:var(--green);font-weight:700}
+.howto-tv.tut .s9-p.on{border-color:var(--gold);background:#f5c45122}
+.howto-tv.tut .s9-p.on .ok{opacity:1}
+.howto-tv.tut .s9-go{font-family:inherit;font-size:1.4rem;font-weight:700;border:0;border-radius:1rem;padding:.7rem;background:linear-gradient(180deg, #ff7a6e, var(--red));color:#fff;box-shadow:0 .3rem 0 #9d2621}
+.howto-tv.tut .s9-go.press{transform:translateY(.25rem);box-shadow:none}
+.howto-tv.tut .s9-mid{position:relative;width:36rem;height:30rem;display:flex;align-items:flex-end;justify-content:center}
+.howto-tv.tut .s9-mid .tenv{margin-bottom:1rem}
+.howto-tv.tut .s9-out{position:absolute;left:0;right:0;bottom:4rem;display:flex;justify-content:center}.howto-tv.tut .s9-out > * + *{margin-left:1.4rem}
+.howto-tv.tut .s9-c{width:10rem;height:14rem;opacity:0;transform:translateY(2rem) scale(.4);transition:all .7s cubic-bezier(.3, 1.4, .5, 1)}
+.howto-tv.tut .s9-c.out{opacity:1;transform:translateY(-10.5rem) scale(.92);z-index:3}
+.howto-tv.tut .s9-c .tback{width:100%}
+.howto-tv.tut .s9-win{position:absolute;left:50%;top:-2.4rem;transform:translateX(-50%) scale(.5);opacity:0;white-space:nowrap;font-size:2.6rem;font-weight:700;color:#6fe0a5;background:#0b0e28ee;padding:.4rem 1.6rem;border-radius:1.2rem;border:.25rem solid #6fe0a5;transition:all .5s cubic-bezier(.3, 1.6, .5, 1);z-index:5}
+.howto-tv.tut .s9-win b{color:#fff}
+.howto-tv.tut .s9-win.on{opacity:1;transform:translateX(-50%) scale(1)}
+.howto-tv.tut .s9-lose{width:17rem;display:flex;flex-direction:column;align-items:center;padding:1.4rem;border-radius:1.4rem;background:#e2463f22;border:.25rem solid #e2463f;font-size:1.7rem;opacity:0;transform:translateX(2rem);transition:all .6s}.howto-tv.tut .s9-lose > * + *{margin-top:.3rem}
+.howto-tv.tut .s9-lose.on{opacity:1;transform:none}
+.howto-tv.tut .s9-x{font-size:4rem}
+.howto-tv.tut .s9-lose span{font-size:1.6rem}
+.howto-tv.tut .s9-lose small{font-size:1.2rem;color:#ffd0cc;margin-top:.4rem;line-height:1.25}
+.howto-tv.tut .s10{display:flex;flex-direction:column;align-items:center}.howto-tv.tut .s10 > * + *{margin-top:2.4rem}
+.howto-tv.tut .s10-q{font-size:4rem;font-weight:700;display:flex;align-items:center;font-family:'Playfair Display', Georgia, serif}.howto-tv.tut .s10-q > * + *{margin-left:1.6rem}
+.howto-tv.tut .q-sus{color:#ff8a97}
+.howto-tv.tut .q-room{color:#6fe0d0}
+.howto-tv.tut .q-item{color:#ffc46b}
+.howto-tv.tut .s10-steps{display:flex}.howto-tv.tut .s10-steps > * + *{margin-left:1.6rem}
+.howto-tv.tut .st{position:relative;width:15rem;display:flex;flex-direction:column;align-items:center;padding:1.4rem 1rem;border-radius:1.4rem;background:#ffffff10;border:2px solid #ffffff22;opacity:0;transform:translateY(1.5rem) scale(.9);transition:all .5s cubic-bezier(.3, 1.5, .5, 1)}.howto-tv.tut .st > * + *{margin-top:.3rem}
+.howto-tv.tut .st.on{opacity:1;transform:none}
+.howto-tv.tut .st .num{position:absolute;top:-1.1rem;left:50%;transform:translateX(-50%);width:2.4rem;height:2.4rem;border-radius:50%;background:var(--gold);color:#3a2600;display:grid;place-items:center;font-size:1.3rem}
+.howto-tv.tut .st .e{font-size:4rem}
+.howto-tv.tut .st b{font-size:1.8rem}
+.howto-tv.tut .st small{font-size:1.2rem;color:var(--muted)}
+.howto-tv.tut .s10-go{opacity:0;transform:scale(.7);transition:all .5s cubic-bezier(.3, 1.6, .5, 1);width:auto !important}
+.howto-tv.tut .s10-go.on{opacity:1;transform:none;animation:pulse 1.6s infinite}
+

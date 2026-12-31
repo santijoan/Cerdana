@@ -107,8 +107,12 @@ function render(prev) {
   const screenKey = onGameTab ? [s.phase, ui.tab, s.turn?.id, s.turn?.step, s.turn?.pid === sid()].join('|') : 'tab:' + ui.tab;
   if (h !== lastKey) {
     const focused = document.activeElement?.id, y = window.scrollY;
-    main.innerHTML = h; lastKey = h; bind(); tickCd();
-    if (!onGameTab || screenKey === ui.screenKey) window.scrollTo(0, y); // es queda on era
+    // Reinos de Olivaria: es corregeix el DOM existent en lloc de refer-lo (no salta, no talla el desplaçament
+    // del dit a l'iPhone ni es perd el toc quan un company canvia el pla)
+    const soft = s.phase === 'party' && S.party?.kind === 'conquista' && main.firstElementChild?.classList.contains('cqp');
+    if (soft) morph(main, h); else main.innerHTML = h;
+    lastKey = h; bind(); tickCd();
+    if (!soft && (!onGameTab || screenKey === ui.screenKey)) window.scrollTo(0, y); // es queda on era
     if (focused === 'numIn' || focused === 'gname') { const n = $('#' + focused); if (n) { n.focus({ preventScroll: true }); try { if (focused === 'gname') n.setSelectionRange(n.value.length, n.value.length); } catch {} } }
   }
   if (screenKey !== ui.screenKey) { ui.screenKey = screenKey; if (onGameTab) window.scrollTo(0, 0); }
@@ -644,5 +648,29 @@ function sendNumber() {
 }
 
 // compte enrere als minijocs
-function tickCd() { $$('.cd[data-end]').forEach((t) => { t.textContent = Math.max(0, Math.ceil((Number(t.dataset.end) - (Date.now() + clockOffset)) / 1000)); }); }
+function tickCd() { $$('.cd[data-end]').forEach((t) => { const v = String(Math.max(0, Math.ceil((Number(t.dataset.end) - (Date.now() + clockOffset)) / 1000))); if (t.textContent !== v) t.textContent = v; }); }
+// actualitza el DOM de «root» perquè sigui com l'HTML nou, tocant només el que canvia
+function morph(root, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  // amb els emojis en imatge (shared/emoji.js), s'hi posen ara mateix perquè coincideixin amb el que ja hi ha
+  if (window.twemoji && document.documentElement.classList.contains('emoji-img')) { const d = document.createElement('div'); d.appendChild(tpl.content); try { window.twemoji.parse(d, { base: '/', folder: 'emoji', ext: '.svg' }); } catch {} return patchKids(root, d); }
+  patchKids(root, tpl.content);
+}
+function patchKids(a, b) {
+  const an = Array.from(a.childNodes), bn = Array.from(b.childNodes);
+  for (let i = 0; i < bn.length; i++) {
+    const x = an[i], y = bn[i];
+    if (!x) { a.appendChild(y); continue; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); continue; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    if (x.classList.contains('cd') && y.classList.contains('cd') && x.getAttribute('data-end') === y.getAttribute('data-end')) continue; // el compte enrere el porta tickCd
+    for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    if ('disabled' in x && x.disabled !== y.hasAttribute('disabled')) x.disabled = y.hasAttribute('disabled');
+    if (x.tagName === 'INPUT' || x.tagName === 'TEXTAREA') { if (document.activeElement !== x && x.value !== y.value) x.value = y.value; continue; }
+    patchKids(x, y);
+  }
+  for (let i = an.length - 1; i >= bn.length; i--) a.removeChild(an[i]);
+}
 setInterval(tickCd, 250);

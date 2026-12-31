@@ -37,6 +37,7 @@
 .cct-float { position: absolute; font-size: 3rem; animation: cctUp 2.2s ease-out forwards; text-shadow: 0 2px 6px #000; }
 @keyframes cctUp { from { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: 1; transform: translateY(-1rem) scale(1.1); } to { transform: translateY(-14rem) scale(1); opacity: 0; } }
 .cct-toast { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font: 700 3rem 'Fredoka', sans-serif; color: var(--gold); text-shadow: 0 .2rem .8rem #000, 0 0 .2rem #000; animation: cctPop 2.4s ease-out forwards; }
+.cct-toast.tm { top: 31%; color: #8ce99a; font-size: 2.6rem; }
 .cct-toast.half0 { right: 50%; font-size: 2.2rem; }
 .cct-toast.half1 { left: 50%; font-size: 2.2rem; }
 @keyframes cctPop { 0% { transform: scale(.5); opacity: 0; } 12% { transform: scale(1.08); opacity: 1; } 80% { opacity: 1; } to { opacity: 0; transform: scale(1); } }
@@ -64,7 +65,7 @@
 .cct-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; font-size: 1.6rem; background: radial-gradient(circle at 50% 40%, #2a3466, #0b1020); }
 .cct-load .bar { width: 30rem; height: .8rem; border-radius: 1rem; background: #ffffff1a; overflow: hidden; }
 .cct-load .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s; }
-.cct-q { position: absolute; top: .9rem; right: 7rem; font-size: .9rem; opacity: .5; pointer-events: auto; background: #0008; border: 0; color: #fff; border-radius: .6rem; padding: .2rem .6rem; }
+.cct-q { position: absolute; top: 5.4rem; right: 1.2rem; font-size: .9rem; opacity: .5; pointer-events: auto; background: #0008; border: 0; color: #fff; border-radius: .6rem; padding: .2rem .6rem; }
 
 /* ---------- MÒBIL ---------- */
 html.cc-lock, html.cc-lock body { overflow: hidden; overscroll-behavior: none; touch-action: none; }
@@ -162,3 +163,21 @@ html.cc-lock, html.cc-lock body { overflow: hidden; overscroll-behavior: none; t
   .ccp-ready .btn { margin: 10px auto; padding: 12px 30px; font-size: 22px; }
   .ccp-cheer button { width: 56px; height: 56px; font-size: 30px; }
 }
+
+/* GPS: proper gir (a dalt al centre, com un navegador) */
+.cct-nav { position: absolute; top: 1rem; display: flex; align-items: center; gap: .8rem; background: #0d1230e6; border: .2rem solid #fff4; border-radius: 1.2rem; padding: .45rem 1rem .45rem .5rem; box-shadow: 0 .4rem 1.2rem #0008; transform: translateX(-50%); min-width: 17rem; }
+.cct-nav.ns { left: 50%; }
+.cct-nav.n0 { left: 25%; top: 4.4rem; }
+.cct-nav.n1 { left: 75%; top: 4.4rem; }
+.cct-nav.hidden { display: none; }
+.cct-nav-ic { width: 4.6rem; height: 4.6rem; background: #2f9e44; border-radius: .9rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.cct-nav-ic svg { width: 88%; height: 88%; }
+.cct-nav-pin { font-size: 2.8rem; line-height: 1; }
+.cct-nav-t { display: flex; flex-direction: column; line-height: 1.05; }
+.cct-nav-t b { font: 700 2.3rem 'Fredoka', sans-serif; font-variant-numeric: tabular-nums; }
+.cct-nav-t span { font-size: 1.15rem; opacity: .9; }
+.cct-nav-d { margin-left: auto; font-size: 1.1rem; opacity: .85; padding-left: .6rem; white-space: nowrap; }
+/* indicador del gir del volant (mòbil) */
+.ccp-steerbar { position: absolute; top: 10px; left: 18%; right: 18%; height: 8px; border-radius: 4px; background: #ffffff22; pointer-events: none; }
+.ccp-steerbar::after { content: ''; position: absolute; left: 50%; top: -3px; width: 2px; height: 14px; background: #fff6; }
+.ccp-steerbar b { position: absolute; top: -4px; width: 16px; height: 16px; border-radius: 50%; background: var(--tc); border: 2px solid #fff; left: calc(50% + var(--sx, 0) * 50%); transform: translateX(-50%); }

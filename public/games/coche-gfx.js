@@ -171,9 +171,10 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   // ---- models ----
   const carCache = new Map();
   const paintMat = (color) => {
-    if (Q.carMat === 'physical') return new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06, envMap, envMapIntensity: 1.3 });
-    if (Q.carMat === 'standard') return new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.3, envMap, envMapIntensity: 1.2 });
-    return new THREE.MeshLambertMaterial({ color, envMap, reflectivity: 0.28, combine: THREE.MixOperation });
+    // pintura: poc metàl·lica (el cel clar reflectit la feia rosada i pàl·lida) i amb vernís
+    if (Q.carMat === 'physical') return new THREE.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08, envMap, envMapIntensity: 0.9 });
+    if (Q.carMat === 'standard') return new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4, envMap, envMapIntensity: 0.85 });
+    return new THREE.MeshLambertMaterial({ color, envMap, reflectivity: 0.12, combine: THREE.MixOperation });
   };
   const glassMat = Q.carMat === 'lambert' ? new THREE.MeshLambertMaterial({ color: '#0b1016', envMap, reflectivity: 0.14, combine: THREE.MixOperation }) : new THREE.MeshStandardMaterial({ color: '#0d1620', metalness: 0.9, roughness: 0.05, envMap, envMapIntensity: 1.6 });
   const darkMat = new THREE.MeshLambertMaterial({ color: '#1d1d20' });
@@ -197,6 +198,8 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   const gHub = new THREE.CylinderGeometry(0.2, 0.2, 0.26, tier ? 10 : 6); gHub.rotateZ(Math.PI / 2);
   const gLamp = new THREE.BoxGeometry(0.36, 0.14, 0.08), gBump = new THREE.BoxGeometry(1.7, 0.16, 0.1);
   const WHEELS = [[0.84, 1.18], [-0.84, 1.18], [0.84, -1.18], [-0.84, -1.18]];
+  const gPlate = new THREE.BoxGeometry(0.52, 0.12, 0.02), gGrille = new THREE.BoxGeometry(0.8, 0.14, 0.04), gMirror = new THREE.BoxGeometry(0.16, 0.1, 0.12), gSkirt = new THREE.BoxGeometry(0.06, 0.1, 1.5);
+  const plateMat = new THREE.MeshBasicMaterial({ color: '#f1f1ea' });
   function makeCar(color, detailed) {
     const g = new THREE.Group();
     const body = new THREE.Group(); g.add(body);
@@ -209,6 +212,10 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     }
     const bump = new THREE.Mesh(gBump, darkMat); bump.position.set(0, 0.36, 2.12); body.add(bump);
     const bump2 = bump.clone(); bump2.position.z = -2.12; body.add(bump2);
+    // matrícules, graella, retrovisors i faldons foscos (detalls barats: caixes)
+    for (const z of [2.17, -2.17]) { const pl = new THREE.Mesh(gPlate, plateMat); pl.position.set(0, 0.5, z); body.add(pl); }
+    const gr = new THREE.Mesh(gGrille, darkMat); gr.position.set(0, 0.66, 2.1); body.add(gr);
+    for (const s of [-1, 1]) { const mi = new THREE.Mesh(gMirror, paint); mi.position.set(s * 0.95, 1.0, 0.95); body.add(mi); const sk = new THREE.Mesh(gSkirt, darkMat); sk.position.set(s * 0.86, 0.36, 0); body.add(sk); }
     const wheels = [];
     for (const [x, z] of WHEELS) { const w = new THREE.Group(); w.position.set(x, 0.34, z); const t = new THREE.Mesh(gWheel, tyreMat); t.add(new THREE.Mesh(gHub, hubMat)); w.add(t); g.add(w); wheels.push(w); }
     g.userData.wheels = wheels; g.userData.body = body;
@@ -309,9 +316,51 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   // fletxa del GPS sobre el cotxe
   function makeArrow(color) {
     const sh = new THREE.Shape(); sh.moveTo(0, 0.9); sh.lineTo(0.62, 0); sh.lineTo(0.22, 0); sh.lineTo(0.22, -0.7); sh.lineTo(-0.22, -0.7); sh.lineTo(-0.22, 0); sh.lineTo(-0.62, 0); sh.closePath();
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92, depthTest: false, fog: false })); m.renderOrder = 15;
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+    // ARROW_FWD: després de rotateX la punta queda a -Z; es gira perquè apunti a +Z, que és el "endavant" del
+    // món (fwd(a) = (sin a, cos a), igual que el cotxe). Abans apuntava just al revés (error de 180°).
+    g.rotateY(Math.PI); g.translate(0, 0, -0.1);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false, fog: false });
+    const m = new THREE.Mesh(g, mat); m.renderOrder = 15;
+    // vora blanca (la mateixa fletxa una mica més gran, al darrere) perquè es vegi sobre qualsevol fons
+    const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false, fog: false })); o.scale.setScalar(1.18); o.position.y = -0.03; o.renderOrder = 14; o.userData.own = true; m.add(o);
+    m.userData.own = true; m.userData.yaw = null;
     return m;
+  }
+  // ruta del GPS pintada a terra: una cinta amb fletxes (chevrons) que avancen, des del cotxe fins a ~150 m
+  const chevTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const q = c.getContext('2d');
+    q.fillStyle = 'rgba(255,255,255,0.55)'; q.fillRect(0, 0, 64, 64);
+    q.fillStyle = '#fff'; q.beginPath(); q.moveTo(8, 50); q.lineTo(32, 18); q.lineTo(56, 50); q.lineTo(44, 50); q.lineTo(32, 34); q.lineTo(20, 50); q.closePath(); q.fill();
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Q.aniso; return t;
+  })();
+  const RIB_N = 70;
+  function makeRibbon(color) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RIB_N * 2 * 3), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(RIB_N * 2 * 2), 2));
+    const idx = []; for (let i = 0; i < RIB_N - 1; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    geo.setIndex(idx); geo.setDrawRange(0, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: chevTex, color, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide }));
+    m.frustumCulled = false; m.renderOrder = 3; m.userData.own = true;
+    return m;
+  }
+  function updateRibbon(rb, N, time) {
+    const P = rb.geometry.attributes.position, U = rb.geometry.attributes.uv;
+    const { pts, cum } = N, s0 = N.s + 3, s1 = Math.min(N.L, N.s + 150);
+    let n = 0, i = 1;
+    const put = (x, z, dx, dz, s) => {
+      const l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.9, nz = dx / l * 0.9, y = city.Hm(x, z) + 0.12;
+      P.setXYZ(n * 2, x + nx, Math.max(y, city.Hm(x + nx, z + nz) + 0.12), z + nz); P.setXYZ(n * 2 + 1, x - nx, Math.max(y, city.Hm(x - nx, z - nz) + 0.12), z - nz);
+      U.setXY(n * 2, 0, s / 2.2 - time * 1.5); U.setXY(n * 2 + 1, 1, s / 2.2 - time * 1.5); n++;
+    };
+    for (let s = s0; s <= s1 && n < RIB_N; s += 2.5) {
+      while (i < cum.length - 1 && cum[i] < s) i++;
+      const A = pts[i - 1], B = pts[i], k = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+      put(A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, B[0] - A[0], B[1] - A[1], s);
+    }
+    P.needsUpdate = true; U.needsUpdate = true;
+    rb.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
   }
   // fum i pols (sprites reciclats)
   const puffTex = new THREE.CanvasTexture(TX.puff(64));
@@ -387,6 +436,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   const persons = new Map(); // pid → group
   const beacons = new Map(); // pid → group
   const arrows = new Map();  // pid → mesh
+  const ribbons = new Map(); // pid → cinta de la ruta
   const passengers = new Map(); // pid → person group (esperant)
   let coco = null;
   const labels = new Map();
@@ -405,6 +455,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     olives = new THREE.InstancedMesh(oliveGeo, oliveMat, Math.max(1, sim.olives.length));
     olives.frustumCulled = false; scene.add(olives);
   }
+  const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), AUP = new THREE.Vector3(), AM = new THREE.Matrix4();
   const M4 = new THREE.Matrix4(), Qt = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), E = new THREE.Euler();
 
   // ---- dibuixar un fotograma ----
@@ -456,20 +507,31 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
       if (ps && ps.userData.who !== want) { scene.remove(ps); disposeObj(ps); passengers.delete(pl.pid); ps = null; }
       if (!ps && want) { const info = { id: 'fam:' + want, char: want, name: m.whoName }; ps = makePerson('#8d6e63', faceTexture(info, null)); ps.userData.who = want; const tag = labelSprite(m.whoName, { border: pl.color }); tag.position.y = 2.6; ps.add(tag); scene.add(ps); passengers.set(pl.pid, ps); }
       if (ps) { ps.position.set(m.tx + 2.5, city.H(m.tx + 2.5, m.tz), m.tz); ps.rotation.y = opts.time; const wave = Math.sin(opts.time * 8) * 0.8; ps.userData.arms[1].rotation.x = -2.6 + wave * 0.3; ps.userData.arms[1].rotation.z = 0.2; }
-      // fletxa del GPS
+      // fletxa del GPS (cap al punt de la ruta que hi ha uns metres endavant) i ruta pintada a terra
       let ar = arrows.get(pl.pid);
       if (!ar) { ar = makeArrow(pl.color); scene.add(ar); arrows.set(pl.pid, ar); }
-      const route = !sim.practice && m ? sim.routeFor(pl) : null;
-      ar.visible = !!route;
-      if (route) {
-        const pos = sim.posOf(pl);
-        // apunta cap a un punt de la ruta a uns 25 m
-        let tx = route[route.length - 1][0], tz = route[route.length - 1][1], acc = 0;
-        for (let i = 1; i < route.length; i++) { acc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (acc > 22) { tx = route[i][0]; tz = route[i][1]; break; } }
-        ar.position.set(pos.x, (pl.mode ? pl.ped.y : sim.vehicles[pl.veh].y) + (pl.mode ? 2.6 : 2.9) + Math.sin(opts.time * 3) * 0.08, pos.z);
-        ar.rotation.set(0, Math.atan2(tx - pos.x, tz - pos.z), 0, 'YXZ');
-        ar.rotateX(-0.5); // inclinada cap a la càmera perquè es vegi bé des de darrere
+      let rb = ribbons.get(pl.pid);
+      if (!rb) { rb = makeRibbon(pl.color); scene.add(rb); ribbons.set(pl.pid, rb); }
+      const N = !sim.practice && m ? sim.nav(pl) : null;
+      ar.visible = !!N && !opts.flyover; rb.visible = !!N && !opts.flyover;
+      if (N) {
+        const pos = sim.posOf(pl), hd = pl.mode ? pl.ped.a : sim.vehicles[pl.veh].a;
+        // quan ja s'és a prop i es veu l'objectiu, apunta directament a l'objectiu
+        const yaw = N.toTarget < 25 ? Math.atan2(m.tx - pos.x, m.tz - pos.z) : hd + N.rel;
+        if (ar.userData.yaw === null) ar.userData.yaw = yaw;
+        ar.userData.yaw += Math.atan2(Math.sin(yaw - ar.userData.yaw), Math.cos(yaw - ar.userData.yaw)) * Math.min(1, dt * 10);
+        ar.position.set(pos.x, (pl.mode ? pl.ped.y : sim.vehicles[pl.veh].y) + (pl.mode ? 2.6 : 3.0) + Math.sin(opts.time * 3) * 0.08, pos.z);
+        // la placa de la fletxa mira cap a la càmera (així, quan apunta de costat, no es veu de cantell) però
+        // conserva la direcció: la punta és la direcció de la ruta projectada en aquest pla
+        const cam = cams[Math.max(0, views.findIndex((vw) => vw.pl === pl))];
+        const yw = ar.userData.yaw, dx = Math.sin(yw), dz = Math.cos(yw);
+        AY.copy(cam.position).sub(ar.position).normalize().multiplyScalar(0.75).add(AUP.set(0, 0.25, 0)).normalize(); // normal de la placa
+        AZ.set(dx, 0, dz); AZ.addScaledVector(AY, -AZ.dot(AY)).normalize();
+        AX.crossVectors(AY, AZ);
+        ar.quaternion.setFromRotationMatrix(AM.makeBasis(AX, AY, AZ));
         ar.scale.setScalar(pl.mode ? 0.55 : 1);
+        updateRibbon(rb, N, opts.time);
+        rb.material.color.set(m.kind === 'coco' ? '#ff8787' : m.foot ? '#69db7c' : pl.color);
       }
     }
     // Coco
@@ -572,8 +634,8 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   }
 
   // allibera el que és propi de cada objecte (pintura, rètols); les geometries i materials compartits es queden
-  const shared = new Set([glassMat, darkMat, tyreMat, hubMat, headMat, tailMat, tailOn, simpleCarMat, blobMat, oliveMat]);
-  function disposeObj(o) { o.traverse((x) => { const m = x.material; if (!m || shared.has(m) || personMats.has?.(m)) return; if (x.isSprite && m.map && !faceTexSet().has(m.map)) m.map.dispose(); if (x.isSprite || m === o.userData.paint || x.userData.own) m.dispose(); }); }
+  const shared = new Set([glassMat, darkMat, tyreMat, hubMat, headMat, tailMat, tailOn, simpleCarMat, blobMat, oliveMat, plateMat]);
+  function disposeObj(o) { o.traverse((x) => { const m = x.material; if (!m || shared.has(m) || personMats.has?.(m)) return; if (x.isSprite && m.map && !faceTexSet().has(m.map)) m.map.dispose(); if (x.isSprite || m === o.userData.paint || x.userData.own) m.dispose(); if (x.userData.own && x.geometry) x.geometry.dispose(); }); }
   const faceTexSet = () => new Set(faceTex.values());
   function dispose() {
     ro?.disconnect();
@@ -607,7 +669,8 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     shake: (i, v) => { const c = cams[i]; if (c) c.userData.shake = Math.max(c.userData.shake, v); },
     camYaw: (i) => cams[i]?.userData.camYaw ?? 0,
     resetCams: () => cams.forEach((c) => (c.userData.init = false)),
-    clearDynamic: () => { for (const m of [vehObjs, persons, beacons, arrows, passengers]) { for (const o of m.values()) { scene.remove(o); disposeObj(o); } m.clear(); } if (coco) { scene.remove(coco); coco = null; } if (olives) { scene.remove(olives); olives = null; } },
+    clearDynamic: () => { for (const m of [vehObjs, persons, beacons, arrows, ribbons, passengers]) { for (const o of m.values()) { scene.remove(o); disposeObj(o); } m.clear(); } if (coco) { scene.remove(coco); coco = null; } if (olives) { scene.remove(olives); olives = null; } },
+    dbg: { arrows, ribbons, cams, THREE }, // per a les proves
     info: () => ({ tier, post: Q.post, scale, W, H: Hh, ms: perf.ema, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gl2: isGL2 }),
   };
 }

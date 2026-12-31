@@ -117,7 +117,7 @@ const isIn = (st, id, kind) => !!CARD[id] && CARD[id].kind === kind && inGame(st
 const validVote = (st, v) => (CARD[v] && CARD[v].kind === 'suspect') || st.players.some((p) => p.guest && p.id === v);
 const voteName = (st, v) => (CARD[v] ? CARD[v].short : P(st, v) ? P(st, v).ownName || P(st, v).name : '?');
 // ---------- accions ----------
-const BCLOCK_MAX = 15000; // el que pot endarrerir-se una cançó del bingo de vídeos si a la tele li costa arrencar
+const BCLOCK_MAX = 30000; // el que pot endarrerir-se una cançó del bingo de vídeos si a la tele li costa arrencar o s'encalla (no es talla: s'allarga)
 export function handle(st, from, msg, now = Date.now()) {
   const r = handleAct(st, from, msg, now);
   syncEndTimer(st, now);
@@ -1079,6 +1079,8 @@ export function onTimer(st, now = Date.now()) {
 function onTimerInner(st, now) {
   if (st.paused) return false;
   const t = st.timer;
+  // (bingo de vídeos: si la tele diu que el vídeo està encallat, la revelació s'espera fins que torni a sonar, com a molt BCLOCK_MAX)
+  if (t && t.kind === 'bingoReveal' && now >= t.at - 50 && st.bingo?.cur?.stallAt && (st.bingo.cur.shift || 0) + (now - st.bingo.cur.stallAt) < BCLOCK_MAX) { st.timer = { at: now + 1000, kind: 'bingoReveal' }; return false; } // (sense avisar ningú: només es torna a mirar d'aquí a 1 s)
   if (t && t.kind === 'bingoReveal' && now >= t.at - 50) { st.bingo.cur.revealed = true; st.timer = { at: st.bingo.cur.nextAt, kind: 'bingoNext' }; return true; } // res es marca sol: cadascú ha de tocar el seu cartró
   if (t && t.kind === 'bingoNext' && now >= t.at - 50) { bingoNext(st, now); return true; }
   if (t && t.kind === 'quiz' && now >= t.at - 50) { quizStep(st, now); return true; }
@@ -1307,7 +1309,7 @@ function quizPublic(st) {
 function bingoPublic(st) {
   const B = st.bingo; if (!B) return null;
   const cur = B.cur ? { ...B.cur, id: B.cur.revealed ? B.cur.id : null, audio: B.cur.id } : null;
-  return { video: !!B.video, pelis: !!B.pelis, pelUsed: B.pelis ? st.pelUsed || [] : undefined, vidUsed: B.video && !B.pelis ? st.vidUsed || [] : undefined, songMs: B.songMs || BINGO_SONG_MS, winners: B.winners || (B.winner ? [B.winner] : []), lines: B.lines || (B.line ? [B.line] : []), num: !!B.num, speed: B.speed, idx: B.idx, total: B.order.length, played: B.played.filter((id) => !B.cur || id !== B.cur.id || B.cur.revealed), cur, line: B.line, winner: B.winner, byMarks: !!B.byMarks, startAt: B.startAt,
+  return { video: !!B.video, pelis: !!B.pelis, next: (B.video || B.pelis) && !B.num ? B.order[B.idx + 1] ?? null : undefined, pelUsed: B.pelis ? st.pelUsed || [] : undefined, vidUsed: B.video && !B.pelis ? st.vidUsed || [] : undefined, songMs: B.songMs || BINGO_SONG_MS, winners: B.winners || (B.winner ? [B.winner] : []), lines: B.lines || (B.line ? [B.line] : []), num: !!B.num, speed: B.speed, idx: B.idx, total: B.order.length, played: B.played.filter((id) => !B.cur || id !== B.cur.id || B.cur.revealed), cur, line: B.line, winner: B.winner, byMarks: !!B.byMarks, startAt: B.startAt,
     counts: Object.fromEntries(Object.entries(B.marks).map(([k, v]) => [k, v.map((x) => (x ? 1 : 0))])) };
 }
 export function publicView(st) {

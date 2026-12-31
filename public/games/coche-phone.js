@@ -6,7 +6,7 @@
 // Els mandos van a la tele ({t:'cc'}) com a molt ~16 cops per segon i només quan canvien.
 import { CAR_COLORS, CAR_NAMES, RESULT_MS } from './coche-data.js';
 
-const SEND_MS = 60, MAXR = 60;
+const SEND_MS = 45, MAXR = 60; // ~22 cops per segon com a molt (només quan canvia)
 let turnKey = '', C = null, myTeam = null, mode = 0, live = null, lastSent = 0, sendT = 0, sentKey = '', tilt = false, tiltZero = null;
 const inp = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, cw: '' };
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -58,7 +58,7 @@ function controls(G, ctx, practice) {
     <div class="ccp-top">${carSVG(c)}<div class="ccp-who"><b>${duo ? `Coche ${myColorName(G, ctx)}` : 'Tu coche'}</b><small id="ccInfo">${practice ? '🧪 Práctica libre: ¡prueba los mandos!' : 'Mira la tele 📺'}</small></div><div class="ccp-mis" id="ccMis">${practice ? 'Busca tu coche en la tele y date una vuelta por Úbeda 🫒' : '¡Preparados…!'}</div><span class="ccp-spd" id="ccSpd">0<small>km/h</small></span><span class="ccp-pts" id="ccPts"></span></div>
     <div class="ccp-pad">
       <div class="ccp-left">
-        <div class="ccp-wheelzone" data-z="steer"><svg viewBox="0 0 100 100" class="ccp-wheel" id="ccWheel"><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="9" opacity=".9"/><circle cx="50" cy="50" r="10" fill="#fff" opacity=".9"/><path d="M8 50 L40 50 M60 50 L92 50 M50 60 L50 92" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9"/><circle cx="50" cy="8" r="5" fill="var(--tc)"/></svg><span class="ccp-lbl" id="ccSteerLbl">${tilt ? '📱 Inclina el móvil para girar' : '👈 Arrastra para girar 👉'}</span></div>
+        <div class="ccp-wheelzone" data-z="steer"><svg viewBox="0 0 100 100" class="ccp-wheel" id="ccWheel"><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="9" opacity=".9"/><circle cx="50" cy="50" r="10" fill="#fff" opacity=".9"/><path d="M8 50 L40 50 M60 50 L92 50 M50 60 L50 92" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9"/><circle cx="50" cy="8" r="5" fill="var(--tc)"/></svg><span class="ccp-lbl" id="ccSteerLbl">${tilt ? '📱 Inclina para girar · toca aquí para centrar' : '👈 Arrastra para girar 👉'}</span><i class="ccp-steerbar"><b></b></i></div>
         <div class="ccp-stick" data-z="walk"><div class="ccp-base"><div class="ccp-knob"></div></div><span class="ccp-lbl">🚶 Camina</span></div>
       </div>
       <div class="ccp-right">
@@ -81,7 +81,7 @@ export function view(S, ctx) {
   const G = S.party, me = ctx.myTeam;
   // torn o partida nova: es comença sempre en cotxe i sense dades velles de la tele
   const tk = `${S.games}:${G.seed}:${G.turn}:${G.stage === 'intro'}`;
-  if (tk !== turnKey) { turnKey = tk; mode = 0; live = null; }
+  if (tk !== turnKey) { turnKey = tk; mode = 0; live = null; tiltZero = null; } // en cada torn es torna a centrar el volant d'inclinar
   // la tele només fa cotxes per als dos primers de l'equip (trios en mode parelles): la resta mira i anima
   const seat = me.pids.indexOf(ctx.pid), bench = seat >= 2;
   const mine = G.cur === me.id && !bench;
@@ -138,9 +138,27 @@ window.addEventListener('netmsg', (e) => { const m = e.detail; if (!m || m.t !==
 function steerZone(el) {
   let id = null, ox = 0;
   const wheel = el.querySelector('#ccWheel');
-  const setX = (x) => { inp.x = r2(Math.max(-1, Math.min(1, x))); if (wheel) wheel.style.transform = `rotate(${inp.x * 110}deg)`; send(); };
-  el.addEventListener('pointerdown', (e) => { if (tilt || id !== null) return; e.preventDefault(); id = e.pointerId; ox = e.clientX; try { el.setPointerCapture(id); } catch {} el.classList.add('on'); });
-  el.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; e.preventDefault(); const w = Math.max(90, el.clientWidth * 0.36); let x = (e.clientX - ox) / w; x = Math.sign(x) * Math.min(1, Math.abs(x)) ** 1.25; setX(x); });
+  let lastTick = 0;
+  const setX = (x) => {
+    x = Math.max(-1, Math.min(1, x));
+    const prev = inp.x; inp.x = r2(x);
+    if (wheel) wheel.style.transform = `rotate(${inp.x * 120}deg)`;
+    el.style.setProperty('--sx', inp.x);
+    // vibració curta en arribar al tope i en passar pel centre (es nota sense mirar el mòbil)
+    const n = Date.now();
+    if (n - lastTick > 120 && ((Math.abs(inp.x) >= 1 && Math.abs(prev) < 1) || (prev !== 0 && Math.sign(prev) !== Math.sign(inp.x)))) { lastTick = n; C?.vib(8); }
+    send();
+  };
+  el.addEventListener('pointerdown', (e) => { if (tilt) { e.preventDefault(); tiltZero = null; tiltSm = 0; C?.vib(15); return; } if (id !== null) return; e.preventDefault(); id = e.pointerId; ox = e.clientX; try { el.setPointerCapture(id); } catch {} el.classList.add('on'); });
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return; e.preventDefault();
+    const w = Math.max(90, el.clientWidth * 0.36); let x = (e.clientX - ox) / w;
+    // zona morta petita al centre i corba suau (precisió als tocs petits, tot el gir al final del recorregut)
+    const a = Math.max(0, Math.min(1, (Math.abs(x) - 0.04) / 0.96));
+    setX(Math.sign(x) * (0.35 * a + 0.65 * a * a));
+    // si el dit va més enllà del tope, el centre el segueix (tornar enrere ja gira de seguida)
+    if (Math.abs(x) > 1.08) ox = e.clientX - Math.sign(x) * w * 1.08;
+  });
   const end = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('on'); setX(0); send(true); };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
   el._setX = setX;
@@ -179,27 +197,48 @@ function tapBtn(el, k) {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); inp[k]++; C?.vib(25); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 150); send(true); });
 }
 
-// volant per inclinació (giroscopi): s'agafa el mòbil en horitzontal com un volant
-function onTilt(e) {
-  if (!tilt || !C) return;
-  const land = Math.abs(window.orientation ?? screen.orientation?.angle ?? 0) === 90 || innerWidth > innerHeight;
-  let v = land ? e.beta : e.gamma; // en horitzontal, el gir del volant és la beta
-  if (land && (window.orientation ?? screen.orientation?.angle) === -90 || screen.orientation?.angle === 270) v = -v;
-  if (v == null) return;
-  if (tiltZero === null) tiltZero = land ? 0 : 0;
-  const x = Math.max(-1, Math.min(1, (v - tiltZero) / 32));
-  document.querySelector('[data-z="steer"]')?._setX?.(Math.abs(x) < 0.06 ? 0 : x);
+// volant per inclinació: s'agafa el mòbil en horitzontal com un volant. Es fa servir la gravetat (acceleròmetre):
+// l'angle de la gravetat dins del pla de la pantalla canvia igual en girar el mòbil, sigui quina sigui la
+// posició (horitzontal a l'esquerra o a la dreta, més o menys inclinat). Es calibra el centre en activar-ho
+// i a cada torn (o tocant el volant), es filtra el tremolor i hi ha una zona morta de 3°.
+let tiltA = null, tiltSm = 0, motionAt = 0;
+const TILT_RANGE = 35, TILT_DEAD = 3;
+function tiltApply(deg) {
+  if (tiltZero === null) tiltZero = deg;
+  let d = deg - tiltZero; d = ((d + 540) % 360) - 180;
+  tiltSm += (d - tiltSm) * 0.35; // filtre suau (~20 Hz): sense tremolor i sense retard que es noti
+  const a = Math.max(0, Math.min(1, (Math.abs(tiltSm) - TILT_DEAD) / (TILT_RANGE - TILT_DEAD)));
+  document.querySelector('[data-z="steer"]')?._setX?.(Math.sign(tiltSm) * (0.45 * a + 0.55 * a * a));
 }
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  motionAt = Date.now();
+  if (!tilt || !C) return;
+  if (Math.hypot(g.x, g.y) < 3) return; // mòbil gairebé pla: no se sap cap on gira
+  tiltApply(-Math.atan2(g.x, g.y) * 180 / Math.PI);
+}
+// navegadors sense acceleròmetre: orientació (beta en horitzontal, gamma en vertical)
+function onTilt(e) {
+  if (!tilt || !C || Date.now() - motionAt < 1000) return;
+  const land = Math.abs(window.orientation ?? screen.orientation?.angle ?? 0) === 90 || innerWidth > innerHeight;
+  let v = land ? e.beta : e.gamma;
+  if (v == null) return;
+  if (land && ((window.orientation ?? screen.orientation?.angle) === -90 || screen.orientation?.angle === 270)) v = -v;
+  tiltApply(v);
+}
+window.addEventListener('devicemotion', onMotion);
 window.addEventListener('deviceorientation', onTilt);
 async function toggleTilt(btn) {
-  if (!tilt && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
-    try { if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') return C?.toast?.('Sin permiso para el giroscopio'); } catch { return; }
+  if (!tilt) {
+    for (const E of [typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent, typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent]) {
+      if (E && E.requestPermission) { try { if ((await E.requestPermission()) !== 'granted') return C?.toast?.('Sin permiso para el giroscopio'); } catch { return; } }
+    }
   }
-  tilt = !tilt; tiltZero = null;
+  tilt = !tilt; tiltZero = null; tiltSm = 0; void tiltA;
   btn.textContent = tilt ? '👆 Volante táctil' : '📱 Girar inclinando';
   document.querySelector('.ccp-drive')?.classList.toggle('tilt', tilt);
-  const l = document.getElementById('ccSteerLbl'); if (l) l.textContent = tilt ? '📱 Inclina el móvil para girar' : '👈 Arrastra para girar 👉';
-  inp.x = 0; send(true);
+  const l = document.getElementById('ccSteerLbl'); if (l) l.textContent = tilt ? '📱 Inclina para girar · toca aquí para centrar' : '👈 Arrastra para girar 👉';
+  inp.x = 0; send(true); C?.vib(20);
 }
 
 export function bind(S, ctx) {
