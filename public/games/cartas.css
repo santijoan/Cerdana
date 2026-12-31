@@ -61,9 +61,11 @@
 .ctv-lc.l3 { transform: rotate(22deg) translate(2.2rem, .6rem); animation-delay: .3s; }
 @keyframes ctvFanIn { from { opacity: 0; translate: 0 2rem; } }
 .ctv-igrid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1.2rem; }
-.ctv-box { background: #ffffff0f; border: 1px solid var(--line); border-radius: 1.4rem; padding: 1rem 1.3rem; display: flex; flex-direction: column; gap: .6rem; min-height: 0; }
+.ctv-box { background: #ffffff0f; border: 1px solid var(--line); border-radius: 1.4rem; padding: 1rem 1.3rem; display: flex; flex-direction: column; min-height: 0; }
 .ctv-box h3 { margin: 0; font-size: 1.6rem; color: var(--gold); }
 .ctv-box p { margin: 0; font-size: 1.3rem; line-height: 1.35; }
+/* separació amb marges i no amb gap (les teles amb Chrome < 84 no fan gap en flex); després de «.ctv-box p/h3 {margin:0}» */
+.ctv-box > * + *, .ctv-box > * + p, .ctv-box > * + h3 { margin-top: .6rem; }
 .ctv-ex { display: flex; align-items: center; gap: .8rem; justify-content: center; padding: .4rem 0; }
 .ctv-ex-top { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
 .ctv-ex-top small { font-size: 1rem; opacity: .8; text-transform: uppercase; letter-spacing: .1em; }
@@ -76,7 +78,7 @@
 @keyframes ctvExPulse { 0%, 22%, 100% { transform: none; filter: none; } 8%, 16% { transform: translateY(-.8rem) scale(1.08); filter: drop-shadow(0 0 .8rem #6fe0a5); } }
 @keyframes ctvExNo { 0%, 22%, 100% { transform: none; opacity: 1; } 8%, 16% { transform: translateX(.3rem) rotate(4deg); opacity: .55; } }
 /* demostració animada: la carta passa del mòbil a la mesa */
-.ctv-demo { position: relative; flex: 1; min-height: 13rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 1rem; margin-top: .4rem; background: #0003; border-radius: 1.2rem; }
+.ctv-demo { position: relative; flex: 1; min-height: 13rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 1rem; margin-top: 1rem; background: #0003; border-radius: 1.2rem; }
 .ctv-dph, .ctv-dtv { position: relative; display: flex; flex-direction: column; align-items: center; gap: .4rem; }
 .ctv-dph-t { font-size: 1rem; font-weight: 800; opacity: .85; }
 .ctv-dph-h { display: flex; gap: .4rem; padding: .6rem; background: #0d1230; border: .3rem solid #000; border-radius: 1rem; box-shadow: 0 0 0 .12rem #ffffff40; }
@@ -95,8 +97,8 @@
 .ctv-spi .ct-card { font-size: .78rem; }
 .ctv-spi > div > b { display: block; font-size: 1.3rem; }
 .ctv-spi > div > small { font-size: 1.08rem; opacity: .9; line-height: 1.25; display: block; }
-.ctv-ul { display: flex; gap: 1rem; align-items: center; }
-.ctv-ulph { flex-shrink: 0; width: 7.5rem; height: 10.5rem; border-radius: 1.2rem; background: #0d1230; border: .35rem solid #000; box-shadow: 0 0 0 .15rem #ffffff40; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: .4rem; box-sizing: border-box; }
+.ctv-ul { display: flex; align-items: center; }
+.ctv-ulph { margin-right: 1rem; flex-shrink: 0; width: 7.5rem; height: 10.5rem; border-radius: 1.2rem; background: #0d1230; border: .35rem solid #000; box-shadow: 0 0 0 .15rem #ffffff40; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: .4rem; box-sizing: border-box; }
 .ctv-ulbtn { background: linear-gradient(180deg, #ffdf8a, #f5a623); color: #5b1e10; font-weight: 900; border-radius: .6rem; padding: .3rem .6rem; font-size: 1rem; animation: ctvBlink 1.2s infinite; }
 .ctv-ulcard .ct-card { font-size: .7rem; }
 @keyframes ctvBlink { 50% { transform: scale(1.12); box-shadow: 0 0 1rem #f5c451; } }
@@ -104,7 +106,10 @@
 .ctv-rounds { display: flex; align-items: center; gap: .8rem; font-size: 1.4rem; }
 .ctv-rb { font: inherit; font-size: 1.3rem; padding: .55rem 1.2rem; border-radius: 99rem; border: 2px solid var(--line); background: #ffffff12; color: var(--text); cursor: pointer; }
 .ctv-rb.on { background: var(--gold); color: #3a2600; border-color: var(--gold); font-weight: 800; }
-.ctv-first { font-size: 1.7rem; display: flex; align-items: center; gap: .5rem; }
+.ctv-first { font-size: 1.7rem; display: flex; align-items: center; }
+/* hi ha text solt («Empieza», «·») entre els fills: marges i no gap (Chrome < 84 i el text no rep marge) */
+.ctv-first > * { margin-left: .5rem; }
+.ctv-first > b { margin-right: .5rem; }
 .ctv-first .av { width: 3rem; height: 3rem; }
 
 /* taula */
@@ -316,4 +321,4 @@
 .cp-mb .btn.green { flex: 1; }
 .cp-mb .btn.ghost { flex: 0 0 64px; }
 .ctv-dbl { background: #f5c45122; border-radius: .9rem; padding: .4rem .8rem; font-size: 1.15rem !important; }
-.ctv-box.ul { gap: .45rem; } .ctv-box.ul p { font-size: 1.2rem; }
+.ctv-box.ul > * + *, .ctv-box.ul > * + p, .ctv-box.ul > * + h3 { margin-top: .45rem; } .ctv-box.ul p { font-size: 1.2rem; }

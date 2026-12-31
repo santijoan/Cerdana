@@ -95,15 +95,19 @@ function decls(body) {
 const box4 = (v) => { const p = v.split(/\s+/); return [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]]; };
 const TRANSFORM_PROPS = { translate: (v) => `translate(${v.split(/\s+/).join(',')})`, scale: (v) => `scale(${v.split(/\s+/).join(',')})`, rotate: (v) => `rotate(${v})` };
 let gridSel = new Set();
+const unknownGap = new Set(); // contenidors amb gap dels quals no se sap el display (no s'hi fan les correccions de gapFixups)
 function fixRule(sel, body, inKeyframes) {
   const ds = decls(body);
   const out = [];
   const extra = [];
   const tf = [];
   const display = ds.filter((d) => d.p === 'display').map((d) => d.v).pop() || '';
-  const isGrid = /grid/.test(display) || sel.split(',').some((s) => gridSel.has(s.trim()));
-  const dir = (ds.filter((d) => d.p === 'flex-direction' || d.p === 'flex-flow').map((d) => d.v).pop() || '');
-  const wrap = /wrap/.test(ds.filter((d) => d.p === 'flex-wrap' || d.p === 'flex-flow').map((d) => d.v).join(' ')) && !/nowrap/.test(ds.filter((d) => d.p === 'flex-wrap').map((d) => d.v).join(' '));
+  // un modificador (.ctv-box.ul, .cp-hand.sm) que només canvia el gap hereta display/direcció de la regla base
+  const base = display ? null : sel.split(',').map((s) => baseInfo(s.trim())).find(Boolean);
+  const isGrid = /grid/.test(display) || ds.some((d) => /^grid-template/.test(d.p)) || sel.split(',').some((s) => gridSel.has(s.trim())) || /grid/.test(base?.display || '');
+  const dir = (ds.filter((d) => d.p === 'flex-direction' || d.p === 'flex-flow').map((d) => d.v).pop() || base?.dir || '');
+  const wrapV = ds.filter((d) => d.p === 'flex-wrap' || d.p === 'flex-flow').map((d) => d.v).join(' ') || base?.wrap || '';
+  const wrap = /wrap/.test(wrapV) && !/nowrap/.test(wrapV);
   for (const d of ds) {
     let { p, v } = d;
     if (p.startsWith('--')) { out.push(`${p}:${v}`); continue; }
@@ -116,6 +120,7 @@ function fixRule(sel, body, inKeyframes) {
       const rg = p === 'column-gap' ? '0px' : g[0], cg = p === 'row-gap' ? '0px' : g[1] ?? g[0];
       const kids = (q) => sel.split(',').map((s) => s.trim()).filter((s) => !/::|:(before|after)\b/.test(s)).map((s) => s + q).join(',');
       const k1 = kids(' > * + *'), k2 = kids(' > *');
+      if (!display && !base && !dir) { sel.split(',').forEach((x) => unknownGap.add(x.trim())); if (process.env.LEGACY_DEBUG) console.error('gap sense display:', sel); }
       if (k1) {
         if (/column/.test(dir)) { if (rg !== '0px' && rg !== '0') extra.push(`${k1}{margin-top:${rg}}`); }
         else if (wrap) extra.push(`${k2}{margin:calc(${rg} / 2) calc(${cg} / 2)}`);
@@ -141,8 +146,38 @@ function fixRule(sel, body, inKeyframes) {
   return `${sel}{${out.join(';')}}` + extra.join('');
 }
 // passada ràpida: selectors amb display:grid (per no imitar gap en graelles)
+// i, per selector, display / flex-direction / flex-wrap (per als modificadors que només porten gap)
+const layoutSel = new Map();
 function collectGrid(css) {
-  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/display\s*:\s*(inline-)?grid/.test(m[2])) m[1].split(',').forEach((s) => gridSel.add(s.trim()));
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/display\s*:\s*(inline-)?grid/.test(m[2])) m[1].split(',').forEach((s) => gridSel.add(s.trim()));
+    const g = (re) => (m[2].match(re) || [])[1] || '';
+    const display = g(/(?:^|;)\s*display\s*:\s*([^;]+)/), dir = g(/(?:^|;)\s*flex-(?:direction|flow)\s*:\s*([^;]+)/), wrap = g(/(?:^|;)\s*flex-(?:wrap|flow)\s*:\s*([^;]+)/);
+    if (display || dir || wrap) m[1].split(',').forEach((s) => { const k = s.trim(), o = layoutSel.get(k) || {}; layoutSel.set(k, { display: display || o.display || '', dir: dir || o.dir || '', wrap: wrap || o.wrap || '' }); });
+  }
+}
+// on és definit el display d'un selector que només porta gap: «.a.b:hover» → «.a.b» → «.a», i també sense part del context
+// del davant («#s-lobby .lobby.fit1 .slots» → «.lobby.fit1 .slots» → «.slots», «.x .y .z» → «.x .z») i sense :has()/:not()
+function baseInfo(s) {
+  const strip = (x) => x.replace(/(?<=[^\s>+~])(\.[\w-]+|:[\w-]+(\([^)]*\))?|\[[^\]]*\])$/, '');
+  const ok = (k) => { const o = layoutSel.get(k); return o && (o.display || o.dir) ? o : null; };
+  const ctx = [s.trim()];
+  const noPs = s.replace(/:(has|not|is|where)\((?:[^()]|\([^()]*\))*\)/g, '').trim();
+  if (noPs !== ctx[0] && noPs) ctx.push(noPs);
+  for (const c of ctx.slice()) {
+    const parts = c.split(/\s*[\s>+~]\s*/), last = parts.pop(), n = parts.length;
+    if (n > 5) continue;
+    const subs = [];
+    for (let mask = (1 << n) - 2; mask >= 0; mask--) subs.push(parts.filter((_, k) => mask & (1 << k)).concat(last).join(' '));
+    subs.sort((a, b) => b.length - a.length).forEach((x) => ctx.push(x));
+  }
+  for (const c of ctx) {
+    let cur = c, o = ok(cur);
+    if (o) return o;
+    for (;;) { const nx = strip(cur); if (nx === cur || !nx.trim()) break; cur = nx; if ((o = ok(cur))) return o; }
+  }
+  return null;
 }
 function fixCSS(css) {
   css = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -174,7 +209,37 @@ function fixCSS(css) {
     }
     return out;
   }
-  return block(false);
+  return gapFixups(block(false));
+}
+// el marge que imita el gap (".x > * + *", especificitat de .x) perd contra els reset dels fills amb més especificitat
+// (".x p { margin: 0 }", ".x .btn { margin: 0 }"): per a aquests, al final del fitxer, ".x > * + p { margin-top: <gap> }"
+// (mateixa especificitat que el reset i després). Només regles de primer nivell i quan el costat del reset és 0.
+function gapFixups(css) {
+  const top = []; let d = 0, st = 0;
+  for (let k = 0; k < css.length; k++) {
+    const c = css[k];
+    if (c === '{') { if (d === 0) top.push({ s: css.slice(st, k).trim(), b0: k + 1, nested: false }); else if (top.length) top[top.length - 1].nested = true; d++; }
+    else if (c === '}') { d--; if (d === 0) { const t = top[top.length - 1]; t.b = css.slice(t.b0, k); st = k + 1; } }
+  }
+  const rules = top.filter((t) => !t.nested && t.b !== undefined && !t.s.startsWith('@'));
+  const gens = [];
+  for (const r of rules) {
+    const m = r.b.match(/^margin-(left|top):([^;]+)$/);
+    if (!m) continue;
+    for (const s of r.s.split(',').map((x) => x.trim())) if (/ > \* \+ \*$/.test(s) && !unknownGap.has(s.replace(/ > \* \+ \*$/, ''))) gens.push({ cont: s.replace(/ > \* \+ \*$/, ''), side: m[1], v: m[2].trim() });
+  }
+  if (!gens.length) return css;
+  const zero = (v) => /^0(px|rem|em|%)?$/.test(v);
+  const sideOf = (body, side) => { let v = null; for (const x of decls(body)) { if (x.p === 'margin') { const b = box4(x.v.replace(/\s*!important/, '')); v = side === 'top' ? b[0] : b[3]; } else if (x.p === 'margin-' + side) v = x.v; } return v; };
+  const add = [];
+  for (const g of gens) for (const r of rules) for (const s of r.s.split(',').map((x) => x.trim())) {
+    if (!s.startsWith(g.cont + ' ')) continue;
+    const rest = s.slice(g.cont.length).trim().replace(/^>\s*/, '');
+    if (!rest || /[\s>+~*]|::?(before|after)/.test(rest)) continue;
+    const v = sideOf(r.b, g.side);
+    if (v !== null && zero(v.trim())) add.push(`${g.cont} > * + ${rest}{margin-${g.side}:${g.v}}`);
+  }
+  return add.length ? css + [...new Set(add)].join('\n') + '\n' : css;
 }
 
 // ---------- JS ----------

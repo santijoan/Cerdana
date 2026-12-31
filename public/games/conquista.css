@@ -418,7 +418,7 @@ html.lite .cq-own path.flash { animation-iteration-count: 1; }
 html.lite .ct-say { animation: none; }
 
 /* ===== Tutorial: ronda d'exemple sobre el mapa de veritat + mòbil de mentida ===== */
-.ct2 { gap: .55rem; }
+.ct2 { flex-direction: column; gap: .55rem; } /* (ja és .ct-wrap, columna: per a la còpia antiga) */
 .ct2 .ct-head h1 { font-size: 2.6rem; }
 .ct2-body { flex: 1; min-height: 0; display: flex; gap: 1.2rem; }
 .ct2-map { --zx: 50%; --zy: 50%; position: relative; flex: 1; min-width: 0; border-radius: 1.2rem; overflow: hidden; border: 4px solid #c8a24a; background: #2f6f86; }
