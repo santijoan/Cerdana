@@ -19,9 +19,43 @@ const cv = (w, h = w) => {
 };
 const hex = (c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255];
 const STONE = [0.98, 0.93, 0.84], STONE_D = [0.78, 0.72, 0.62], WHITE = [0.95, 0.94, 0.9], IRON = [0.1, 0.1, 0.11], LEAD = [0.33, 0.37, 0.42];
-export const DECO = { salvador: 0, cadenas: 1, hospital: 2, clock: 3, santamaria: 4, belfry: 5, arms: 6, glaze: 7, lead: 8, cadenasDoor: 9, door: 10, torres: 11, window: 12, gate: 13, arcade: 14, blank: 15 };
+export const DECO = {
+  salvador: 0,
+  cadenas: 1,
+  hospital: 2,
+  clock: 3,
+  santamaria: 4,
+  belfry: 5,
+  arms: 6,
+  glaze: 7,
+  lead: 8,
+  cadenasDoor: 9,
+  door: 10,
+  torres: 11,
+  window: 12,
+  gate: 13,
+  arcade: 14,
+  blank: 15,
+  shop: 16,
+  awningG: 17,
+  awningR: 18,
+  board: 19,
+  mirador: 20,
+  barDoor: 21,
+  flagES: 22,
+  flagAN: 23,
+  flagEU: 24,
+  eave: 25,
+  slabs: 26,
+  shop2: 27,
+  awningB: 28,
+  fountain: 29,
+  water: 30,
+  bronze: 31
+};
+export const DECO_ROWS = 8;
 export function decoAtlas(C = 256) {
-  const c = cv(C * 4), g = c.getContext("2d"), r = rng(41);
+  const c = cv(C * 4, C * DECO_ROWS), g = c.getContext("2d"), r = rng(41);
   const cell = (i, w, h, fn) => {
     g.save();
     g.translate(i % 4 * C, Math.floor(i / 4) * C);
@@ -531,6 +565,156 @@ export function decoAtlas(C = 256) {
   });
   cell(DECO.arcade, 4, 4, (w, h) => ashlar(w, h, [200, 166, 110], 0.5));
   cell(DECO.blank, 4, 4, (w, h) => ashlar(w, h, [210, 174, 114], 0.45));
+  const shopFront = (wood, glassTint) => (w, h) => {
+    ashlar(w, h, [206, 172, 116], 0.42);
+    g.fillStyle = wood;
+    g.fillRect(0.25, 0.35, w - 0.5, h - 0.35);
+    g.fillStyle = "rgba(0,0,0,0.25)";
+    g.fillRect(0.25, 0.35, w - 0.5, 0.08);
+    glass(0.45, 0.9, w * 0.48, h - 1.5);
+    g.fillStyle = glassTint;
+    g.fillRect(0.45, 0.9, w * 0.48, 0.5);
+    for (let k = 0; k < 6; k++) {
+      g.fillStyle = `hsl(${r() * 360},45%,${45 + r() * 20}%)`;
+      g.fillRect(0.6 + r() * (w * 0.48 - 0.5), h - 1.2 - r() * 0.5, 0.18, 0.3 + r() * 0.3);
+    }
+    g.fillStyle = "#3a2516";
+    g.fillRect(w * 0.6, 0.9, w * 0.3, h - 0.9);
+    g.fillStyle = "#5b3a22";
+    g.fillRect(w * 0.63, 1, w * 0.24, h - 1);
+    glass(w * 0.66, 1.15, w * 0.18, 1);
+    g.fillStyle = "#d9c39a";
+    g.fillRect(0.25, 0.35, w - 0.5, 0.42);
+    g.fillStyle = "rgba(0,0,0,0.3)";
+    g.fillRect(0.25, 0.77, w - 0.5, 0.05);
+  };
+  cell(DECO.shop, 3, 3.3, shopFront("#2f4f3a", "rgba(255,230,160,0.35)"));
+  cell(DECO.shop2, 3, 3.3, shopFront("#5a2a22", "rgba(255,240,200,0.3)"));
+  const stripes = (a, b) => (w, h) => {
+    for (let k = 0; k < 10; k++) {
+      g.fillStyle = k % 2 ? b : a;
+      g.fillRect(k * w / 10, 0, w / 10, h);
+    }
+    const sh = g.createLinearGradient(0, 0, 0, h);
+    sh.addColorStop(0, "rgba(255,255,255,0.15)");
+    sh.addColorStop(1, "rgba(0,0,0,0.2)");
+    g.fillStyle = sh;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(0,0,0,0.25)";
+    for (let k = 0; k < 10; k++) {
+      g.beginPath();
+      g.arc((k + 0.5) * w / 10, h, w / 20, Math.PI, 0);
+      g.fill();
+    }
+  };
+  cell(DECO.awningG, 4, 2, stripes("#2f7d4f", "#f1ede2"));
+  cell(DECO.awningR, 4, 2, stripes("#b03a2e", "#f1ede2"));
+  cell(DECO.awningB, 4, 2, stripes("#1f4e8a", "#f1ede2"));
+  cell(DECO.board, 0.7, 1.1, (w, h) => {
+    g.fillStyle = "#6b4a2b";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1f2a24";
+    g.fillRect(0.05, 0.05, w - 0.1, h - 0.25);
+    g.save();
+    g.setTransform(1, 0, 0, 1, DECO.board % 4 * C, Math.floor(DECO.board / 4) * C);
+    g.fillStyle = "#f4f1e8";
+    g.textAlign = "center";
+    g.font = `700 ${Math.round(C * 0.16)}px Georgia, serif`;
+    g.fillText("TAPAS", C / 2, C * 0.2);
+    g.font = `${Math.round(C * 0.085)}px Georgia, serif`;
+    ["Jamón", "Andrajos", "Pipirrana", "Ochío", "Caña 1,50 €"].forEach((t, i) => g.fillText(t, C / 2, C * (0.36 + i * 0.1)));
+    g.restore();
+  });
+  cell(DECO.mirador, 1.4, 1.9, (w, h) => {
+    g.fillStyle = "#efece4";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) glass(0.1 + i * 0.42, 0.1 + j * 0.3, 0.36, 0.25);
+    g.fillStyle = "#efece4";
+    g.fillRect(0, 1.3, w, 0.08);
+    g.fillStyle = "#d8d2c2";
+    g.fillRect(0.06, 1.42, w - 0.12, 0.42);
+    g.strokeStyle = "#b9b09a";
+    g.lineWidth = 0.03;
+    g.strokeRect(0.12, 1.48, w - 0.24, 0.3);
+  });
+  cell(DECO.barDoor, 2.2, 3.2, (w, h) => {
+    ashlar(w, h, [206, 172, 116], 0.4);
+    g.fillStyle = "#4a2c18";
+    g.fillRect(0.3, 0.6, w - 0.6, h - 0.6);
+    glass(0.45, 0.75, w / 2 - 0.55, h - 1.6);
+    glass(w / 2 + 0.1, 0.75, w / 2 - 0.55, h - 1.6);
+    g.fillStyle = "rgba(255,214,140,0.5)";
+    g.fillRect(0.45, 0.75, w - 0.9, 0.6);
+  });
+  cell(DECO.flagES, 3, 2, (w, h) => {
+    g.fillStyle = "#c60b1e";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#ffc400";
+    g.fillRect(0, h / 4, w, h / 2);
+    g.fillStyle = "#ad1519";
+    g.fillRect(w * 0.25, h * 0.35, w * 0.12, h * 0.3);
+  });
+  cell(DECO.flagAN, 3, 2, (w, h) => {
+    g.fillStyle = "#007a3d";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fff";
+    g.fillRect(0, h / 3, w, h / 3);
+    g.fillStyle = "#c9a24a";
+    g.beginPath();
+    g.arc(w / 2, h / 2, h * 0.13, 0, 7);
+    g.fill();
+  });
+  cell(DECO.flagEU, 3, 2, (w, h) => {
+    g.fillStyle = "#003399";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#ffcc00";
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2;
+      g.beginPath();
+      g.arc(w / 2 + Math.cos(a) * h * 0.32, h / 2 + Math.sin(a) * h * 0.32, h * 0.04, 0, 7);
+      g.fill();
+    }
+  });
+  cell(DECO.eave, 4, 0.4, (w, h) => {
+    g.fillStyle = "#4b3220";
+    g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 10; k++) {
+      g.fillStyle = "#6a4a30";
+      g.fillRect(k * 0.4 + 0.1, 0.06, 0.2, h - 0.08);
+    }
+  });
+  cell(DECO.slabs, 1.2, 3, (w, h) => {
+    g.fillStyle = "#6f675c";
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 0.6) {
+      const t = 0.85 + r() * 0.25;
+      g.fillStyle = `rgb(${Math.round(176 * t)},${Math.round(170 * t)},${Math.round(158 * t)})`;
+      g.fillRect(0.04, y + 0.03, w - 0.08, 0.54);
+    }
+  });
+  cell(DECO.fountain, 4, 1, (w, h) => ashlar(w, h, [214, 200, 172], 0.25));
+  cell(DECO.water, 2, 2, (w, h) => {
+    const wg = g.createRadialGradient(w / 2, h / 2, 0.1, w / 2, h / 2, w / 2);
+    wg.addColorStop(0, "#9cc8d8");
+    wg.addColorStop(1, "#4f8aa5");
+    g.fillStyle = wg;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(255,255,255,0.35)";
+    g.lineWidth = 0.03;
+    for (let k = 1; k < 5; k++) {
+      g.beginPath();
+      g.arc(w / 2, h / 2, k * 0.2, 0, 7);
+      g.stroke();
+    }
+  });
+  cell(DECO.bronze, 2, 2, (w, h) => {
+    g.fillStyle = "#4b4a36";
+    g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 80; k++) {
+      g.fillStyle = r() < 0.5 ? "rgba(110,140,110,0.35)" : "rgba(30,25,15,0.35)";
+      g.fillRect(r() * w, r() * h, 0.15, 0.1);
+    }
+  });
   const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     const v = (r() - 0.5) * 12;
@@ -546,8 +730,30 @@ export function signAtlas(names, W = 512) {
   const c = cv(W, 2 ** Math.ceil(Math.log2(rows * sh))), g = c.getContext("2d");
   g.fillStyle = "#f2efe6";
   g.fillRect(0, 0, c.width, c.height);
-  names.forEach((n, i) => {
+  names.forEach((n0, i) => {
     const x = i % cols * sw, y = Math.floor(i / cols) * sh, p = sh * 0.07;
+    if (typeof n0 === "object") {
+      const n2 = n0.t, bg = n0.bg || "#5a1f1a";
+      g.fillStyle = "#2b1d12";
+      g.fillRect(x + p * 0.5, y + p * 0.5, sw - p, sh - p);
+      g.fillStyle = bg;
+      g.fillRect(x + p * 1.4, y + p * 1.4, sw - p * 2.8, sh - p * 2.8);
+      g.strokeStyle = "#d9b45a";
+      g.lineWidth = sh * 0.03;
+      g.strokeRect(x + p * 2.4, y + p * 2.4, sw - p * 4.8, sh - p * 4.8);
+      let fs2 = sh * 0.46;
+      g.font = `italic 700 ${fs2}px Georgia, 'Times New Roman', serif`;
+      while (g.measureText(n2).width > sw - p * 9 && fs2 > sh * 0.18) {
+        fs2 -= 1;
+        g.font = `italic 700 ${fs2}px Georgia, 'Times New Roman', serif`;
+      }
+      g.fillStyle = "#f3d27a";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(n2, x + sw / 2, y + sh / 2 + fs2 * 0.04);
+      return;
+    }
+    const n = n0;
     g.fillStyle = "#fbfaf4";
     g.fillRect(x + p, y + p, sw - 2 * p, sh - 2 * p);
     g.strokeStyle = "#1f4e9a";
@@ -703,8 +909,8 @@ function cross(g, x, y, z, s = 1) {
 }
 export function makeLandmarkKit(Q) {
   const cellUV = (i, inset = 4e-3) => {
-    const cx = i % 4, cy = Math.floor(i / 4);
-    return [cx / 4 + inset, 1 - (cy + 1) / 4 + inset, (cx + 1) / 4 - inset, 1 - cy / 4 - inset];
+    const cx = i % 4, cy = Math.floor(i / 4), R = DECO_ROWS;
+    return [cx / 4 + inset, 1 - (cy + 1) / R + inset / 2, (cx + 1) / 4 - inset, 1 - cy / R - inset / 2];
   };
   const decal = (g, F, a0, a1, y0, y1, cell, b = -0.06) => {
     const [u0, v0, u1, v1] = typeof cell === "number" ? cellUV(cell) : cell;
@@ -823,6 +1029,13 @@ export function buildLandmark(job, ctx) {
     const n7 = 7, bw = L / n7, top = yt - 0.9;
     for (let i = 0; i < n7; i++) kit.decal(D, F, i * bw, (i + 1) * bw, y0 - 0.3, top, i === 3 ? DECO.cadenasDoor : DECO.cadenas);
     ringCornice(yt + 0.2, 1, 1.1);
+    [DECO.flagAN, DECO.flagES, DECO.flagEU].forEach((cell, q) => {
+      const a = L / 2 + (q - 1) * 1.6, yp = y0 + 10.2;
+      boxF(V, F, a - 0.045, a + 0.045, -2.9, 0, yp - 0.045, yp + 0.045, [0.85, 0.8, 0.6], 0);
+      const [x0, z0] = F.w(a, -2.8), [x1, z1] = F.w(a, -0.5), [u0, v0, u1, v1] = kit.cellUV(cell), Pf = [[x1, yp - 1.5, z1], [x0, yp - 1.5, z0], [x0, yp, z0], [x1, yp, z1]];
+      quad(D, Pf, [F.rx, 0, F.rz], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [1, 1, 1]);
+      quad(D, Pf, [-F.rx, 0, -F.rz], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [0.85, 0.85, 0.85]);
+    });
     const lt = 4.8;
     for (const a0 of [0.2, L - lt - 0.2]) {
       boxF(S, F, a0, a0 + lt, 0.2, lt + 0.2, yt, yt + 6, STONE);
@@ -967,8 +1180,7 @@ export function cfaces(cx, cz, ex, ez, s) {
   }
   return out;
 }
-export function arcadeEdges(map) {
-  const RE = /corredera de san fernando|^plaza de andaluc|^plaza (del )?(1|primero)º? de mayo/i;
+export function arcadeEdges(map, RE = /corredera de san fernando|^plaza de andaluc|^plaza (del )?(1|primero)º? de mayo/i) {
   const segs = [];
   for (const r of map.roads || []) if (r.n && RE.test(r.n)) for (let i = 0; i + 3 < r.p.length; i += 2) segs.push([r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.w / 2]);
   const out = /* @__PURE__ */ new Map();
@@ -999,4 +1211,339 @@ export function arcadeEdges(map) {
     }
   }
   return out;
+}
+export const BARS = [
+  { t: "Bar La Loma", bg: "#5a1f1a", aw: "awningR" },
+  { t: "Taberna El Olivo", bg: "#26412c", aw: "awningG" },
+  { t: "Mesón El Patio", bg: "#4a2c18", aw: "awningR" },
+  { t: "Cervecería La Tapa", bg: "#1f3557", aw: "awningB" },
+  { t: "Bar El Rincón", bg: "#5a1f1a", aw: "awningG" },
+  { t: "Taberna La Cava", bg: "#3b2a4a", aw: "awningR" },
+  { t: "Café Central", bg: "#26412c", aw: "awningG" },
+  { t: "Bar Los Arcos", bg: "#4a2c18", aw: "awningB" },
+  { t: "Mesón La Muralla", bg: "#5a1f1a", aw: "awningR" },
+  { t: "Bar La Plazuela", bg: "#1f3557", aw: "awningB" },
+  { t: "Taberna Los Naranjos", bg: "#26412c", aw: "awningG" },
+  { t: "Bar El Mirador", bg: "#4a2c18", aw: "awningR" }
+];
+export const SHOPS = [
+  { t: "Farmacia", bg: "#1f6b3a" },
+  { t: "Panadería", bg: "#6b4a1f" },
+  { t: "Alfarería", bg: "#7a3a1f" },
+  { t: "Estanco", bg: "#3a3a3a" },
+  { t: "Zapatería", bg: "#4a2c18" },
+  { t: "Librería", bg: "#1f3557" },
+  { t: "Aceites de Úbeda", bg: "#3d4a1f" },
+  { t: "Esparto y Forja", bg: "#5a1f1a" }
+];
+export function buildStreetLife(ctx) {
+  const { G, H, Hm, Q, kit, map, roads, bEdges, BEC, chunkOf, SA, barSlot, shopSlot } = ctx;
+  const R = rng(97), tier = Q.tier;
+  const V = (x, z) => G("veg", chunkOf(x, z)), Dg = (x, z) => G("deco", chunkOf(x, z)), Sg = (x, z) => G("sign", chunkOf(x, z)), St = (x, z) => G("stone", chunkOf(x, z));
+  const RC = 20, rgrid = /* @__PURE__ */ new Map();
+  const drv = (roads || []).filter((r) => r.t !== "foot" && r.t !== "steps" && r.t !== "track");
+  for (const r of drv) for (let i = 0; i + 3 < r.p.length; i += 2) {
+    const s = [r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.w / 2, r.t];
+    for (let gx = Math.floor((Math.min(s[0], s[2]) - 8) / RC); gx <= Math.floor((Math.max(s[0], s[2]) + 8) / RC); gx++) for (let gz = Math.floor((Math.min(s[1], s[3]) - 8) / RC); gz <= Math.floor((Math.max(s[1], s[3]) + 8) / RC); gz++) {
+      const k = gx + "," + gz;
+      (rgrid.get(k) || rgrid.set(k, []).get(k)).push(s);
+    }
+  }
+  const pedEdgeOK = (x, z) => {
+    let ok = true;
+    for (const s of rgrid.get(Math.floor(x / RC) + "," + Math.floor(z / RC)) || []) {
+      const ex = s[2] - s[0], ez = s[3] - s[1], l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (z - s[1]) * ez) / l2)), d = Math.hypot(x - s[0] - ex * t, z - s[1] - ez * t);
+      if (d < s[4] + 0.8 && (s[5] !== "ped" || d < s[4] - 1.5)) ok = false;
+    }
+    return ok;
+  };
+  const roadDist = (x, z) => {
+    let m = 99;
+    for (const s of rgrid.get(Math.floor(x / RC) + "," + Math.floor(z / RC)) || []) {
+      const ex = s[2] - s[0], ez = s[3] - s[1], l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (z - s[1]) * ez) / l2));
+      m = Math.min(m, Math.hypot(x - s[0] - ex * t, z - s[1] - ez * t) - s[4]);
+    }
+    return m;
+  };
+  const wallDist = (x, z) => {
+    let m = 99;
+    for (let gx = Math.floor(x / BEC) - 1; gx <= Math.floor(x / BEC) + 1; gx++) for (let gz = Math.floor(z / BEC) - 1; gz <= Math.floor(z / BEC) + 1; gz++) for (const [x1, z1, x2, z2] of bEdges.get(gx + "," + gz) || []) {
+      const ex = x2 - x1, ez = z2 - z1, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - x1) * ex + (z - z1) * ez) / l2));
+      m = Math.min(m, Math.hypot(x - x1 - ex * t, z - z1 - ez * t));
+    }
+    return m;
+  };
+  const findWall = (px, pz, dx, dz, maxD = 8) => {
+    let best = null, bd = maxD;
+    for (let gx = Math.floor(px / BEC) - 1; gx <= Math.floor(px / BEC) + 1; gx++) for (let gz = Math.floor(pz / BEC) - 1; gz <= Math.floor(pz / BEC) + 1; gz++) for (const [x1, z1, x2, z2, nx2, nz2] of bEdges.get(gx + "," + gz) || []) {
+      const ex = x2 - x1, ez = z2 - z1, L = Math.hypot(ex, ez);
+      if (L < 5) continue;
+      const t = Math.max(2.2 / L, Math.min(1 - 2.2 / L, ((px - x1) * ex + (pz - z1) * ez) / (L * L))), qx2 = x1 + ex * t, qz2 = z1 + ez * t;
+      const d = Math.hypot(px - qx2, pz - qz2), facing = (px - qx2) * nx2 + (pz - qz2) * nz2, par = Math.abs((ex * dx + ez * dz) / L);
+      if (facing > 0.3 && par > 0.7 && d < bd) {
+        bd = d;
+        best = { qx: qx2, qz: qz2, nx: nx2, nz: nz2 };
+      }
+    }
+    if (!best) return null;
+    const { qx, qz, nx, nz } = best;
+    const F = frame(qx + nz * 4, qz - nx * 4, qx - nz * 4, qz + nx * 4), Fo = F.nx * nx + F.nz * nz > 0 ? F : frame(qx - nz * 4, qz + nx * 4, qx + nz * 4, qz - nx * 4);
+    return { F: Fo, qx, qz, nx, nz, y: H(qx, qz) };
+  };
+  const tw = (F, a, b) => F.w(a + 4, b);
+  const used = [];
+  const free = (x, z, r) => !used.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < r + ur);
+  const cP = (g, x, z, r, y0, y1, n, col, rot = 0) => prism(g, x, z, r, y0, y1, n, col, 0, rot, true);
+  const table = (x, z, y, parasol, pc) => {
+    const g = V(x, z);
+    cP(g, x, z, 0.4, y + 0.71, y + 0.75, 8, [0.95, 0.94, 0.9]);
+    cP(g, x, z, 0.04, y, y + 0.71, 4, [0.2, 0.2, 0.21]);
+    const nch = tier ? 4 : 2, rot = R() * 6;
+    for (let k = 0; k < nch; k++) {
+      const a = rot + k * Math.PI * 2 / nch, cx = x + Math.cos(a) * 0.7, cz = z + Math.sin(a) * 0.7, Fc = cframe(cx, cz, -Math.sin(a), Math.cos(a), 0.21), cc = [0.72, 0.73, 0.75];
+      boxF(g, Fc, 0, 0.42, 0, 0.42, y + 0.42, y + 0.47, cc, 0);
+      boxF(g, Fc, 0, 0.42, 0.37, 0.42, y + 0.47, y + 0.9, cc, 0, true, "ns");
+      if (tier) for (const [la, lb] of [[0.03, 0.03], [0.36, 0.03], [0.03, 0.36], [0.36, 0.36]]) boxF(g, Fc, la, la + 0.03, lb, lb + 0.03, y, y + 0.42, [0.3, 0.3, 0.32], 0, false, "nsew");
+    }
+    if (parasol) {
+      cP(g, x, z, 0.03, y + 0.75, y + 2.35, 4, [0.85, 0.85, 0.85]);
+      cone(g, x, z, 1.35, y + 2, 0.45, 8, pc, 0);
+    }
+  };
+  const bin = (x, z, y) => {
+    const g = V(x, z);
+    cP(g, x, z, 0.22, y, y + 0.85, 8, [0.18, 0.32, 0.22]);
+    cP(g, x, z, 0.25, y + 0.82, y + 0.9, 8, [0.12, 0.12, 0.12]);
+  };
+  const AWC = { awningR: [0.75, 0.25, 0.2], awningG: [0.2, 0.5, 0.32], awningB: [0.18, 0.32, 0.55] };
+  const BAR_RE = /^calle real$|corredera de san fernando|^plaza de andaluc|^plaza (del )?(1|primero)º? de mayo|v[aá]zquez de molina|^calle mesones|^calle baja del salvador|^plaza del ayuntamiento/i;
+  let nb = 0, ns = 0;
+  const maxSets = tier >= 2 ? 6 : tier ? 4 : 2;
+  for (const rd of roads || []) {
+    if (!rd.n || !BAR_RE.test(rd.n)) continue;
+    const real = /^calle real$/i.test(rd.n), p = rd.p;
+    let acc = real ? 14 : 24;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
+      if (L < 0.5) continue;
+      const dx = (x2 - x1) / L, dz = (z2 - z1) / L;
+      for (let t = 0; t < L; t += 3) {
+        acc += 3;
+        if (acc < (real ? 16 : 26)) continue;
+        for (const sd of R() < 0.5 ? [1, -1] : [-1, 1]) {
+          let W2 = null;
+          for (const off of [rd.w / 2 - 0.8, rd.w / 2 + 1.5, rd.w / 2 + 5]) {
+            const px = x1 + dx * t - dz * sd * off, pz = z1 + dz * t + dx * sd * off;
+            W2 = findWall(px, pz, dx, dz);
+            if (W2) break;
+          }
+          if (!W2 || !free(W2.qx, W2.qz, 9)) continue;
+          const { F, y } = W2, isBar = (nb + ns) % 3 !== 2 || ns >= SHOPS.length * 3;
+          if (isBar) {
+            const B = BARS[nb % BARS.length], cell = DECO[B.aw];
+            kit.decal(Dg(W2.qx, W2.qz), F, 4 - 1.1, 4 + 1.1, y - 0.1, y + 3.1, DECO.barDoor, -0.11);
+            kit.decal(Sg(W2.qx, W2.qz), F, 4 - 1.6, 4 + 1.6, y + 3.35, y + 4.15, SA.slot(barSlot + nb % BARS.length), -0.1);
+            const [ax0, az0] = tw(F, -1.9, -0.1), [ax1, az1] = tw(F, 1.9, -0.1), [bx1, bz1] = tw(F, 1.9, -1.9), [bx0, bz0] = tw(F, -1.9, -1.9);
+            const [u0, v0, u1, v1] = kit.cellUV(cell), Pq = [[ax0, y + 3.2, az0], [ax1, y + 3.2, az1], [bx1, y + 2.55, bz1], [bx0, y + 2.55, bz0]], UVq = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+            const nUp = nrm(-F.nx * 0.65, 1.8, -F.nz * 0.65);
+            quad(Dg(W2.qx, W2.qz), Pq, nUp, UVq, [1, 1, 1]);
+            quad(Dg(W2.qx, W2.qz), Pq, [-nUp[0], -nUp[1], -nUp[2]], UVq, [0.7, 0.7, 0.7]);
+            {
+              const [fx0, fz0] = tw(F, -1.9, -1.9), [fx1, fz1] = tw(F, 1.9, -1.9);
+              quad(Dg(W2.qx, W2.qz), [[fx0, y + 2.25, fz0], [fx1, y + 2.25, fz1], [fx1, y + 2.55, fz1], [fx0, y + 2.55, fz0]], [-F.nx, 0, -F.nz].map((v) => -v), [[u0, v0], [u1, v0], [u1, v0 + (v1 - v0) * 0.25], [u0, v0 + (v1 - v0) * 0.25]], [1, 1, 1]);
+            }
+            {
+              const [cx, cz] = tw(F, 2.4, -0.9), g = Dg(cx, cz), ex = F.rx * 0.35, ez = F.rz * 0.35, yb = H(cx, cz), [cu0, cv0, cu1, cv1] = kit.cellUV(DECO.board);
+              for (const sg of [1, -1]) {
+                const ox = F.nx * 0.18 * sg, oz = F.nz * 0.18 * sg;
+                quad(g, [[cx - ex + ox, yb, cz - ez + oz], [cx + ex + ox, yb, cz + ez + oz], [cx + ex, yb + 1.05, cz + ez], [cx - ex, yb + 1.05, cz - ez]], nrm(F.nx * sg, 0.17, F.nz * sg), sg > 0 ? [[cu0, cv0], [cu1, cv0], [cu1, cv1], [cu0, cv1]] : [[cu1, cv0], [cu0, cv0], [cu0, cv1], [cu1, cv1]], [1, 1, 1]);
+              }
+            }
+            {
+              const [cx, cz] = tw(F, -2.6, -0.45);
+              bin(cx, cz, H(cx, cz));
+            }
+            let sets = 0;
+            for (const bo of [-1.25, -2.6, -4.4, -6.2]) for (const ao of [0, -2.7, 2.7, -5.4, 5.4]) {
+              if (sets >= maxSets) break;
+              const [tx, tz] = tw(F, ao, bo);
+              if (!pedEdgeOK(tx, tz) || wallDist(tx, tz) < (bo > -2 ? 1.05 : 1.7) || !free(tx, tz, 0) || used.some(([ux, uz, , isT]) => isT && Math.hypot(ux - tx, uz - tz) < 2.4)) continue;
+              table(tx, tz, H(tx, tz), sets % 2 === 0 || tier >= 2, AWC[B.aw]);
+              used.push([tx, tz, 0, 1]);
+              sets++;
+            }
+            nb++;
+          } else {
+            const S2 = SHOPS[ns % SHOPS.length];
+            kit.decal(Dg(W2.qx, W2.qz), F, 4 - 1.5, 4 + 1.5, y - 0.1, y + 3.2, ns % 2 ? DECO.shop2 : DECO.shop, -0.11);
+            kit.decal(Sg(W2.qx, W2.qz), F, 4 - 1.5, 4 + 1.5, y + 3.35, y + 4.1, SA.slot(shopSlot + ns % SHOPS.length), -0.1);
+            if (S2.t === "Farmacia") {
+              const [cx, cz] = tw(F, 2.1, -0.5), g = V(cx, cz);
+              const Fc = cframe(cx, cz, F.rx, F.rz, 0.05);
+              boxF(g, Fc, -0.3, 0.4, 0, 0.1, y + 3.6, y + 3.8, [0.1, 0.8, 0.3], 0);
+              boxF(g, Fc, -0.05, 0.15, 0, 0.1, y + 3.35, y + 4.05, [0.1, 0.8, 0.3], 0);
+            }
+            ns++;
+          }
+          used.push([W2.qx, W2.qz, 9]);
+          acc = 0;
+          break;
+        }
+      }
+    }
+  }
+  const plazaAt = (x, z) => (map.areas || []).some((a) => a.k === "plaza" && pointInPolyL(x, z, a.p));
+  const openSpot = (cx, cz, rad, need) => {
+    let best = null, bd = 1e9;
+    for (let dz = -rad; dz <= rad; dz += 1.5) for (let dx = -rad; dx <= rad; dx += 1.5) {
+      const x = cx + dx, z = cz + dz, d = dx * dx + dz * dz;
+      if (d >= bd || d > rad * rad) continue;
+      if (roadDist(x, z) >= need && wallDist(x, z) >= need + 1 && plazaAt(x, z) && free(x, z, need)) {
+        bd = d;
+        best = [x, z];
+      }
+    }
+    return best;
+  };
+  const fountain = (x, z, r = 2.2) => {
+    const y = H(x, z), g = Dg(x, z), uv = kit.cellUV(DECO.fountain), wv = kit.cellUV(DECO.water);
+    prismUV(g, x, z, r, y - 0.3, y + 0.55, 10, uv);
+    prismUV(g, x, z, r - 0.25, y + 0.5, y + 0.55, 10, uv, true);
+    disc(g, x, z, r - 0.22, y + 0.42, 10, wv);
+    prismUV(g, x, z, 0.28, y + 0.4, y + 1.7, 8, uv);
+    prismUV(g, x, z, 0.85, y + 1.6, y + 1.8, 10, uv);
+    disc(g, x, z, 0.8, y + 1.79, 10, wv);
+    prismUV(g, x, z, 0.12, y + 1.8, y + 2.3, 6, uv);
+    used.push([x, z, r + 1]);
+  };
+  const statue = (x, z, faceX, faceZ) => {
+    const y = H(x, z), g = St(x, z), bz = Dg(x, z), d = Math.hypot(faceX - x, faceZ - z) || 1, Fc = cframe(x, z, -(faceZ - z) / d, (faceX - x) / d, 0.9);
+    boxF(g, Fc, -0.3, 2.1, -0.3, 2.1, y - 0.3, y + 0.5, [0.95, 0.9, 0.82]);
+    boxF(g, Fc, 0, 1.8, 0, 1.8, y + 0.5, y + 2.6, [0.98, 0.94, 0.86]);
+    boxF(g, Fc, -0.15, 1.95, -0.15, 1.95, y + 2.6, y + 2.85, [0.98, 0.94, 0.86]);
+    const B = [0.42, 0.44, 0.32], Fb = cframe(x, z, Fc.rx, Fc.rz, 0.3);
+    boxF(bz, Fb, 0.1, 0.5, 0.2, 0.42, y + 2.85, y + 3.75, B, 0);
+    boxF(bz, Fb, 0.02, 0.58, 0.12, 0.48, y + 3.75, y + 4.6, B, 0);
+    boxF(bz, Fb, 0.18, 0.42, 0.18, 0.42, y + 4.6, y + 4.95, B, 0);
+    boxF(bz, Fb, 0.55, 0.7, 0.2, 0.36, y + 4, y + 4.6, B, 0);
+    boxF(bz, Fb, -0.1, 0.02, 0.2, 0.36, y + 3.9, y + 4.55, B, 0);
+    used.push([x, z, 2.5]);
+  };
+  const lion = (x, z, faceX, faceZ) => {
+    const y = H(x, z), g = St(x, z), d = Math.hypot(faceX - x, faceZ - z) || 1, ex = -(faceZ - z) / d, ez = (faceX - x) / d, Fc = cframe(x, z, ex, ez, 0.8);
+    boxF(g, Fc, 0, 1.6, 0, 1.6, y - 0.3, y + 1.3, [0.95, 0.9, 0.82]);
+    boxF(g, Fc, -0.1, 1.7, -0.1, 1.7, y + 1.3, y + 1.45, [0.98, 0.94, 0.86]);
+    const L2 = [0.36, 0.35, 0.3], bz = V(x, z);
+    boxF(bz, Fc, 0.55, 1.05, 0.35, 1.5, y + 1.45, y + 1.95, L2, 0);
+    boxF(bz, Fc, 0.45, 1.15, 0.05, 0.6, y + 1.45, y + 2.5, L2, 0);
+    boxF(bz, Fc, 0.58, 1.02, -0.15, 0.25, y + 2.05, y + 2.45, [0.3, 0.29, 0.25], 0);
+    boxF(bz, Fc, 0.95, 1.12, 0.1, 0.4, y + 1.6, y + 2.3, [0.55, 0.42, 0.25], 0);
+    used.push([x, z, 1.5]);
+  };
+  const P = (id) => (map.poi || []).find((q) => q.id === id);
+  const pa = P("plaza_andalucia");
+  if (pa) {
+    const s = openSpot(pa.x, pa.z, 22, 3);
+    if (s) statue(s[0], s[1], pa.x + 5, pa.z - 20);
+  }
+  const vm = P("vazquez_molina");
+  if (vm) {
+    let s = openSpot(305, 205, 26, 3.2);
+    if (s) fountain(s[0], s[1]);
+    s = openSpot(408, 183, 20, 2.2);
+    if (s) {
+      lion(s[0], s[1], 455, 160);
+      const s2 = openSpot(s[0] - 7, s[1], 6, 2.2);
+      if (s2) lion(s2[0], s2[1], 455, 160);
+    }
+  }
+  const pm = P("primero_mayo");
+  if (pm) {
+    const s = openSpot(pm.x, pm.z, 24, 3);
+    if (s) statue(s[0], s[1], pm.x, pm.z + 30);
+  }
+  for (const [fx, fz] of [[-440, -323], [-389, -320]]) {
+    if (roadDist(fx, fz) > 2.5) fountain(fx, fz, 2.6);
+  }
+  const PL = /* @__PURE__ */ new Set(["vazquez_molina", "plaza_andalucia", "primero_mayo", "plaza_ayuntamiento", "santa_maria"]);
+  const pts = (map.poi || []).filter((q) => PL.has(q.id));
+  for (const a of map.areas || []) {
+    if (a.k !== "plaza" || !pts.some((q) => pointInPolyL(q.x, q.z, a.p))) continue;
+    const n = a.p.length / 2;
+    let ar = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      ar += a.p[i * 2] * a.p[j * 2 + 1] - a.p[j * 2] * a.p[i * 2 + 1];
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x1 = a.p[i * 2], z1 = a.p[i * 2 + 1], x2 = a.p[j * 2], z2 = a.p[j * 2 + 1], L = Math.hypot(x2 - x1, z2 - z1);
+      if (L < 8) continue;
+      const dx = (x2 - x1) / L, dz = (z2 - z1) / L, sg = ar > 0 ? 1 : -1, inx = -dz * sg, inz = dx * sg;
+      for (let t = 6.5; t < L - 4; t += 15) {
+        let x = x1 + dx * t + inx * 4.6, z = z1 + dz * t + inz * 4.6;
+        if (!pointInPolyL(x, z, a.p)) {
+          x = x1 + dx * t - inx * 4.6;
+          z = z1 + dz * t - inz * 4.6;
+        }
+        if (!pointInPolyL(x, z, a.p) || roadDist(x, z) < 1.5 || wallDist(x, z) < 1.2 || !free(x, z, 1.2)) continue;
+        const y = H(x, z), g = V(x, z), Fb = frame(x - dx * 0.9, z - dz * 0.9, x + dx * 0.9, z + dz * 0.9);
+        boxF(g, Fb, 0, 1.8, -0.22, 0.22, y + 0.42, y + 0.48, [0.55, 0.38, 0.22], 0);
+        boxF(g, Fb, 0, 1.8, 0.2, 0.25, y + 0.5, y + 0.95, [0.55, 0.38, 0.22], 0, true, "ns");
+        for (const la of [0.1, 1.62]) boxF(g, Fb, la, la + 0.08, -0.2, 0.22, y, y + 0.44, [0.15, 0.15, 0.16], 0);
+        used.push([x, z, 1.2]);
+      }
+    }
+  }
+  const TRACK_RE = /^calle real$|corredera de san fernando|^calle mesones|^calle rastro|^calle trinidad|^calle baja del salvador|^calle (de )?juan montilla|v[aá]zquez de molina|^calle (del )?obispo cobos/i;
+  const [su0, sv0, su1, sv1] = kit.cellUV(DECO.slabs);
+  for (const rd of roads || []) {
+    if (!rd.n || !TRACK_RE.test(rd.n) || rd.s !== "cobble" || rd.w < 4.5) continue;
+    const p = rd.p, real = /^calle real$/i.test(rd.n);
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
+      if (L < 1) continue;
+      const dx = (x2 - x1) / L, dz = (z2 - z1) / L, nx = -dz, nz = dx, n = Math.max(1, Math.round(L / 3));
+      for (let k = 0; k < n; k++) {
+        const ta = L * k / n, tb = L * (k + 1) / n;
+        for (const o of [-0.85, 0.85]) {
+          const pts4 = [[ta, o - 0.3], [tb, o - 0.3], [tb, o + 0.3], [ta, o + 0.3]].map(([t, oo]) => {
+            const x = x1 + dx * t + nx * oo, z = z1 + dz * t + nz * oo;
+            return [x, Hm(x, z) + 0.04, z];
+          });
+          quad(Dg(pts4[0][0], pts4[0][2]), pts4, [0, 1, 0], [[su0, sv0], [su0, sv1], [su1, sv1], [su1, sv0]], [0.74, 0.72, 0.68]);
+        }
+        if (real && tier && k % 2 === 0) for (const sd of [1, -1]) {
+          const t = (ta + tb) / 2, x = x1 + dx * t + nx * sd * (rd.w / 2 - 0.25), z = z1 + dz * t + nz * sd * (rd.w / 2 - 0.25);
+          if (wallDist(x, z) > 0.6 && wallDist(x, z) < 4) {
+            const y = H(x, z), g = V(x, z);
+            prism(g, x, z, 0.09, y, y + 0.75, 6, [0.13, 0.13, 0.14], 0, 0, true);
+            prism(g, x, z, 0.12, y + 0.72, y + 0.82, 6, [0.13, 0.13, 0.14], 0, 0, true);
+          }
+        }
+      }
+    }
+  }
+  return { bars: nb, shops: ns };
+}
+function pointInPolyL(x, z, p) {
+  let c = false;
+  for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) {
+    const xi = p[i * 2], zi = p[i * 2 + 1], xj = p[j * 2], zj = p[j * 2 + 1];
+    if (zi > z !== zj > z && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+function prismUV(g, x, z, r, y0, y1, n, cell, top = false) {
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, m = (a + b) / 2, u0 = cell[0] + (cell[2] - cell[0]) * (i % 2 ? 0.5 : 0), u1 = u0 + (cell[2] - cell[0]) * 0.5;
+    quad(g, [[x + Math.cos(a) * r, y0, z + Math.sin(a) * r], [x + Math.cos(b) * r, y0, z + Math.sin(b) * r], [x + Math.cos(b) * r, y1, z + Math.sin(b) * r], [x + Math.cos(a) * r, y1, z + Math.sin(a) * r]], [Math.cos(m), 0, Math.sin(m)], [[u0, cell[1]], [u1, cell[1]], [u1, cell[3]], [u0, cell[3]]], [1, 1, 1]);
+  }
+  if (top) disc(g, x, z, r, y1, n, cell);
+}
+function disc(g, x, z, r, y, n, cell) {
+  const cu = (cell[0] + cell[2]) / 2, cv2 = (cell[1] + cell[3]) / 2, hu = (cell[2] - cell[0]) / 2, hv = (cell[3] - cell[1]) / 2;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2;
+    tri(g, [[x, y, z], [x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x + Math.cos(b) * r, y, z + Math.sin(b) * r]], [0, 1, 0], [[cu, cv2], [cu + Math.cos(a) * hu, cv2 + Math.sin(a) * hv], [cu + Math.cos(b) * hu, cv2 + Math.sin(b) * hv]], [1, 1, 1]);
+  }
 }

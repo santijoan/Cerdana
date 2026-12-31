@@ -269,12 +269,27 @@ export async function buildCity(map, Q, onProg = () => {}) {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i; gg.quad(a, a + nx + 1, a + nx + 2, a + 1); }
   }
   await pause(); onProg(0.35);
+  // alçada exacta de la malla del terreny (triangles de la zona): per enganxar coses al terra (ruta del GPS)
+  // sense que la malla, més basta a la tele (pas de 24 m), les tapi
+  const Hm = (x, z) => {
+    const ch = chunkOf(x, z), cx = ch % ncx, cz = (ch - cx) / ncx;
+    const x0 = minX + cx * CH, z0 = minZ + cz * CH, x1 = Math.min(maxX, x0 + CH), z1 = Math.min(maxZ, z0 + CH);
+    const nx = Math.max(1, Math.round((x1 - x0) / tstep)), nz = Math.max(1, Math.round((z1 - z0) / tstep));
+    const fx = Math.max(0, Math.min(nx - 1e-6, (x - x0) / (x1 - x0) * nx)), fz = Math.max(0, Math.min(nz - 1e-6, (z - z0) / (z1 - z0) * nz));
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const P = (a, b) => H(x0 + (x1 - x0) * a / nx, z0 + (z1 - z0) * b / nz);
+    const ha = P(i, j), hb = P(i, j + 1), hc = P(i + 1, j + 1), hd = P(i + 1, j);
+    return v >= u ? ha + (hc - hb) * u + (hb - ha) * v : ha + (hd - ha) * u + (hc - hd) * v;
+  };
 
   // ---- edificis ----
   const segs = []; // segments de col·lisió [x1, z1, x2, z2]
   const tmpV = (x, z) => new THREE.Vector2(x, z);
   const domes = [];
   const lmJobs = [], kit = LM.makeLandmarkKit(Q), arcades = LM.arcadeEdges(map);
+  // carrers principals del casc: baixos de carreus, ràfecs de fusta i miradors de vidre (sobretot la Calle Real)
+  const mainE = LM.arcadeEdges(map, /^calle real$|corredera de san fernando|^calle mesones|^calle (de )?juan montilla|^calle rastro|^calle trinidad|^calle baja del salvador|^calle (del )?obispo cobos/i), realE = LM.arcadeEdges(map, /^calle real$/i);
+  const WOOD = [0.36, 0.24, 0.15];
   const maxBalc = Q.tier >= 2 ? 14000 : Q.tier >= 1 ? 6000 : 0; let nBalc = 0, nChim = 0;
   const STONE = [0.98, 0.93, 0.84], IRONC = [0.11, 0.11, 0.12];
   const bEdges = new Map(), BEC = 16; // arestes de façana (per als rètols dels carrers)
@@ -297,6 +312,9 @@ export async function buildCity(map, Q, onProg = () => {}) {
     const arc = arcades.get(bi);
     let variant = church ? 4 : b.k === 'monument' || pal || (b.k === 'civic' && r2 < 0.6) ? 3 : r2 < 0.4 ? 0 : r2 < 0.68 ? 1 : r2 < 0.88 ? 2 : 5;
     if (spec && spec.variant != null) variant = spec.variant; else if (arc && variant !== 3 && variant !== 4) variant = 6;
+    else if (realE.has(bi) && variant !== 3 && variant !== 4) variant = r2 < 0.42 ? 2 : r2 < 0.75 ? 0 : 5; // Calle Real: ocre i encalat, amb botigues
+    const mE = !spec && !stone && variant !== 3 && variant !== 4 && variant !== 6 && variant !== 7 ? mainE.get(bi) : null;
+    const mirAt = (i, k) => mE && mE.includes(i) && hash(b.id + ':m' + i + ':' + k) < 0.3;
     const tint = hex(stone || church ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 0xffffff : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
     const bh = spec ? spec.h : pal ? Math.max(b.h, 10) : b.h;
     const vOff = variant * 20, fh = church || variant === 7 ? 6.6 : 3.3; // alçada de cada "pis" de la textura
@@ -329,6 +347,20 @@ export async function buildCity(map, Q, onProg = () => {}) {
         for (let k = 0; k <= nb; k++) { const a = L * k / nb; LM.boxF(vgP, Fq, Math.max(0, a - 0.38), Math.min(L, a + 0.38), -0.3, 0, yb, top - 0.4, PC, 0, false, 'new'); }
         LM.boxF(vgP, Fq, 0, L, -0.34, 0, top - 0.45, top, [0.9, 0.86, 0.78], 0, true, 'n'); void sgS;
       }
+      // carrers principals: sòcol de carreus a la planta baixa amb portes i aparadors, ràfec de fusta, miradors
+      if (mE && mE.includes(i)) {
+        const sgS = G('stone', ch), dg = G('deco', ch), vgM = G('veg', ch), top = e0 + fh - 0.12;
+        LM.boxF(sgS, Fq, 0, L, -0.07, 0, yb, top, STONE, 4.2, true, 'n');
+        LM.boxF(sgS, Fq, -0.05, L + 0.05, -0.18, 0, top - 0.08, top + 0.12, [1, 0.96, 0.88], 4.2, true, 'n');
+        const bw = L / u1;
+        if (bw > 2.4) for (let k = 0; k < u1; k++) { const a = bw * (k + 0.5), hk = hash(b.id + ':g' + i + ':' + k), cell = hk < 0.45 ? LM.DECO.door : hk < 0.72 ? LM.DECO.shop : LM.DECO.shop2, hw = cell === LM.DECO.door ? 0.95 : 1.2; kit.decal(dg, Fq, a - hw, a + hw, e0 - 0.15, e0 + Math.min(3.1, fh - 0.25), cell, -0.085); }
+        if (yt - e0 > 5) {
+          LM.boxF(vgM, Fq, -0.3, L + 0.3, -0.9, 0, yt - 0.36, yt - 0.06, WOOD, 0, true, 'new');
+          { const [ax, az] = Fq.w(-0.3, -0.9), [bx, bz] = Fq.w(L + 0.3, -0.9), [cx, cz] = Fq.w(L + 0.3, 0), [dx, dz] = Fq.w(-0.3, 0); LM.quad(vgM, [[ax, yt - 0.36, az], [bx, yt - 0.36, bz], [cx, yt - 0.36, cz], [dx, yt - 0.36, dz]], [0, -1, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], [0.3, 0.2, 0.13]); }
+          kit.decal(dg, Fq, -0.3, L + 0.3, yt - 0.36, yt - 0.06, LM.DECO.eave, -0.91);
+          if (bw > 2.2 && yt - e0 > fh * 2) for (let k = 0; k < u1; k++) if (mirAt(i, k)) { const a = bw * (k + 0.5), y0m = e0 + fh * 1.1; LM.boxF(vgM, Fq, a - 0.75, a + 0.75, -0.6, 0, y0m, y0m + 2.0, [0.93, 0.92, 0.88], 0); LM.boxF(vgM, Fq, a - 0.82, a + 0.82, -0.67, 0, y0m + 2.0, y0m + 2.12, [0.85, 0.83, 0.78], 0); kit.decal(dg, Fq, a - 0.72, a + 0.72, y0m + 0.05, y0m + 1.95, LM.DECO.mirador, -0.61); }
+        }
+      }
       // balcons de forja amb volum (només a les façanes del casc antic que donen al carrer)
       if (nBalc < maxBalc && !spec && variant !== 1 && variant !== 4 && b.k !== 'wall') {
         const sf = surfaceAt((x1 + x2) / 2 + nx * 3, (z1 + z2) / 2 + nz * 3);
@@ -336,11 +368,12 @@ export async function buildCity(map, Q, onProg = () => {}) {
           const nbay = variant === 3 ? Math.max(1, Math.round(L / 4.2)) : u1, bw = L / nbay, fr = variant === 3 ? 0.19 : 0.22, nf = Math.floor((yt - e0) / fh - 0.4);
           const vg2 = G('veg', ch), slabC = variant === 3 ? [0.78, 0.68, 0.5] : [0.62, 0.58, 0.54];
           for (let f = 1; f < nf && nBalc < maxBalc; f++) for (let k = 0; k < nbay; k++) {
-            if (hash(b.id + ':' + i + ':' + f + ':' + k) < 0.25) continue;
+            if (hash(b.id + ':' + i + ':' + f + ':' + k) < 0.25 || (f === 1 && mirAt(i, k) && nbay === u1)) continue;
             const a = bw * (k + 0.5), hw = Math.min(0.72, bw * 0.24), yS = e0 + (f + fr) * fh;
             LM.boxF(vg2, Fq, a - hw, a + hw, -0.5, 0, yS - 0.12, yS, slabC, 0, true, 'new');
             LM.boxF(vg2, Fq, a - hw, a + hw, -0.5, -0.45, yS + 0.88, yS + 0.94, IRONC, 0, true, 'new');
             for (const q of [-1, 0, 1]) LM.boxF(vg2, Fq, a + q * (hw - 0.03) - 0.025, a + q * (hw - 0.03) + 0.025, -0.5, -0.45, yS, yS + 0.9, IRONC, 0, false, 'n');
+            if (hash(b.id + ':f' + i + ':' + f + ':' + k) < 0.55) for (const q of [-0.45, 0.45]) { const pa = a + q * hw; LM.boxF(vg2, Fq, pa - 0.12, pa + 0.12, -0.42, -0.2, yS, yS + 0.2, [0.62, 0.32, 0.2], 0); LM.boxF(vg2, Fq, pa - 0.16, pa + 0.16, -0.46, -0.16, yS + 0.2, yS + 0.42, q < 0 ? [0.78, 0.12, 0.14] : [0.25, 0.5, 0.22], 0); } // testos de geranis
             nBalc++;
           }
         }
@@ -509,6 +542,7 @@ export async function buildCity(map, Q, onProg = () => {}) {
     const ranked = [...len.entries()].sort((a, b) => (MUST.test(b[0]) - MUST.test(a[0])) || b[1] - a[1]).slice(0, Q.tier ? 32 : 24);
     ranked.forEach(([n]) => { signMap.set(n, signNames.length); signNames.push(nice(n)); });
   }
+  const barSlot = signNames.length; signNames.push(...LM.BARS); const shopSlot = signNames.length; signNames.push(...LM.SHOPS);
   const SA = LM.signAtlas(signNames, Q.tier ? 1024 : 512);
   const tSign = new THREE.CanvasTexture(SA.canvas); tSign.colorSpace = THREE.SRGBColorSpace; tSign.anisotropy = Q.aniso;
   {
@@ -540,6 +574,9 @@ export async function buildCity(map, Q, onProg = () => {}) {
       }
     }
   }
+  // vida al carrer: bars amb terrassa, botigues, fonts, estàtues, lleons, bancs, carrils de lloses, pilones
+  const life = LM.buildStreetLife({ G, H, Hm, Q, kit, map, roads, bEdges, BEC, chunkOf, SA, barSlot, shopSlot }); void life;
+  await pause();
   // pretil de pedra dels miradors (Redonda de Miradores, San Lorenzo…): al costat del carrer que dona al barranc
   {
     const sgPar = (x, z) => G('stone', chunkOf(x, z)), PC = [0.95, 0.9, 0.8];
@@ -628,18 +665,6 @@ export async function buildCity(map, Q, onProg = () => {}) {
       if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && t < hit) hit = t;
     });
     return hit; // fracció lliure (1 = res al mig)
-  };
-  // alçada exacta de la malla del terreny (triangles de la zona): per enganxar coses al terra (ruta del GPS)
-  // sense que la malla, més basta a la tele (pas de 24 m), les tapi
-  const Hm = (x, z) => {
-    const ch = chunkOf(x, z), cx = ch % ncx, cz = (ch - cx) / ncx;
-    const x0 = minX + cx * CH, z0 = minZ + cz * CH, x1 = Math.min(maxX, x0 + CH), z1 = Math.min(maxZ, z0 + CH);
-    const nx = Math.max(1, Math.round((x1 - x0) / tstep)), nz = Math.max(1, Math.round((z1 - z0) / tstep));
-    const fx = Math.max(0, Math.min(nx - 1e-6, (x - x0) / (x1 - x0) * nx)), fz = Math.max(0, Math.min(nz - 1e-6, (z - z0) / (z1 - z0) * nz));
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const P = (a, b) => H(x0 + (x1 - x0) * a / nx, z0 + (z1 - z0) * b / nz);
-    const ha = P(i, j), hb = P(i, j + 1), hc = P(i + 1, j + 1), hd = P(i + 1, j);
-    return v >= u ? ha + (hc - hb) * u + (hb - ha) * v : ha + (hd - ha) * u + (hc - hd) * v;
   };
   onProg(1);
   return { group, meshes, mats, textures: [tFacade, tStone, tTiles, tDet, tBase, tSurf, tDeco, tSign], H, Hm, W, D, minX, minZ, maxX, maxZ, ncx, ncz, chunkOf, near, blocked, surfaceAt, shadowAt, minimap: mm, mmk, trees };
