@@ -66,6 +66,7 @@ const seat = () => S?.players.find((p) => p.id === sid()) || me();
 const gan = (p) => (p?.mates?.length ? 'Han' : 'Ha');
 const P = (id) => S.players.find((p) => p.id === id);
 const nm = (id) => esc(P(id)?.name || S.gone?.find((g) => g.id === id)?.name || '?'); // (també qui ja ha sortit)
+const vb = (id, sg, pl) => (P(id)?.mates?.length ? pl : sg); // verb en plural si és una parella («Abuela y Laura te enseñan»)
 const act = (a, extra) => net.act(a, extra);
 const isPublic = (c) => (S.publicCards || []).some((x) => x.card === c);
 const isKnown = (c) => S.me && (S.me.hand.includes(c) || S.me.seen[c] || isPublic(c));
@@ -83,8 +84,6 @@ const roomOf = (pos) => (S.board[pos]?.type === 'room' ? S.board[pos].room : nul
 let lastKey = '';
 function render(prev) {
   const s = S, m = me();
-  const inGame = m && s.phase !== 'lobby';
-  $('#tabs').classList.toggle('hidden', !inGame || s.phase === 'intro');
   $('#hdr').classList.toggle('hidden', !m);
   if (m) renderHeader();
   notify(prev);
@@ -101,6 +100,7 @@ function render(prev) {
   else if (s.phase === 'intro') h = introView();
   else if (s.phase === 'over' && ui.tab === 'joc') h = overView();
   else h = { joc: gameView, cartes: handView, llibreta: notesView, historial: historyView }[ui.tab]();
+  if (m && s.phase === 'turn' && !s.paused && s.turn) h = nowBar() + h;
   // a la pestanya del joc, quan canvia el pas, es torna a dalt; a la libreta, l'historial i les cartes NO
   // (abans, cada vegada que començava un altre torn, tornava a dalt de tot)
   const onGameTab = ui.tab === 'joc' || ['lobby', 'intro', 'bingo', 'bingoOver', 'quiz', 'quizOver', 'party', 'partyOver'].includes(s.phase) || !m;
@@ -135,6 +135,24 @@ $('#hdr').addEventListener('click', (e) => {
   const m = seat(), duo = m?.mates?.length || me()?.partnerOf;
   if (confirm(`¿Seguro que quieres salir de la partida?${duo ? ' Tu pareja seguirá jugando.' : S.phase === 'turn' ? ' Tus cartas se enseñarán a todos.' : ''}`)) act('kick');
 });
+// Una línia a dalt de tot: què has de fer ara mateix (a totes les pestanyes)
+function nowBar() {
+  const T = S.turn, m = seat(), mine = T.pid === sid();
+  let t;
+  if (T.step === 'refute' && T.refute?.who === sid()) t = `🤫 <b>Ahora:</b> enséñale una carta a ${nm(T.refute.by)}`;
+  else if (T.step === 'ask' && T.ask?.who === sid()) t = `🕯️ <b>Ahora:</b> enséñale una carta a ${nm(T.ask.by)}`;
+  else if (T.step === 'mini') t = '🎮 <b>Ahora:</b> ¡juego para todos! Responde en el móvil';
+  else if (mine) {
+    t = {
+      start: '👉 <b>Ahora:</b> tira el dado 🎲', choose: '👉 <b>Ahora:</b> elige a dónde vas', suggest: '👉 <b>Ahora:</b> haz tu sospecha: quién y con qué',
+      refute: `⏳ Esperando a que ${T.refute ? nm(T.refute.who) : 'alguien'} te enseñe una carta`, ask: '⏳ Esperando la carta del interrogatorio',
+      lupa: '🔍 <b>Ahora:</b> elige a quién espías', interrogate: '🕯️ <b>Ahora:</b> elige a quién interrogas', telefono: '☎️ <b>Ahora:</b> pregunta por una carta',
+      pickRoom: '🗝️ <b>Ahora:</b> elige una habitación', pickPlayer: '🔀 <b>Ahora:</b> elige con quién te cambias', accuse: '⚖️ <b>Ahora:</b> elige las 3 cartas de tu acusación',
+      end: '✅ <b>Ahora:</b> usa una pista, acusa o acaba tu turno',
+    }[T.step] || '👉 Te toca';
+  } else t = m?.out ? '❌ Eliminado: solo enseñas cartas si te las piden' : `👀 Turno de <b>${nm(T.pid)}</b> · mira la tele y apunta en la 📒 libreta`;
+  return `<div class="nowbar ${mine || /Ahora/.test(t) ? 'hot' : ''}">${t}</div>`;
+}
 function renderHeader() {
   const s = S, m = ['lobby'].includes(s.phase) ? me() : seat();
   const myTurn = s.phase === 'turn' && s.turn?.pid === sid();
@@ -342,14 +360,14 @@ function gameView() {
   // Em toca ensenyar una carta
   if (T.step === 'refute' && T.refute.who === sid()) {
     const R = T.refute;
-    return `<div class="panel hot"><h2>🤫 ¡Tienes que enseñarle una carta a ${nm(R.by)}!</h2>
-      <p>${nm(R.by)} sospecha: <b>${esc(sugText(R.sug))}</b></p><p>Tienes ${R.matches.length === 1 ? 'esta carta' : 'estas cartas'}. Elige cuál le enseñas (solo la verá en su móvil):</p>
+    return `<div class="panel hot"><h2>🤫 ¡Tienes que enseñar${vb(R.by, 'le', 'les')} una carta a ${nm(R.by)}!</h2>
+      <p>${nm(R.by)} ${vb(R.by, 'sospecha', 'sospechan')}: <b>${esc(sugText(R.sug))}</b></p><p>Tienes ${R.matches.length === 1 ? 'esta carta' : 'estas cartas'}. Elige cuál ${vb(R.by, 'le', 'les')} enseñas (solo la ${vb(R.by, 'verá', 'verán')} en su móvil):</p>
       <div class="hand">${R.matches.map((c) => cardHTML(c, { players: s.players, photos, attrs: `data-refute="${c}" role="button"` })).join('')}</div></div>`;
   }
   // Interrogatori: em toca ensenyar la carta que vulgui
   if (T.step === 'ask' && T.ask?.who === sid()) {
     const shownTo = new Set((S.me.shown || []).filter((x) => x.to === T.ask.by).map((x) => x.card));
-    return `<div class="panel hot"><h2>🕯️ ¡${nm(T.ask.by)} te interroga!</h2>
+    return `<div class="panel hot"><h2>🕯️ ¡${nm(T.ask.by)} te ${vb(T.ask.by, 'interroga', 'interrogan')}!</h2>
       <p>Tienes que enseñarle <b>una de tus cartas</b>: elige tú cuál (solo la verá en su móvil). 💡 Si ya le habías enseñado alguna, enséñale esa otra vez.</p>
       <p class="center muted">⏱️ <b class="cd" data-end="${T.ask.endsAt}"></b> s</p>
       <div class="hand">${S.me.hand.map((c) => cardHTML(c, { players: s.players, photos, cls: shownTo.has(c) ? 'was' : '', attrs: `data-show="${c}" role="button"`, extra: shownTo.has(c) ? '<span class="was-t">ya se la enseñaste</span>' : '' })).join('')}</div></div>`;
@@ -363,7 +381,7 @@ function gameView() {
       case 'start': what = 'Está a punto de tirar el dado 🎲'; break;
       case 'choose': what = `Ha sacado un ${T.roll.v} y elige hacia dónde va`; break;
       case 'suggest': what = T.free ? '💭 Sospecha libre: está pensando su sospecha' : 'Está pensando su sospecha 🤔'; break;
-      case 'refute': what = `${nm(T.refute.who)} está eligiendo qué carta enseña 🤫`; break;
+      case 'refute': what = `${nm(T.refute.who)} ${vb(T.refute.who, 'está', 'están')} eligiendo qué carta ${vb(T.refute.who, 'enseña', 'enseñan')} 🤫`; break;
       case 'ask': what = `🕯️ Interroga a ${nm(T.ask.who)}, que elige qué carta le enseña`; break;
       case 'lupa': what = '🔍 Tiene la lupa: está eligiendo a quién espiar'; break;
       case 'interrogate': what = '🕯️ Está eligiendo a quién interrogar'; break;
@@ -372,6 +390,7 @@ function gameView() {
       case 'pickRoom': case 'pickPlayer': what = 'Está decidiendo…'; break;
       case 'end': what = 'Está acabando su turno'; break;
     }
+    if (cur.mates?.length && !['refute', 'ask'].includes(T.step)) what = what.replace(/(^|\s|¡)(Está|está|Ha|Tiene|Interroga|elige)(?=\s)/g, (_, sp, w) => sp + { Está: 'Están', está: 'están', Ha: 'Han', Tiene: 'Tienen', Interroga: 'Interrogan', elige: 'eligen' }[w]); // parella: en plural
     const pc = S.publicCards || [];
     return `<div class="panel center"><div class="me-av">${avatar(cur, photos)}</div><h2>Turno de ${esc(cur.name)}</h2><p class="muted">${what}</p></div>
       ${m.out ? '<div class="panel">❌ Te has equivocado en la acusación: ya no puedes ganar, pero sigues enseñando cartas cuando te las pidan.</div>' : ''}
@@ -431,9 +450,9 @@ function gameView() {
         <button class="btn ghost sm" data-act="skipSuggest" style="align-self:center">Esta vez no sospecho</button></div>`;
     }
     case 'refute':
-      return `<div class="panel center"><h2>⏳ Esperando…</h2><p>${nm(T.refute.who)} está eligiendo qué carta te enseña 🤫</p></div>`;
+      return `<div class="panel center"><h2>⏳ Esperando…</h2><p>${nm(T.refute.who)} ${vb(T.refute.who, 'está', 'están')} eligiendo qué carta te ${vb(T.refute.who, 'enseña', 'enseñan')} 🤫</p></div>`;
     case 'ask':
-      return `<div class="panel center"><h2>🕯️ Interrogatorio</h2><p>${nm(T.ask.who)} está eligiendo qué carta te enseña 🤫</p><p class="muted">⏱️ <b class="cd" data-end="${T.ask.endsAt}"></b> s</p></div>`;
+      return `<div class="panel center"><h2>🕯️ Interrogatorio</h2><p>${nm(T.ask.who)} ${vb(T.ask.who, 'está', 'están')} eligiendo qué carta te ${vb(T.ask.who, 'enseña', 'enseñan')} 🤫</p><p class="muted">⏱️ <b class="cd" data-end="${T.ask.endsAt}"></b> s</p></div>`;
     case 'lupa':
       return `${sqHead('lupa', 'Elige qué tipo de carta quieres ver y a quién espías.')}${targetPicker('lupa', true)}`;
     case 'interrogate':
@@ -554,7 +573,7 @@ function renderModal() {
       <div class="cards-row">${[sol.suspect, sol.room, sol.item].map((c) => cardHTML(c, { players: S.players, photos })).join('')}</div>
       <p class="muted">¡No digas nada! Sigues jugando para enseñar cartas cuando te las pidan.</p>`;
   } else {
-    const why = { refute: `${nm(r.from)} te enseña en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, lupa: `🔍 Con la lupa ves que ${nm(r.from)} tiene…`, interrogatorio: `🕯️ ${nm(r.from)} te enseña…`, coco: `🐩 Coco te chiva que ${nm(r.from)} tiene…`, imac: `📸 Has descubierto que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
+    const why = { refute: `${nm(r.from)} te ${vb(r.from, 'enseña', 'enseñan')} en secreto…`, pista: `Has espiado a ${nm(r.from)} y tiene…`, lupa: `🔍 Con la lupa ves que ${nm(r.from)} tiene…`, interrogatorio: `🕯️ ${nm(r.from)} te ${vb(r.from, 'enseña', 'enseñan')}…`, coco: `🐩 Coco te chiva que ${nm(r.from)} tiene…`, imac: `📸 Has descubierto que ${nm(r.from)} tiene…`, xafarderia: `Cotilleo: ${nm(r.from)} tiene…` }[r.why] || '';
     if (r.why === 'nokind') h = `<div class="big-emoji">🙅</div><h2>${nm(r.from)} no tiene ninguna carta de ${KL[r.kind] || '?'}</h2><p class="muted">¡Eso también es una pista! Lo tienes en el historial 📜</p>`;
     else if (r.why === 'telefono') h = `<h2>☎️ El mayordomo te dice al oído…</h2>${cardHTML(r.card, { players: S.players, photos })}<h2 style="color:${r.inEnv ? '#6fe0a5' : '#ff8a7e'}">${r.inEnv ? '✅ ¡Está en el sobre!' : '❌ No está en el sobre'}</h2><p class="muted">Ya lo he apuntado en tu libreta 📒 ¡No digas nada!</p>`;
     else h = `<h2>🤫 ${why}</h2>${cardHTML(r.card, { players: S.players, photos })}<p class="muted">Ya lo he apuntado en tu libreta 📒</p>`;

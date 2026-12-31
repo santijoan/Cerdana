@@ -135,17 +135,22 @@ export const ROLES = {
 export const ROLE_ORDER = ['gob', 'gen', 'cap', 'con'];
 
 // temps (ms)
-export const T = { intro: 120000, event: 6500, harvest: 4500, march: 4200, summary: 6500, final: 7000, firstPlan: 120000, battleMax: 36000, big: 10500, small: 4600, gap: 600 };
+export const T = { intro: 180000, event: 6500, harvest: 4500, march: 4200, summary: 6500, final: 7000, firstPlan: 120000, battleMax: 36000, big: 10500, small: 4600, gap: 600 };
 
 // Narrador: frases fixes (gravades amb tools/voice.py)
 export const SAY_TUT = [
-  'Señoras y señores, bienvenidos a los Reinos de Olivaria, una tierra de olivos, ríos y castillos. Permítanme explicarles el juego en un minuto.',
-  'Cada equipo gobierna un reino: humanos, elfos o enanos. En cada ronda, sus tierras les darán comida, madera y oro.',
-  'Con esos recursos, construyan granjas, minas y murallas. Su aldea crecerá hasta convertirse en una gran ciudad.',
-  'Recluten soldados. La infantería vence a los jinetes, los jinetes a los arqueros, y los arqueros a la infantería. Y las catapultas derriban murallas.',
-  'Desde el móvil, manden sus ejércitos a una región vecina. Si es enemiga, habrá batalla. El móvil les dirá si es buena idea.',
-  'Las batallas se verán aquí, en la tele. Cuentan los soldados, el terreno, las murallas, y un poco de suerte con los dados.',
-  'Todos planean a la vez y en secreto. Cuando se acaba el tiempo, o cuando todos pulsan listos, los ejércitos marchan.',
+  'Señoras y señores, bienvenidos a los Reinos de Olivaria. Cada equipo gobierna un reino: humanos, elfos o enanos. Y al este, acecha la Horda de Ceniza. Veamos una ronda de ejemplo.',
+  'Cada ronda empieza con la cosecha. Las llanuras dan comida, los bosques madera, y las colinas y montañas, oro.',
+  'Después, tienen un tiempo para planear desde el móvil. Hay cuatro pestañas: construir, reclutar, mover, y el plan.',
+  'En construir, gastan sus recursos. La Loma levanta una muralla y una arquería: miren cómo crece su ciudad en el mapa.',
+  'En reclutar, compran soldados. La Loma recluta tres de infantería y dos arqueros. Los nuevos aparecen al final de la ronda.',
+  'Recuerden: la infantería vence a los jinetes, los jinetes a los arqueros, y los arqueros a la infantería. Las catapultas derriban murallas.',
+  'En mover, eligen un ejército y una región vecina. Si es enemiga, atacan. La Loma ataca El Vado, y el móvil le dice que es buena idea.',
+  'En el plan ven todo lo decidido. Cuando el equipo está de acuerdo, pulsan listos. Todos los reinos planean a la vez y en secreto.',
+  'Cuando se acaba el tiempo, o todos están listos, los ejércitos marchan a la vez.',
+  'Las batallas se ven aquí, en la tele. Cuentan los soldados, el terreno, las murallas, y un poco de suerte con los dados.',
+  'La Loma gana: El Vado cambia al color de su reino. Cada región conquistada da más recursos y más gloria.',
+  'Cuidado con la Horda de Ceniza. Cuando oigan que la Horda mira hacia una región, refuercen sus defensas: atacará muy pronto.',
 ];
 export const SAY_MODE = {
   reinos: 'En la Guerra de Reinos, cada reino lucha por la gloria, y la Horda de Ceniza ataca a todos. Gana quien tenga más gloria al final.',
@@ -154,13 +159,22 @@ export const SAY_MODE = {
 export const SAY_ROLES = 'Cada uno tiene un papel: gobernador, general, capitán o consejero. Pero todos pueden hacerlo todo. ¡Que empiece la guerra!';
 export const SAY_ROUND = '¡Comienza una nueva estación!';
 export const SAY_FIXED = {
-  harvest: '¡Recoged la cosecha!', plan: 'Planead vuestra estrategia.', ten: 'Quedan diez segundos.', allReady: '¡Todos los reinos están listos!',
+  harvest: '¡Recojan la cosecha!', plan: 'Planeen su estrategia.', ten: 'Quedan diez segundos.', allReady: '¡Todos los reinos están listos!',
   march: '¡Que marchen los ejércitos!', horns: '¡Que suenen los cuernos!', conq: '¡Conquistada!', hold: '¡Resisten tras sus murallas!',
   wall: '¡La muralla se derrumba!', volley: '¡Lluvia de flechas!', charge: '¡Carga de caballería!', joint: '¡Ataque conjunto de la Alianza!',
   drums: '¡Tambores en la Torre de Ceniza! Se acerca una gran oleada.', wake: '¡El Señor Oscuro despierta!', last: '¡Última ronda!', fallen: '¡La Torre de Ceniza ha caído!',
   shadow: 'La sombra cubre Olivaria…', rumor: 'La Horda mira hacia', battle: '¡Batalla en', calm: 'Esta ronda no hay batallas. Los reinos se preparan.',
   hordeWins: '¡Ha ganado el Señor Oscuro!', allyWin: '¡La Alianza ha vencido! Olivaria es libre.', retreat: '¡Retirada!', skirm: 'Y hay más escaramuzas por todo el reino.',
-  first: 'Primera ronda. ¡Construid y reclutad!', end: 'Se acaba la guerra. Contemos la gloria.', welcome: 'Bienvenidos, señoras y señores, a los Reinos de Olivaria.',
+  first: 'Primera ronda. ¡Construyan y recluten!', end: 'Se acaba la guerra. Contemos la gloria.', welcome: 'Bienvenidos, señoras y señores, a los Reinos de Olivaria.',
+  // passos de cada ronda (el narrador els va dient: veure conquista-tv.js)
+  fifteen: 'Quedan quince segundos. Cuando lo tengan, pulsen listos.', sum: 'Así queda el reino después de esta ronda.',
+};
+// «Tienen dos minutos para planear…»: segons el temps de la ronda (60, 75, 100 o 120 s)
+export const SAY_PLAN = {
+  60: 'Tienen un minuto para planear: construyan, recluten y muevan sus ejércitos desde el móvil.',
+  75: 'Tienen un minuto y cuarto para planear: construyan, recluten y muevan sus ejércitos desde el móvil.',
+  100: 'Tienen cien segundos para planear: construyan, recluten y muevan sus ejércitos desde el móvil.',
+  120: 'Tienen dos minutos para planear: construyan, recluten y muevan sus ejércitos desde el móvil.',
 };
 // "El Reino de la Loma conquista" + "El Vado."
 export const SAY_CONQ = { loma: 'El Reino de la Loma conquista', plata: 'Los Elfos del Bosque de Plata conquistan', pena: 'Los Enanos de Peña Honda conquistan', ceniza: 'La Horda de Ceniza conquista' };
@@ -168,7 +182,7 @@ export const SAY_DEF = { loma: 'El Reino de la Loma resiste en', plata: 'Los Elf
 export const regionSay = (id) => R[id].name + '.';
 
 export const SAY = [
-  ...SAY_TUT, ...Object.values(SAY_MODE), SAY_ROLES, SAY_ROUND, ...Object.values(SAY_FIXED),
+  ...SAY_TUT, ...Object.values(SAY_MODE), SAY_ROLES, SAY_ROUND, ...Object.values(SAY_FIXED), ...Object.values(SAY_PLAN),
   ...Object.values(SAY_CONQ), ...Object.values(SAY_DEF), ...REGIONS.map((r) => regionSay(r.id)),
   ...Object.values(EVENTS).map((e) => e.say),
 ];

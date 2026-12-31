@@ -275,3 +275,142 @@
 .howto-tv.tut .st .e { font-size: 4rem; } .howto-tv.tut .st b { font-size: 1.8rem; } .howto-tv.tut .st small { font-size: 1.2rem; color: var(--muted); }
 .howto-tv.tut .s10-go { opacity: 0; transform: scale(.7); transition: all .5s cubic-bezier(.3, 1.6, .5, 1); width: auto !important; }
 .howto-tv.tut .s10-go.on { opacity: 1; transform: none; animation: pulse 1.6s infinite; }
+
+/* ===== Explicació curta (tv-explain.js): partida d'exemple sobre un tauler de veritat + 3 mòbils ===== */
+.howto-tv.tut.xgbox { padding: 1rem 2.4rem .9rem; gap: .5rem; }
+.howto-tv.tut.xgbox .tut-head h1 { font-size: 2.9rem; }
+.howto-tv.tut.xgbox .tut-say { width: 100%; min-height: 5.4rem; padding: .6rem 1.4rem; }
+.howto-tv.tut.xgbox .tut-say p { font-size: 1.75rem; }
+.howto-tv.tut .tut-note { flex: none; max-width: 22rem; font-size: 1.05rem; color: #d8d6ef; text-align: right; border-left: 2px solid #ffffff22; padding-left: 1rem; }
+.howto-tv.tut.xgbox .tut-stage > .xg { animation: none; }
+.howto-tv.tut .btn.pulse { animation: pulse 1.2s infinite; }
+.xg { width: 100%; height: 100%; display: flex; gap: 1.2rem; align-items: stretch; min-height: 0; }
+.xg-bw { flex: 0 0 56rem; position: relative; }
+.xg-board { grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(5, 1fr); }
+.xg-board.choosing .sp:not(.opt) { opacity: .55; }
+.xg-board .sp { transition: opacity .3s, box-shadow .3s, transform .3s; }
+.xg-board .sp.xg-hl { box-shadow: 0 0 0 .3rem var(--gold), 0 0 1.6rem var(--gold); z-index: 2; transform: scale(1.04); }
+.xg-board .sp.opt::after { display: none; }
+.xg-mid { grid-row: 2 / 5; grid-column: 2 / 7; position: relative; border-radius: 1rem; background: #0d1030ee; background: radial-gradient(ellipse at 50% 0%, #2b3480f2 0%, #10153cf2 75%); box-shadow: inset 0 0 0 .2rem #d9ae5566; display: flex; flex-direction: column; overflow: hidden; }
+.xg-mid-in { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: .6rem; }
+.xg-mid-in > div { animation: fadein .5s; }
+.xg-cap { flex: none; margin: 0 .6rem .6rem; text-align: center; background: linear-gradient(180deg, #ffe7a0, #f5c451); color: #3a2600; font-size: 1.45rem; font-weight: 600; padding: .35rem 1rem; border-radius: .9rem; opacity: 0; transform: translateY(.8rem); transition: all .45s cubic-bezier(.3, 1.6, .5, 1); }
+.xg-cap.on { opacity: 1; transform: none; }
+.xg .tpawn .av { width: 3.1rem; height: 3.1rem; }
+.xg .tpawn { z-index: 6; transition: left .45s ease-in-out, top .45s ease-in-out, opacity .4s, transform .4s; }
+.xg .tpawn.off { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+.xg .tpawn.hop .av { animation: hop .45s; }
+.xg-phs { flex: 1; min-width: 0; display: flex; gap: .7rem; align-items: center; }
+.howto-tv.tut .xg-ph { flex: 1; width: auto; min-width: 0; height: 94%; border-radius: 1.6rem; }
+.howto-tv.tut .xg-ph .tph-top { font-size: 1.1rem; padding: .45rem .6rem; gap: .4rem; }
+.howto-tv.tut .xg-ph .tph-top .av { width: 2rem; height: 2rem; }
+.howto-tv.tut .xg-ph .tph-scr { padding: .6rem .5rem; justify-content: center; gap: .45rem; align-items: stretch; text-align: center; overflow: hidden; }
+.howto-tv.tut .xg-ph .tph-scr.xg-in > * { animation: fadein .4s; }
+.xg-t { font-size: 1.02rem; font-weight: 700; color: var(--gold2); line-height: 1.15; }
+.xg-mut { font-size: .85rem; color: var(--muted); }
+.xg-w { margin: auto; font-size: 2.4rem; display: flex; flex-direction: column; align-items: center; gap: .4rem; opacity: .7; }
+.xg-w small { font-size: .9rem; color: var(--muted); }
+.xg-hello { margin: auto; display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.xg-hello .av { width: 5rem; height: 5rem; box-shadow: 0 0 0 .25rem var(--c); }
+.xg-hello b { font-size: 1.4rem; } .xg-hello small { color: var(--muted); font-size: .95rem; }
+.xg-hand { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; }
+.howto-tv.tut .xg-hand .card.micro { width: 4.6rem; font-size: .58rem; padding: .25rem; }
+.xg-slot { width: 4.6rem; height: 6.44rem; border-radius: .4rem; border: 2px dashed #ffffff33; }
+.xg-slot > .card { opacity: 0; transform: scale(.6); transition: all .35s; }
+.xg-slot.in { border-color: transparent; } .xg-slot.in > .card { opacity: 1; transform: none; }
+.xg-more { color: var(--muted); font-size: .85rem; opacity: 0; transition: opacity .4s; } .xg-more.on { opacity: 1; }
+.howto-tv.tut .xg-nb .nb-i { font-size: .9rem; padding: .06rem .35rem; margin-bottom: .14rem; gap: .35rem; }
+.howto-tv.tut .xg-nb .nb-f, .howto-tv.tut .xg-nb .nb-e { width: 1.3rem; height: 1.3rem; font-size: .95rem; }
+.howto-tv.tut .xg-nb .nb-i.x::after { font-size: 1rem; }
+.xg-btn { border: 0; border-radius: 1rem; background: #f5c451; color: #3a2600; font: inherit; font-weight: 700; font-size: 1.1rem; padding: .7rem .4rem; transition: transform .2s; }
+.xg-btn.g { background: #3fbf7f; color: #05301b; } .xg-btn.r { background: #e2463f; color: #fff; }
+.xg-btn.press { transform: scale(.9); box-shadow: 0 0 0 .3rem #fff8; }
+.xg-ch { display: flex; align-items: center; gap: .4rem; justify-content: center; background: #3fbf7f33; border: 2px solid #3fbf7f88; border-radius: .8rem; padding: .45rem .3rem; font-size: 1rem; font-weight: 600; transition: all .3s; }
+.xg-ch.g { background: #ffffff10; border-color: #ffffff33; }
+.xg-ch .av { width: 1.7rem; height: 1.7rem; }
+.xg-ch.sel { background: #3fbf7f; color: #05301b; transform: scale(1.05); box-shadow: 0 0 1rem #3fbf7f; }
+.xg-pick { display: flex; flex-direction: column; gap: .3rem; text-align: left; }
+.xg-pick small { color: var(--muted); font-size: .82rem; }
+.xg-pick span { display: flex; align-items: center; gap: .4rem; background: #ffffff10; border-radius: .6rem; padding: .3rem .4rem; font-weight: 600; font-size: .95rem; border: 2px solid transparent; transition: all .3s; }
+.xg-pick span.on { border-color: var(--gold); background: #f5c45133; }
+.xg-pick .nb-f, .xg-pick .nb-e { width: 1.4rem; height: 1.4rem; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; } .xg-pick .nb-f svg { width: 100%; height: 100%; }
+.xg-recv { min-height: 5rem; display: grid; place-items: center; }
+.xg-pk { position: relative; transition: all .4s; } .xg-pk.no { opacity: .4; } .xg-pk em { position: absolute; left: 0; right: 0; bottom: -.1rem; font-size: .55rem; font-style: normal; background: #000b; border-radius: .3rem; }
+.xg-pk.sent { box-shadow: 0 0 0 .2rem var(--gold), 0 0 1rem var(--gold); border-radius: .4rem; }
+.xg-no { margin: auto; display: flex; flex-direction: column; align-items: center; gap: .3rem; font-size: 3rem; opacity: 0; transform: scale(.6); transition: all .4s cubic-bezier(.3, 1.6, .5, 1); }
+.xg-no b { font-size: 1.05rem; } .xg-no.on { opacity: 1; transform: none; }
+/* centre del tauler */
+.xg-trio, .xg-row3 { display: flex; gap: 1.6rem; justify-content: center; align-items: flex-end; }
+.xg-mid-in > .xg-trio { flex-direction: row; }
+.xg-who { display: flex; flex-direction: column; align-items: center; gap: .4rem; opacity: 0; transform: scale(.5); transition: all .5s cubic-bezier(.3, 1.6, .5, 1); }
+.xg-who.on { opacity: 1; transform: none; } .xg-who .av { width: 6rem; height: 6rem; box-shadow: 0 0 0 .3rem var(--c); } .xg-who b { font-size: 1.6rem; }
+
+.xg-sub { font-size: 1.35rem; text-align: center; margin-top: .6rem; }
+.xg-sub[data-got] { opacity: 0; transition: opacity .4s; } .xg-sub[data-got].on { opacity: 1; }
+.xg-mid-in > .xg-lib, .xg-mid-in > .xg-roll, .xg-mid-in > .xg-move, .xg-mid-in > .xg-show { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.xg-env1 { display: flex; align-items: center; gap: 1.6rem; }
+.xg-piles { display: flex; gap: 1rem; }
+.xg-pile { display: flex; flex-direction: column; align-items: center; gap: .3rem; } .howto-tv.tut .xg-pile .tback.mini { width: 5.2rem; } .howto-tv.tut .xg-pile .tback span { font-size: 2rem; } .xg-pile small { font-size: 1.15rem; font-weight: 700; }
+.xg-pile.pile-s small { color: #ff8a8a; } .xg-pile.pile-r small { color: #8fd3ff; } .xg-pile.pile-i small { color: #ffd36b; }
+.xg-ar { font-size: 3rem; color: var(--gold); }
+.howto-tv.tut .xg-mid .tenv { width: 15rem; height: 10.2rem; } .howto-tv.tut .xg-mid .tenv-front { font-size: 1.05rem; } .howto-tv.tut .xg-mid .tenv-in .tback span { font-size: 1.4rem; }
+.xg-deal { display: flex; align-items: center; gap: 3rem; }
+.xg-deck { position: relative; width: 6.6rem; height: 9.24rem; } .xg-deck .tback { position: absolute; left: 0; top: 0; } .xg-deck .d2 { transform: translate(.3rem, -.3rem); } .xg-deck .d3 { transform: translate(.6rem, -.6rem); }
+.xg-deck small { position: absolute; top: 100%; left: -1rem; right: -1rem; text-align: center; margin-top: .6rem; color: var(--muted); }
+[data-hc] { position: relative; transition: all .4s; } [data-hc].xg-x { opacity: .55; }
+[data-hc].xg-x::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 5rem; font-weight: 700; color: #ff5b52; text-shadow: 0 .2rem .6rem #000a; animation: pop .4s; }
+.xg-turn { display: flex; align-items: center; gap: .8rem; font-size: 1.7rem; } .xg-turn .av { width: 4rem; height: 4rem; box-shadow: 0 0 0 .25rem var(--c); }
+.howto-tv.tut .xg-die .tdie { width: 6rem; height: 6rem; }
+.howto-tv.tut .xg-die.sm .tdie { width: 4rem; height: 4rem; padding: .5rem; }
+.xg-opts { display: flex; gap: .8rem; } .xg-opts .o { background: #ffffff14; border: 2px solid var(--gold); border-radius: .9rem; padding: .4rem .8rem; font-size: 1.3rem; font-weight: 600; animation: pulse 1.2s infinite; } .xg-opts .o.room { background: #3fbf7f33; } .xg-opts small { color: var(--gold2); margin-left: .3rem; }
+.xg-sug { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; }
+.xg-rbg { position: absolute; inset: 0; opacity: .28; } .xg-rbg svg { width: 100%; height: 100%; display: block; }
+.xg-tag { position: relative; font-size: 1.3rem; font-weight: 700; background: #000a; border-radius: .8rem; padding: .2rem .9rem; opacity: 0; transition: opacity .4s; } .xg-tag.on { opacity: 1; }
+.howto-tv.tut .xg-sug .tsay .av { width: 4.4rem; height: 4.4rem; } .howto-tv.tut .xg-sug .tsay-b { font-size: 1.4rem; padding: .5rem 1.1rem; }
+.xg-tri { display: flex; flex-direction: column; align-items: center; gap: .2rem; opacity: 0; transform: translateY(1rem) scale(.7); transition: all .45s cubic-bezier(.3, 1.6, .5, 1); position: relative; }
+.xg-tri.on { opacity: 1; transform: none; } .xg-tri small { font-size: .95rem; font-weight: 700; color: var(--gold2); }
+.howto-tv.tut .xg-sug .card.mini { width: 5.4rem; font-size: .66rem; }
+.xg-tri.glow .card { box-shadow: 0 0 0 .3rem var(--gold), 0 0 1.6rem var(--gold); }
+.howto-tv.tut .xg-stamp { font-size: 3.2rem; top: 46%; }
+.xg-sug1 { display: flex; gap: .4rem; } .howto-tv.tut .xg-sug1 .card.micro { width: 3.3rem; }
+.xg-flow { display: flex; align-items: center; gap: 2.4rem; } .xg-flow .av { width: 4.4rem; height: 4.4rem; box-shadow: 0 0 0 .25rem var(--c); }
+.xg-fl { display: inline-block; transition: transform 1.3s ease-in-out; } .xg-fl.go { transform: translateX(1.6rem) rotate(8deg); }
+.howto-tv.tut .xg-fl .tback.mini { width: 3.6rem; } .howto-tv.tut .xg-fl .tback span { font-size: 1.6rem; }
+.xg-lupa { display: flex; align-items: center; gap: 2rem; }
+.xg-bigsq { width: 8rem; height: 8rem; border-radius: 1.2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 3.6rem; background: linear-gradient(180deg, var(--sc1), var(--sc2)); border: .2rem solid var(--sc2); }
+.xg-bigsq b { font-size: 1.3rem; }
+.xg-lens { font-size: 2.6rem; animation: tpokex .9s ease-in-out infinite; }
+.xg-flip { position: relative; width: 6.6rem; height: 9.24rem; perspective: 60rem; }
+.xg-flip > div { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .7s; }
+.xg-flip .f-f { transform: rotateY(180deg); } .xg-flip .tback { width: 100%; } .xg-flip .card.mini { width: 100%; }
+.xg-flip.on .f-b { transform: rotateY(-180deg); } .xg-flip.on .f-f { transform: none; }
+.xg-sqs { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; width: 100%; }
+.xg-sq { --sc: #7c8a96; --sc1: #98a4ae; --sc2: #4a545c; border-radius: .9rem; padding: .4rem .3rem; display: flex; flex-direction: column; align-items: center; text-align: center; background: linear-gradient(160deg, var(--sc1), var(--sc2)); border: 2px solid var(--sc); animation: pop .5s backwards; animation-delay: calc(var(--i) * .1s); transition: transform .3s, box-shadow .3s; }
+.xg-sq span { font-size: 2.1rem; line-height: 1.1; } .xg-sq b { font-size: 1.05rem; } .xg-sq small { font-size: .82rem; line-height: 1.15; color: #f2f0ff; }
+.xg-sq.on { transform: scale(1.08); box-shadow: 0 0 0 .25rem var(--gold), 0 0 1.4rem var(--gold); z-index: 2; }
+.xg-butler { display: flex; align-items: center; gap: 1.6rem; }
+.xg-hat { font-size: 6rem; animation: xbhat 2.4s ease-in-out infinite; }
+.howto-tv.tut .xg-bq { font-size: 1.4rem; max-width: 16rem; opacity: 0; transition: opacity .5s; } .howto-tv.tut .xg-bq.on { opacity: 1; }
+.xg-acc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; }
+.xg-accr { display: flex; align-items: center; gap: 1.4rem; }
+.howto-tv.tut .xg-acc .tenv { width: 11rem; height: 7.5rem; } .howto-tv.tut .xg-acc .tenv-front { font-size: .8rem; }
+.xg-out { display: flex; gap: .8rem; }
+.xg-out .xg-flip { width: 5.2rem; height: 7.28rem; opacity: 0; transform: translateY(6rem) scale(.4); transition: opacity .6s, transform .6s cubic-bezier(.3, 1.4, .5, 1); }
+.xg-out .xg-flip { transform: translateX(-6rem) scale(.4); } .xg-out .xg-flip.out { opacity: 1; transform: none; }
+.xg-win { font-size: 1.8rem; font-weight: 700; background: #3fbf7f; color: #05301b; padding: .3rem 1.2rem; border-radius: 1rem; opacity: 0; transform: scale(.6); transition: all .45s cubic-bezier(.3, 1.6, .5, 1); }
+.xg-win.on { opacity: 1; transform: none; }
+.xg-lose { font-size: 1.2rem; background: #e2463f; color: #fff; padding: .25rem 1rem; border-radius: .8rem; opacity: 0; transition: opacity .4s; } .xg-lose small { font-size: .95rem; opacity: .9; } .xg-lose.on { opacity: 1; }
+.xg-sum { display: flex; gap: 1rem; }
+.xg-st { width: 8.4rem; display: flex; flex-direction: column; align-items: center; gap: .3rem; background: #ffffff10; border-radius: 1rem; padding: .7rem .4rem; position: relative; opacity: 0; transform: scale(.6); transition: all .45s cubic-bezier(.3, 1.6, .5, 1); }
+.xg-st.on { opacity: 1; transform: none; } .xg-st span { font-size: 3rem; } .xg-st b { font-size: 1.2rem; } .xg-st .n { position: absolute; top: .3rem; left: .5rem; color: var(--gold2); }
+.howto-tv.tut.xgbox .tut-head { flex-direction: row; justify-content: space-between; align-items: center; text-align: left; }
+.howto-tv.tut.xgbox .tut-ht { min-width: 0; }
+.howto-tv.tut.xgbox .tut-hb { display: flex; gap: 1rem; flex: none; }
+.howto-tv.tut.xgbox .tut-hb .btn { font-size: 1.35rem; padding: .75rem 1.5rem; }
+.howto-tv.tut.xgbox .tut-say { height: 6rem; }
+.howto-tv.tut.xgbox .tut-say p { font-size: 1.6rem; }
+.howto-tv.tut.xgbox .tut-nav { margin-right: 18rem; }
+
+.howto-tv.tut.xgbox .ht-kick { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 64rem; }
+.howto-tv.tut .xg-flip .card.mini, .howto-tv.tut .xg-flip .tback { width: 100%; height: 100%; }
+.howto-tv.tut .xg-out .xg-flip .card.mini { font-size: .62rem; padding: .3rem; }

@@ -9,7 +9,7 @@ import { renderQuiz } from "./tv-quiz.js";
 import { runTutorial } from "./tv-howto.js";
 import { runExplain } from "./tv-explain.js";
 import { renderParty, partyMusic, PARTY_INFO, stopParty } from "./games/party-tv.js";
-import { say, sayNow, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from "./tv-audio.js";
+import { say, sayNow, sayHint, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from "./tv-audio.js";
 import { isLite, setLite, onLite } from "./tv-lite.js";
 const code = (_a = (location.pathname.match(/\/tv\/([A-Za-z]{4})/) || [])[1]) == null ? void 0 : _a.toUpperCase();
 let S = null;
@@ -461,14 +461,7 @@ function renderIntro() {
   showExplain(storyIntro);
 }
 function showExplain(then) {
-  $("#howto").classList.add("xpbox");
-  runExplain({ box: $("#howto"), then: () => {
-    $("#howto").classList.remove("xpbox");
-    then();
-  }, tutorial: () => {
-    $("#howto").classList.remove("xpbox");
-    showHowto(then);
-  }, isActive: () => S.phase === "intro", SFX, caseTitle: `Caso ${S.games}: ${CASE().title}`, pairs: S.players.some((p) => p.partnerOf), quick: S.length !== "completa" });
+  runExplain({ box: $("#howto"), then, tutorial: () => showHowto(then), isActive: () => S.phase === "intro", SFX, confetti: () => confetti(), caseTitle: `Caso ${S.games}: ${CASE().title}`, pairs: S.players.some((p) => p.partnerOf), quick: S.length !== "completa" });
 }
 function showHowto(then) {
   runTutorial({ box: $("#howto"), then, isActive: () => S.phase === "intro", SFX, confetti: () => confetti(), onDone: () => {
@@ -1003,6 +996,45 @@ function turnEffects(prev) {
       say(k[1]);
     }
   }
+  stepHints(T, PT);
+}
+function stepHints(T, PT) {
+  var _a2, _b2, _c2, _d, _e, _f;
+  if (S.paused || !T) return;
+  const same = (step, extra = () => true) => () => {
+    var _a3;
+    return ((_a3 = S.turn) == null ? void 0 : _a3.id) === T.id && S.turn.step === step && extra();
+  };
+  const o = { busy: () => sceneOn, wait: 2e4 };
+  const late = (key, parts, step) => sayHint(key + "Late", parts, { ...o, still: same(step), delay: 45e3, first: 0, gap: 12e4 });
+  const ch = T.step !== (PT == null ? void 0 : PT.step) || T.id !== (PT == null ? void 0 : PT.id);
+  if (ch && T.step === "start") {
+    const p = P(T.pid), here = p && ((_a2 = S.board[p.pos]) == null ? void 0 : _a2.type) === "room";
+    if ((p == null ? void 0 : p.summoned) && here) sayHint("summoned", N.hint.summoned, { ...o, still: same("start"), first: 2 });
+    else sayHint("roll", N.hint.roll, { ...o, still: same("start"), first: 3, gap: 18e4, delay: 300 });
+    late("roll", [sayName(p), N.hint.roll], "start");
+  }
+  if (ch && T.step === "choose") {
+    sayHint("choose", N.hint.choose, { ...o, still: same("choose"), first: 2, gap: 24e4, delay: 1600 });
+    late("choose", [sayName(P(T.pid)), N.hint.choose], "choose");
+  }
+  if (ch && T.step === "lupa") late("lupa", [sayName(P(T.pid)), N.lupa], "lupa");
+  if (ch && T.step === "suggest" && !T.free) {
+    sayHint("suggest", N.hint.suggest, { ...o, still: same("suggest"), first: 2, gap: 2e5 });
+    late("suggest", [sayName(P(T.pid)), N.hint.suggest], "suggest");
+  }
+  if (T.step === "refute" && T.refute && (((_b2 = PT == null ? void 0 : PT.refute) == null ? void 0 : _b2.id) !== T.refute.id || ((_c2 = PT == null ? void 0 : PT.refute) == null ? void 0 : _c2.who) !== T.refute.who) && !T.refute.done) {
+    const R2 = T.refute, w = P(R2.who);
+    if (w && !((_d = R2.passed) == null ? void 0 : _d.length)) sayHint("refute", [sayName(w), ((_e = w.mates) == null ? void 0 : _e.length) ? N.hint.refuteMates : N.hint.refute], { ...o, still: same("refute", () => {
+      var _a3;
+      return ((_a3 = S.turn.refute) == null ? void 0 : _a3.id) === R2.id && S.turn.refute.who === R2.who;
+    }), first: 3, gap: 15e4, wait: 12e3 });
+  }
+  if (T.step === "ask" && T.ask && ((_f = PT == null ? void 0 : PT.ask) == null ? void 0 : _f.id) !== T.ask.id) {
+    const w = P(T.ask.who);
+    if (w) sayHint("ask", [sayName(w), N.hint.ask], { ...o, still: same("ask"), first: 2, gap: 24e4 });
+  }
+  if (ch && T.step === "end" && !T.mini) sayHint("end", N.hint.end, { ...o, still: same("end"), first: 2, gap: 3e5, delay: 2500 });
 }
 let seenBanners = /* @__PURE__ */ new Set();
 const sq = [];

@@ -273,9 +273,37 @@ export function say(...parts) {
   if (q.length > 2) q.splice(0, q.length - 2);
   list.at = now;
   q.push(list);
+  try {
+    const L = window.__sayLog = window.__sayLog || [];
+    L.push({ t: now, parts: list.slice(), rec: list.map((x) => !!(manifest == null ? void 0 : manifest.has(hashText(x)))) });
+    if (L.length > 300) L.shift();
+  } catch {
+  }
   if (!speaking) next();
 }
 export const isSpeaking = () => speaking;
+export const voiceBusy = () => speaking || q.length > 0;
+const hintSeen = {};
+export function sayHint(key, parts, { still = () => true, busy = () => false, wait = 6e3, first = 2, gap = 24e4, delay = 0 } = {}) {
+  const h = hintSeen[key] = hintSeen[key] || { n: 0, at: 0 };
+  if (h.n >= first && Date.now() - h.at < gap) return false;
+  const t0 = Date.now();
+  const tryIt = () => {
+    if (!still()) return;
+    if (voiceBusy() || pausedNow || busy()) {
+      if (Date.now() - t0 < wait) setTimeout(tryIt, 400);
+      return;
+    }
+    h.n++;
+    h.at = Date.now();
+    say(...[parts].flat());
+  };
+  setTimeout(tryIt, delay);
+  return true;
+}
+export function resetHints() {
+  for (const k in hintSeen) delete hintSeen[k];
+}
 let actx = null, analyser = null, levelBuf = null;
 function audioGraph() {
   try {

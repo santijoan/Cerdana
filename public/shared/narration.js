@@ -18,16 +18,26 @@ export const N = {
   // El narrador del Misteri és el majordom de la casa: formal, misteriós i una mica divertit
   welcome: 'Buenas noches, señoras y señores. Bienvenidos a Misterio en Úbeda. Escaneen el código con el móvil y díganme quiénes son.',
   // Explicació curta (public/tv-explain.js): surt sempre abans de cada partida, mentre la gent es prepara
+  // una partida d'exemple simulada, escena a escena (cada escena = una llista de frases)
   explain: [
-    'Señoras y señores, soy el mayordomo de esta casa. Permítanme explicarles el juego en un minuto.',
-    'En este sobre he guardado tres cartas: quién lo hizo, dónde, y con qué. Ustedes tienen que descubrirlas.',
-    'Las demás cartas se reparten. Las que tienen en el móvil no están en el sobre.',
-    'En su turno, tiren el dado y entren en una habitación. No hace falta sacar el número exacto.',
-    'Dentro, hagan una sospecha. Si alguien tiene una de esas cartas, se la enseñará en secreto.',
-    'Por el pasillo hay casillas especiales: la lupa, el interrogatorio, el teléfono… y mis pistas.',
-    'En esas casillas y en los juegos para todos se ganan pistas. Con una pista, miran en secreto una carta de otro jugador.',
-    'Y cada pocos turnos, yo mismo les daré una pista a todos.',
-    'Cuando lo tengan claro, acusen. Si aciertan, ganan. Si fallan… quedan eliminados.',
+    ['Señoras y señores, veamos una partida de ejemplo. Juegan Celia, Carlos y la abuela, cada uno con su móvil.'],
+    ['Primero, guardo en el sobre secreto un sospechoso, un sitio y un objeto. Esa es la solución que deben descubrir.'],
+    ['Las demás cartas se reparten entre los jugadores. Cada uno ve las suyas en el móvil.'],
+    ['Las cartas que tiene usted no están en el sobre. Por eso, su libreta de detective las tacha solas.'],
+    ['Le toca a Celia. Tira el dado desde el móvil… y saca un cinco.'],
+    ['La cocina está a dos casillas. No hace falta el número exacto: Celia entra en la cocina.'],
+    ['Dentro de una habitación, se hace una sospecha: quién lo hizo y con qué. El sitio es la habitación donde está.',
+      'Celia dice: creo que fue Carlos, en la cocina, con el mando de la tele.'],
+    ['Carlos tiene el mando. Se lo enseña en secreto: solo lo ve Celia. Los demás no saben qué carta es.'],
+    ['Celia lo tacha en su libreta. Ya sabe que no fue con el mando.'],
+    ['Ahora Carlos cae en la lupa. Con la lupa, mira en secreto una carta de quien quiera: elige a la abuela.'],
+    ['Cada casilla especial hace algo distinto: el interrogatorio, el teléfono, mis pistas, el olfato de Coco, las trampas, y los juegos para todos, que dan pistas.'],
+    ['Y cada pocos turnos, yo mismo les doy una pista a todos: una carta que no está en el sobre. Se tacha sola en todas las libretas.'],
+    ['Otro turno. Celia va al salón y sospecha de Pau, en el salón, con el hueso de Coco.',
+      'Nadie tiene ninguna de esas cartas. ¡Muy sospechoso! Seguramente están en el sobre.'],
+    ['Celia acusa desde el móvil. Abrimos el sobre… ¡Correcto! Celia gana la partida.',
+      'Pero cuidado: quien falla la acusación queda eliminado. Eso sí, sigue enseñando sus cartas.'],
+    ['Resumen: tiren el dado, sospechen en las habitaciones, tachen en la libreta, y acusen cuando estén seguros. ¡Suerte, detectives!'],
   ],
   // Tutorial de la tele (public/tv-howto.js): una partida de ejemplo, escena a escena (cada escena = una lista de frases)
   tutorial: [
@@ -61,6 +71,17 @@ export const N = {
     ['Resumen: tiren el dado, sospechen, tachen en la libreta y acusen cuando estén seguros.',
       'Ya saben jugar, detectives. Que empiece la investigación.'],
   ],
+  // ajudes durant la partida (tv.js stepHints): què toca fer ara
+  hint: {
+    roll: 'Tire el dado desde el móvil.',
+    summoned: 'Puede hacer una sospecha aquí mismo, sin tirar el dado.',
+    choose: 'Elija a dónde ir. En las habitaciones se puede hacer una sospecha.',
+    suggest: 'Haga su sospecha desde el móvil: quién lo hizo, y con qué.',
+    refute: 'Si tiene alguna de estas cartas, enséñesela en secreto desde el móvil.',
+    refuteMates: 'Si tienen alguna de estas cartas, enséñensela en secreto desde el móvil.',
+    ask: 'Elija qué carta enseña. Solo la verá quien pregunta.',
+    end: 'Puede usar una pista, acusar, o terminar el turno.',
+  },
   caseEnd: '¿Quién lo ha hecho? ¿Dónde? ¿Y con qué? Ustedes son los detectives.',
   start: 'Señoras y señores, que empiece la investigación.',
   turn: (char) => `Le toca a ${CARD[char].art}.`,
@@ -166,7 +187,7 @@ N.howto = N.tutorial.flat();
 
 // Frases que es graven amb to fosc / de misteri
 export function darkTexts() {
-  return new Set([N.caseEnd, N.sug, N.think, N.none, N.accuse, N.fail, N.culprit, N.nowin, N.spy, N.passage, N.trap, N.butler, N.howto[1], N.explain[1], ...CASES.map((c) => c.speech)].map(norm));
+  return new Set([N.caseEnd, N.sug, N.think, N.none, N.accuse, N.fail, N.culprit, N.nowin, N.spy, N.passage, N.trap, N.butler, N.howto[1], N.explain[1][0], N.explain[12][1], ...CASES.map((c) => c.speech)].map(norm));
 }
 // Frases que es graven amb to entusiasta (presentador del bingo de videoclips)
 export function hypeTexts() {
@@ -174,7 +195,7 @@ export function hypeTexts() {
 }
 // Totes les frases que es poden dir (per gravar-les)
 export function allTexts() {
-  const t = [N.welcome, ...N.howto, ...N.explain, N.caseEnd, N.start, N.sug, N.think, N.shown, N.none, ...Object.values(N.mini), N.miniWin, N.miniNone, N.answerWas,
+  const t = [N.welcome, ...N.howto, ...N.explain.flat(), ...Object.values(N.hint), N.caseEnd, N.start, N.sug, N.think, N.shown, N.none, ...Object.values(N.mini), N.miniWin, N.miniNone, N.answerWas,
     N.miniWinMates, N.miniVoteWin, N.suerte, N.coco, N.lupa, N.ask, N.phone, N.trap, N.free, N.key, N.butler, N.notSus, N.notRoom, N.notItem, N.also, ...Object.values(N.bingo).flat(), ...Array.from({ length: 90 }, (_, i) => N.num(i + 1)), N.quizIntro, N.quizWin, ...VIDEOS.flatMap((v) => [0, 1, 2, 3, 4, 5].map((k) => vTeaser(v, k))), ...N.bingo.openers, ...N.bingo.party, N.spy, N.passage, N.accuse, N.fail, N.nowin, N.culprit, N.again];
   for (const s of SUSPECTS) t.push(N.turn(s.id), N.win(s.id), N.name(s.id));
   for (const a of PLAYABLE) for (const b of PLAYABLE) if (a !== b) t.push(N.group([a, b]), N.turnGroup([a, b]), N.winGroup([a, b]));

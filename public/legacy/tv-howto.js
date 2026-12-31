@@ -403,7 +403,13 @@ const SCENES = [
 export function runTutorial({ box, then, isActive = () => true, SFX = {}, confetti = () => {
 }, onDone = () => {
 } }) {
-  let idx = 0, timers = [], alive = true, lineTok = 0, endAt = 0;
+  return runScenes({ box, then, isActive, SFX, confetti, onDone, scenes: SCENES, lines: N.tutorial, kick: (n, L) => `📖 Cómo se juega · Paso ${n + 1} de ${L}` });
+}
+export function runScenes({ box, then, isActive = () => true, SFX = {}, confetti = () => {
+}, onDone = () => {
+}, scenes: SCENES2, lines: LINES, kick = (n, L) => `Paso ${n + 1} de ${L}`, skipLabel = "Saltar las instrucciones ⏭️", extra = null, note = "", endWait = 6e3, cls = "", onClose = () => {
+}, btnsTop = false }) {
+  let idx = 0, timers = [], alive = true, lineTok = 0, endAt = 0, cdTimer = null;
   const clear = () => {
     timers.forEach(clearTimeout);
     timers = [];
@@ -423,11 +429,13 @@ export function runTutorial({ box, then, isActive = () => true, SFX = {}, confet
   };
   box.classList.remove("hidden");
   box.classList.add("tut");
-  box.innerHTML = `<div class="tut-head"><div class="ht-kick" id="tutKick"></div><h1 class="title-font gold" id="tutTitle"></h1></div>
+  if (cls) box.classList.add(...cls.split(" "));
+  const side = `${extra ? `<button class="btn ghost" id="tutExtra">${extra.label}</button>` : ""}<button class="btn ${btnsTop ? "" : "ghost"}" id="htSkip">${skipLabel}</button>`;
+  box.innerHTML = `<div class="tut-head"><div class="tut-ht"><div class="ht-kick" id="tutKick"></div><h1 class="title-font gold" id="tutTitle"></h1></div>${btnsTop ? `<div class="tut-hb">${side}</div>` : ""}</div>
     <div class="tut-stage" id="tutStage"></div>
     <div class="tut-foot">
-      <div class="tut-say"><div class="tut-mic">🎙️</div><p id="tutText"></p></div>
-      <div class="tut-nav"><button class="btn ghost" id="tutPrev">◀ Anterior</button><div class="ht-dots" id="tutDots"></div><button class="btn" id="tutNext">Siguiente ▶</button><button class="btn ghost" id="htSkip">Saltar las instrucciones ⏭️</button></div>
+      <div class="tut-say"><div class="tut-mic">🎩</div><p id="tutText"></p>${note ? `<div class="tut-note">${note}</div>` : ""}</div>
+      <div class="tut-nav"><button class="btn ghost" id="tutPrev">◀ Anterior</button><div class="ht-dots" id="tutDots"></div><button class="btn" id="tutNext">Siguiente ▶</button>${btnsTop ? "" : side}</div>
     </div><div class="tut-fx" id="tutFx"></div>`;
   const $ = (s) => box.querySelector(s);
   const stage = $("#tutStage"), fx = $("#tutFx");
@@ -438,6 +446,9 @@ export function runTutorial({ box, then, isActive = () => true, SFX = {}, confet
   let pointer = null;
   const F = {
     at,
+    rel,
+    stage,
+    box,
     $: (s) => stage.querySelector(s) || document.createElement("div"),
     $$: (s) => [...stage.querySelectorAll(s)],
     sfx: (n) => {
@@ -475,13 +486,13 @@ export function runTutorial({ box, then, isActive = () => true, SFX = {}, confet
       an.finished.then(() => d.remove()).catch(() => d.remove());
       return an;
     },
-    point(el, label = "", side = "") {
+    point(el, label = "", side2 = "") {
       F.unpoint();
       if (!el || !el.isConnected) return;
       const r = rel(el);
       pointer = document.createElement("div");
       pointer.className = "tpoint";
-      if (side === "right") {
+      if (side2 === "right") {
         pointer.classList.add("side");
         pointer.innerHTML = `<span class="h">👈</span>${label ? `<span class="t">${esc(label)}</span>` : ""}`;
         Object.assign(pointer.style, { left: r.x + r.w + 8 + "px", top: r.y + r.h / 2 + "px" });
@@ -513,26 +524,39 @@ export function runTutorial({ box, then, isActive = () => true, SFX = {}, confet
       if (!instant) pw.classList.add("hop");
     }
   };
-  const finish = () => {
+  const close = (fn) => {
     if (!alive) return;
     alive = false;
     clear();
     F.unpoint();
     stopVoice();
+    clearInterval(cdTimer);
+    clearInterval(watch);
     document.removeEventListener("keydown", onKey);
     box.classList.add("hidden");
     box.classList.remove("tut");
+    if (cls) box.classList.remove(...cls.split(" "));
     box.innerHTML = "";
+    fn();
+  };
+  const finish = () => close(() => {
     onDone();
     then();
-  };
+  });
+  const watch = setInterval(() => {
+    if (alive && !isActive()) close(onClose);
+  }, 1e3);
   const onKey = (e) => {
     if (e.key === "ArrowRight") go(idx + 1);
     else if (e.key === "ArrowLeft") go(idx - 1);
     else if (e.key === "Escape") finish();
   };
   document.addEventListener("keydown", onKey);
-  $("#htSkip").onclick = finish;
+  $("#htSkip").onclick = () => {
+    F.sfx("ding");
+    finish();
+  };
+  if (extra) $("#tutExtra").onclick = () => close(extra.fn);
   $("#tutPrev").onclick = () => go(idx - 1);
   $("#tutNext").onclick = () => go(idx + 1);
   const est = (t) => 1100 + t.length * 60;
@@ -569,30 +593,59 @@ export function runTutorial({ box, then, isActive = () => true, SFX = {}, confet
     next();
   }
   function go(n) {
-    var _a;
+    var _a, _b;
     if (!alive) return;
     if (!isActive()) return finish();
     if (n < 0) n = 0;
-    if (n >= SCENES.length) return finish();
+    if (n >= SCENES2.length) return finish();
     clear();
     F.unpoint();
     stopVoice();
     fx.innerHTML = "";
+    clearInterval(cdTimer);
+    $("#htSkip").classList.remove("pulse");
     idx = n;
-    const sc = SCENES[n];
-    $("#tutKick").textContent = `📖 Cómo se juega · Paso ${n + 1} de ${SCENES.length}`;
+    const sc = SCENES2[n];
+    $("#tutKick").textContent = kick(n, SCENES2.length);
     $("#tutTitle").textContent = `${sc.emoji} ${sc.title}`;
-    $("#tutDots").innerHTML = SCENES.map((_, k) => `<span class="${k === n ? "on" : k < n ? "past" : ""}"></span>`).join("");
+    $("#tutDots").innerHTML = SCENES2.map((_, k) => `<span class="${k === n ? "on" : k < n ? "past" : ""}"></span>`).join("");
     $("#tutPrev").disabled = n === 0;
-    $("#tutNext").textContent = n === SCENES.length - 1 ? "¡A jugar! ▶" : "Siguiente ▶";
+    $("#tutNext").textContent = n === SCENES2.length - 1 ? "¡A jugar! ▶" : "Siguiente ▶";
     stage.className = "tut-stage sc" + (n + 1);
     stage.innerHTML = sc.render();
     (_a = stage.querySelector("[data-go]")) == null ? void 0 : _a.addEventListener("click", finish);
     F.sfx("blip");
-    const lines = N.tutorial[n] || [];
+    const lines = LINES[n] || [];
+    try {
+      (_b = sc.setup) == null ? void 0 : _b.call(sc, F);
+    } catch (e) {
+      console.warn("tutorial", e);
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => {
+      var _a2;
       if (!alive || idx !== n) return;
-      speakLines(lines, sc.cues || [], () => at(Math.max(n === SCENES.length - 1 ? 6e3 : 1800, endAt - Date.now() + 1500), () => go(n + 1)));
+      try {
+        (_a2 = sc.place) == null ? void 0 : _a2.call(sc, F);
+      } catch (e) {
+        console.warn("tutorial", e);
+      }
+      speakLines(lines, sc.cues || [], () => {
+        const last = n === SCENES2.length - 1;
+        if (!last) return at(Math.max(1800, endAt - Date.now() + 1500), () => go(n + 1));
+        const end = Date.now() + Math.max(endWait, endAt - Date.now() + 1500);
+        $("#htSkip").classList.add("pulse");
+        const lab = $("#tutNext");
+        const upd = () => {
+          const l = Math.ceil((end - Date.now()) / 1e3);
+          lab.textContent = `¡A jugar! (${Math.max(0, l)}) ▶`;
+          if (l <= 0) finish();
+        };
+        upd();
+        cdTimer = setInterval(() => {
+          if (alive && idx === n) upd();
+          else clearInterval(cdTimer);
+        }, 500);
+      });
     }));
   }
   stopVoice();

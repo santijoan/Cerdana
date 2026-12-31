@@ -416,3 +416,90 @@ html.lite .cq-own path.flash { animation-iteration-count: 1; }
 .ct-roles .ct-uc.s b { display: block; font-size: 1.6rem; }
 .ct-roles .ct-uc.s small { display: block; font-size: 1.1rem; opacity: .85; }
 html.lite .ct-say { animation: none; }
+
+/* ===== Tutorial: ronda d'exemple sobre el mapa de veritat + mòbil de mentida ===== */
+.ct2 { gap: .55rem; }
+.ct2 .ct-head h1 { font-size: 2.6rem; }
+.ct2-body { flex: 1; min-height: 0; display: flex; gap: 1.2rem; }
+.ct2-map { --zx: 50%; --zy: 50%; position: relative; flex: 1; min-width: 0; border-radius: 1.2rem; overflow: hidden; border: 4px solid #c8a24a; background: #2f6f86; }
+.ct2-sc { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; }
+.ct2-pins { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; pointer-events: none; z-index: 3; }
+.ct2-pin { position: absolute; margin: -72px 0 0 -36px; font-size: 64px; line-height: 1; filter: drop-shadow(0 .3rem .4rem #0009); animation: ctDrop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ct2-cap { position: absolute; left: 50%; bottom: .8rem; transform: translate(-50%, 1rem); opacity: 0; transition: all .45s cubic-bezier(.3, 1.6, .5, 1); background: linear-gradient(180deg, #fff3c4, #f5d78a); color: #3b2410; font-size: 1.55rem; font-weight: 600; padding: .45rem 1.4rem; border-radius: 1rem; white-space: nowrap; box-shadow: 0 .4rem 1.2rem #0008; z-index: 6; max-width: 96%; overflow: hidden; text-overflow: ellipsis; }
+.ct2-cap.on { opacity: 1; transform: translate(-50%, 0); }
+.ct2-ov { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 4; background: #1a0f05aa; }
+.ct2-ov.on { display: flex; }
+.ct2-bat { z-index: 5; }
+.ct2-tri { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem 3rem; }
+.ct2-clash { display: flex; align-items: center; gap: 1.2rem; font-size: 4.2rem; padding: .6rem 1.6rem; border-radius: 1.4rem; background: #fffbe9; color: #3b2410; box-shadow: 0 .5rem 1.4rem #0007; opacity: .25; transform: scale(.85); transition: all .4s; }
+.ct2-clash i { font-style: normal; font-size: 2.6rem; }
+.ct2-clash.on { opacity: 1; transform: none; }
+.ct2-clash.on .w { animation: ct2hitw 1s ease-in-out .1s both; }
+.ct2-clash.on .l { animation: ct2hitl 1s ease-in-out .1s both; }
+@keyframes ct2hitw { 40% { transform: translateX(1.4rem) scale(1.15); } 100% { transform: scale(1.1); } }
+@keyframes ct2hitl { 40% { transform: translateX(-.6rem); } 70% { transform: translateX(.4rem) rotate(20deg); opacity: .8; } 100% { transform: rotate(90deg) scale(.7); opacity: .3; filter: grayscale(1); } }
+.ct2-win { background: #fffbe9; color: #3b2410; border-radius: 1.4rem; padding: 1.2rem 2rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .8rem; box-shadow: 0 .6rem 1.6rem #0008; max-width: 80%; opacity: 0; transform: scale(.8); transition: all .5s; }
+.ct2-win.on { opacity: 1; transform: none; }
+.ct2-win p { margin: 0; font-size: 1.5rem; }
+.ct2-allies { display: flex; gap: 1rem; font-size: 4rem; }
+.ct2-win > b { font-size: 2rem; color: #b8312f; }
+.ct2-win > div > small { display: block; font-size: 1.1rem; }
+.ct2-glory { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+.ct2-glory span { background: #3b2410; color: #ffe08a; border-radius: .8rem; padding: .4rem .9rem; font-size: 1.35rem; }
+.ct2-roles { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; text-align: left; }
+.ct2-roles > div { display: grid; grid-template-columns: auto 1fr; gap: 0 .7rem; align-items: center; background: #f3e6c4; border-radius: 1rem; padding: .6rem .9rem; animation: ctDrop .5s ease-out calc(var(--i) * .4s) both; }
+.ct2-roles span { grid-row: span 2; font-size: 2.6rem; } .ct2-roles b { font-size: 1.3rem; } .ct2-roles small { font-size: 1rem; }
+.ct2-say { display: flex; align-items: center; gap: 1rem; background: #1a120acc; border: 2px solid #c8a24a66; border-radius: 1.2rem; padding: .5rem 1.2rem; height: 5.4rem; }
+.ct2-say span { font-size: 2.4rem; flex: none; }
+.ct2-say p { margin: 0; font-size: 1.5rem; line-height: 1.3; }
+.ct2-say p.in { animation: fadein .5s; }
+.ct2-nav { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+.ct2-nav .btn { width: auto; font-size: 1.2rem; padding: .55rem 1.3rem; }
+.ct2-nav .ht-dots { margin: 0; }
+.ct2-nav .ht-dots span.past { background: #f5c45177; }
+.ct2 .ct-foot { font-size: .95rem; }
+/* mòbil de mentida */
+.ct2-ph { flex: 0 0 21rem; display: flex; align-items: center; }
+.ct2-ph.in .ctp { animation: fadein .4s; }
+.ctp { width: 100%; height: 96%; border-radius: 2rem; background: #15182f; color: #fff; border: .4rem solid #33384f; box-shadow: 0 1rem 2.4rem #000a; overflow: hidden; display: flex; flex-direction: column; }
+.ctp-h { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; background: #1c7ed6; background: linear-gradient(135deg, #1c7ed6, #0b3d7a); }
+.ctp-h > span { font-size: 2rem; } .ctp-h b { display: block; font-size: 1.15rem; } .ctp-h small { font-size: .85rem; opacity: .85; }
+.ctp-h > div { flex: 1; }
+.ctp-cd { font-size: 1.1rem; background: #0006; border-radius: .6rem; padding: .15rem .5rem; }
+.ctp-tabs { display: flex; background: #0b0d1f; }
+.ctp-tabs span { flex: 1; text-align: center; font-size: .78rem; padding: .35rem .1rem; opacity: .55; border-bottom: .25rem solid transparent; transition: all .3s; }
+.ctp-tabs span i { display: block; font-style: normal; font-size: 1.4rem; }
+.ctp-tabs span.on { opacity: 1; border-color: #f5c451; background: #f5c4511f; }
+.ctp-b { flex: 1; padding: .7rem; display: flex; flex-direction: column; gap: .5rem; justify-content: center; text-align: center; }
+.ctp-big { font-size: 4.4rem; }
+.ctp-b > b { font-size: 1.5rem; } .ctp-b > small { font-size: 1rem; opacity: .8; }
+.ctp-res { display: flex; justify-content: center; gap: .5rem; } .ctp-res span { background: #ffffff14; border-radius: .6rem; padding: .25rem .5rem; font-weight: 700; font-size: 1.05rem; }
+.ctp-hint { font-size: 1.05rem; opacity: .9; line-height: 1.35; }
+.ctp-l { display: flex; flex-direction: column; gap: .4rem; }
+.ctp-it { position: relative; text-align: left; background: #ffffff12; border: 2px solid #ffffff22; border-radius: .8rem; padding: .5rem .7rem; font-size: 1.05rem; font-weight: 600; transition: all .3s; }
+.ctp-it small { display: block; font-size: .8rem; opacity: .75; font-weight: 400; }
+.ctp-it.off { opacity: .4; }
+.ctp-it.sel { background: #1c7ed6; border-color: #a5d8ff; }
+.ctp-it.atk { background: #c92a2a55; border-color: #ff8787; }
+.ctp-it.atk.sel { background: #c92a2a; }
+.ctp-it.press { animation: ct2press .5s; }
+@keyframes ct2press { 40% { transform: scale(.93); box-shadow: 0 0 0 .35rem #fff8; } }
+.ctp-n { position: absolute; right: .7rem; top: 50%; transform: translateY(-50%); color: #ffe08a; font-size: 1.3rem; }
+.ctp-pred { font-size: 1.05rem; background: #2f9e4433; border: 2px solid #2f9e44; border-radius: .8rem; padding: .4rem; opacity: 0; transition: opacity .4s; } .ctp-pred.on { opacity: 1; }
+.ctp-mates { display: flex; justify-content: center; gap: .8rem; font-size: 1.5rem; } .ctp-mates span { transition: transform .3s; } .ctp-mates span.on { transform: scale(1.2); }
+.ctp-ready { background: #2f9e44; border-radius: 1rem; padding: .8rem; font-size: 1.5rem; font-weight: 700; box-shadow: 0 0 0 .2rem #b2f2bb55; }
+.ctp-ready.press { animation: ct2press .5s, pulse 1.2s .5s infinite; }
+.ctp-warn { background: #7048e855; border: 2px solid #9775fa; border-radius: .8rem; padding: .6rem; font-size: 1.15rem; }
+.ct2-say p { flex: 1; }
+.ct2-nav { flex: none; border-left: 2px solid #c8a24a44; padding-left: 1rem; gap: .7rem; }
+.ct2-nav .ht-dots span { width: .7rem; height: .7rem; }
+.ct2 .ct-foot { grid-template-columns: 1fr auto; align-items: end; gap: 1.2rem; }
+.ct2 .ct-cfgs { grid-template-columns: auto auto; justify-content: start; gap: .35rem 1.6rem; }
+.ct2 .ct-cfgs > div { flex-wrap: nowrap; }
+.ct2 .ct-cfgs small { flex-basis: auto; font-size: .85rem; min-width: 4.6rem; }
+.ct2 .cq-cfg { font-size: .9rem; padding: .25rem .6rem; white-space: nowrap; }
+.ct2 .ct-teams { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 34rem; }
+.ct2 .ct-teams > small { display: none; }
+.ct2 .ct-team { padding: .2rem .5rem; } .ct2 .ct-team > span { font-size: 1.2rem; } .ct2 .ct-team b { font-size: .9rem; } .ct2 .ct-team small { font-size: .75rem; }
+.ct2-clash { flex-wrap: wrap; justify-content: center; }
+.ct2-clash small { flex-basis: 100%; text-align: center; font-size: 1.2rem; font-weight: 700; margin-top: -.3rem; }

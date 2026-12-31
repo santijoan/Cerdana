@@ -8,7 +8,7 @@ import { renderQuiz } from './tv-quiz.js';
 import { runTutorial } from './tv-howto.js';
 import { runExplain } from './tv-explain.js';
 import { renderParty, partyMusic, PARTY_INFO, stopParty } from './games/party-tv.js';
-import { say, sayNow, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from './tv-audio.js';
+import { say, sayNow, sayHint, stopVoice, playLoop, playOnce, unlockAudio, setMusic, setVoice, audioPrefs, setPaused } from './tv-audio.js';
 import { isLite, setLite, onLite } from './tv-lite.js';
 
 const code = (location.pathname.match(/\/tv\/([A-Za-z]{4})/) || [])[1]?.toUpperCase();
@@ -266,8 +266,7 @@ function renderIntro() {
 }
 // Abans de cada partida: explicació curta animada (tv-explain.js); des d'allà es pot obrir el tutorial llarg
 function showExplain(then) {
-  $('#howto').classList.add('xpbox');
-  runExplain({ box: $('#howto'), then: () => { $('#howto').classList.remove('xpbox'); then(); }, tutorial: () => { $('#howto').classList.remove('xpbox'); showHowto(then); }, isActive: () => S.phase === 'intro', SFX, caseTitle: `Caso ${S.games}: ${CASE().title}`, pairs: S.players.some((p) => p.partnerOf), quick: S.length !== 'completa' });
+  runExplain({ box: $('#howto'), then, tutorial: () => showHowto(then), isActive: () => S.phase === 'intro', SFX, confetti: () => confetti(), caseTitle: `Caso ${S.games}: ${CASE().title}`, pairs: S.players.some((p) => p.partnerOf), quick: S.length !== 'completa' });
 }
 // Tutorial llarg: partida d'exemple simulada (tv-howto.js)
 function showHowto(then) {
@@ -670,6 +669,36 @@ function turnEffects(prev) {
     if (!k && T.step === 'pickRoom' && T.space === 'atajo') k = ['atajo', N.key];
     if (k) { queueScene({ kind: 'square', type: k[0], pid: T.pid, id: 'sq' + T.id + T.step, ts: Date.now() + clockOffset }); say(k[1]); }
   }
+  stepHints(T, PT);
+}
+// El majordom recorda què toca fer ara (tirar, triar, sospitar, ensenyar una carta, acabar). Poca prioritat:
+// no trepitja cap altra frase ni cap escena, no es diu si la situació ja ha canviat, i cada frase es diu
+// les primeres vegades i després molt de tant en tant (sayHint).
+function stepHints(T, PT) {
+  if (S.paused || !T) return;
+  const same = (step, extra = () => true) => () => S.turn?.id === T.id && S.turn.step === step && extra();
+  const o = { busy: () => sceneOn, wait: 20000 };
+  // si algú es queda encallat en un pas (45 s sense fer res), se li torna a recordar (com a molt cada 2 min)
+  const late = (key, parts, step) => sayHint(key + 'Late', parts, { ...o, still: same(step), delay: 45000, first: 0, gap: 120000 });
+  const ch = T.step !== PT?.step || T.id !== PT?.id;
+  if (ch && T.step === 'start') {
+    const p = P(T.pid), here = p && S.board[p.pos]?.type === 'room';
+    if (p?.summoned && here) sayHint('summoned', N.hint.summoned, { ...o, still: same('start'), first: 2 });
+    else sayHint('roll', N.hint.roll, { ...o, still: same('start'), first: 3, gap: 180000, delay: 300 });
+    late('roll', [sayName(p), N.hint.roll], 'start');
+  }
+  if (ch && T.step === 'choose') { sayHint('choose', N.hint.choose, { ...o, still: same('choose'), first: 2, gap: 240000, delay: 1600 }); late('choose', [sayName(P(T.pid)), N.hint.choose], 'choose'); }
+  if (ch && T.step === 'lupa') late('lupa', [sayName(P(T.pid)), N.lupa], 'lupa');
+  if (ch && T.step === 'suggest' && !T.free) { sayHint('suggest', N.hint.suggest, { ...o, still: same('suggest'), first: 2, gap: 200000 }); late('suggest', [sayName(P(T.pid)), N.hint.suggest], 'suggest'); }
+  if (T.step === 'refute' && T.refute && (PT?.refute?.id !== T.refute.id || PT?.refute?.who !== T.refute.who) && !T.refute.done) {
+    const R = T.refute, w = P(R.who);
+    if (w && !R.passed?.length) sayHint('refute', [sayName(w), w.mates?.length ? N.hint.refuteMates : N.hint.refute], { ...o, still: same('refute', () => S.turn.refute?.id === R.id && S.turn.refute.who === R.who), first: 3, gap: 150000, wait: 12000 });
+  }
+  if (T.step === 'ask' && T.ask && PT?.ask?.id !== T.ask.id) {
+    const w = P(T.ask.who);
+    if (w) sayHint('ask', [sayName(w), N.hint.ask], { ...o, still: same('ask'), first: 2, gap: 240000 });
+  }
+  if (ch && T.step === 'end' && !T.mini) sayHint('end', N.hint.end, { ...o, still: same('end'), first: 2, gap: 300000, delay: 2500 });
 }
 
 // ================= ESCENES ANIMADES =================

@@ -1,7 +1,7 @@
 // Reinos de Olivaria (tele): mapa d'Olivaria amb aldees i exèrcits, panells dels reinos i de la Horda,
 // tutorial animat, cartes d'esdeveniment, marxes, cinemàtiques de batalla i resum de cada ronda.
 // Res es torna a pintar sencer al rellotge de 500 ms: només els comptadors.
-import { FACTIONS, NEUTRAL, R, REGIONS, U, UNITS, EVENTS, CFG, ROLES, TERR, BUILD, SAY_TUT, SAY_MODE, SAY_ROLES, SAY_FIXED, SAY_CONQ, SAY_DEF, SAY_ROUND, regionSay, sum5, T as TM } from './conquista-data.js';
+import { FACTIONS, NEUTRAL, R, REGIONS, U, UNITS, EVENTS, CFG, ROLES, TERR, BUILD, SAY_TUT, SAY_MODE, SAY_ROLES, SAY_FIXED, SAY_PLAN, SAY_CONQ, SAY_DEF, SAY_ROUND, regionSay, sum5, T as TM } from './conquista-data.js';
 import { mountMap, updateMap, marchArrows, clearFx, floaters, flash, villageSVG, baseImg, sideColor, sideFac } from './conquista-map.js';
 import { playBattle } from './conquista-battle.js';
 import { SFX } from './conquista-sfx.js';
@@ -72,7 +72,14 @@ export function render(s, prev, root, ctx, { tick: isTick } = {}) {
   if (G.stage === 'battle') runBattles(s, root, ctx);
   if (G.stage === 'plan') {
     const left = secs(G.endsAt, ctx);
-    if (left !== lastCd) { lastCd = left; if (left === 10) { sayOnce(ctx, 'ten' + G.round, SAY_FIXED.ten); SFX.drums(2); } if (left <= 5 && left > 0) SFX.tick(); }
+    if (left !== lastCd) {
+      lastCd = left;
+      // recordatori als 15 s (si encara hi ha algun reino sense «listos»), tambors als 10
+      const allRdy = G.teams.every((t) => !t.pids.length || G.auto?.[t.id] || t.pids.every((pid) => (G.ready?.[t.id] || []).includes(pid) || ctx.P(pid)?.connected === false));
+      if (left === 15 && !allRdy && ctx.now() - G.stageAt > 8000) sayOnce(ctx, 'fif' + G.round, SAY_FIXED.fifteen);
+      if (left === 10) SFX.drums(2);
+      if (left <= 5 && left > 0) SFX.tick();
+    }
   }
   if (G.stage === 'intro') { const cd = root.querySelector('#cqIntroCd'); if (cd) cd.textContent = secs(G.introEndsAt, ctx) + ' s'; }
 }
@@ -176,7 +183,9 @@ function onStage(s, root, ctx) {
     banner(ban, '📱 ¡A planear!', 'Construid, reclutad y mandad a vuestros ejércitos desde el móvil', 'small');
     later(3500, () => { ban.className = 'cq-banner'; });
     if (fresh) {
-      const parts = [SAY_FIXED.plan];
+      // les dues primeres rondes, explicat sencer («Tienen dos minutos para planear: construyan…»); després, curt
+      const secsPlan = Math.round(((G.endsAt || 0) - (G.stageAt || 0)) / 1000), near = [60, 75, 100, 120].reduce((a, b) => (Math.abs(b - secsPlan) < Math.abs(a - secsPlan) ? b : a));
+      const parts = [G.round <= 2 && SAY_PLAN[near] ? SAY_PLAN[near] : SAY_FIXED.plan];
       if (G.rumor) parts.push(SAY_FIXED.rumor, regionSay(G.rumor));
       ctx.say(...parts);
       if (G.waveWarn) later(4000, () => { SFX.drums(8); ctx.say(SAY_FIXED.drums); });
@@ -259,19 +268,84 @@ function summary(s, root, ctx, fresh) {
   if (res.hordeDown || (G.cfg.mode === 'alianza' && G.own.ceniza !== 'ai')) { ctx.say(SAY_FIXED.fallen); SFX.cheer(); return; }
   if (!(res.battles || []).length) ctx.say(SAY_FIXED.calm);
   else if (!res.show?.length && conq[0]) { const f = sideFac(s, conq[0].to); if (SAY_CONQ[f]) ctx.say(SAY_CONQ[f], regionSay(conq[0].r)); }
+  else if (G.round <= 3) sayOnce(ctx, 'sum' + G.round, SAY_FIXED.sum);
 }
 
-// ---------- tutorial ----------
+// ---------- tutorial: una RONDA D'EXEMPLE simulada sobre el mapa de veritat ----------
+// Al costat, un mòbil de mentida amb les pestanyes (Construir / Reclutar / Mover / Plan) i el botó ✅ ¡Listos!.
+// Cada pas: animació al mapa + rètol + el majordom ho llegeix (SAY_TUT, gravat); passa sol quan acaba la veu.
+const EXF = { t0: 'loma', t1: 'plata', t2: 'pena' };
+const EX0 = () => {
+  const own = {}, army = {}, bld = {};
+  for (const r of REGIONS) { own[r.id] = 'n'; army[r.id] = [2, 0, 0, 0, 0]; bld[r.id] = {}; }
+  Object.assign(own, { loma: 't0', olivar: 't0', campina: 't0', plata: 't1', robledal: 't1', lago: 't1', pena: 't2', canteras: 't2', minas: 't2', ceniza: 'ai', paso: 'ai', pantano: 'ai', cuevas: 'ai', ruinas: 'ai', yermo: 'ai' });
+  Object.assign(army, { loma: [5, 2, 0, 1, 1], olivar: [2, 0, 0, 0, 0], campina: [1, 1, 0, 0, 0], plata: [4, 3, 0, 0, 1], robledal: [2, 1, 0, 0, 0], pena: [6, 1, 0, 0, 1], ceniza: [7, 2, 2, 1, 0], paso: [4, 1, 0, 0, 0], pantano: [3, 0, 0, 0, 0], yermo: [3, 0, 1, 0, 0], vado: [3, 0, 0, 0, 0] });
+  Object.assign(bld, { loma: { granja: 1, cuartel: 1 }, plata: { aserr: 1, arq: 1 }, pena: { mina: 1, cuartel: 1, muralla: 1 }, ceniza: { muralla: 2, torre: 1 } });
+  return { own, army, bld };
+};
+// canvis que deixa fet cada pas (per poder anar endavant i enrere)
+const EXMUT = {
+  3: (x) => { x.bld.loma = { ...x.bld.loma, muralla: 1, arq: 1 }; },
+  4: (x) => { x.army.loma = [8, 4, 0, 1, 1]; },
+  9: (x) => { x.army.loma = [3, 4, 0, 1, 1]; x.army.vado = [4, 1, 0, 0, 1]; x.own.vado = 't0'; },
+  11: (x) => { x.army.paso = [1, 1, 0, 0, 0]; x.army.puente = [5, 0, 0, 0, 0]; x.own.puente = 'ai'; },
+};
+const exState = (i) => { const x = EX0(); for (let k = 0; k < i; k++) EXMUT[k]?.(x); return x; };
+const exView = (x) => ({ party: { fac: EXF, own: x.own, army: x.army, bld: x.bld, heroOut: {} } });
+const BATTLE_EX = { id: 'tut1', r: 'vado', terr: 'rio', field: false, att: [{ team: 't0', u: [5, 0, 0, 0, 1] }], aside: 't0', def: { team: 'n', u: [3, 0, 0, 0, 0] }, wall: [0, 0], tower: 0,
+  rounds: [{ d: [1.3, 0.85], w: [0, 0], t: null, v: null, m: [[1, 0, 0, 0, 0], [2, 0, 0, 0, 0]] }, { d: [1, 1], w: [0, 0], t: null, v: null, m: [[0, 0, 0, 0, 0], [1, 0, 0, 0, 0]] }], win: 'A', conq: true, big: true };
+// mòbil de mentida
+const PTABS = [['b', '🏗️', 'Construir'], ['r', '⚔️', 'Reclutar'], ['m', '🗺️', 'Mover'], ['p', '📜', 'Plan']];
+const phoneMock = (tab, body, cd = '') => `<div class="ctp"><div class="ctp-h"><span>🦅</span><div><b>Reino de la Loma</b><small>👑 Gobernador · Ronda 1/8</small></div>${cd ? `<b class="ctp-cd">⏱️ ${cd}</b>` : ''}</div>
+  ${tab ? `<nav class="ctp-tabs">${PTABS.map(([k, e, t]) => `<span class="${tab === k ? 'on' : ''}" data-tab="${k}"><i>${e}</i>${t}</span>`).join('')}</nav>` : ''}<div class="ctp-b">${body}</div></div>`;
+const res = (a = [9, 8, 6]) => `<div class="ctp-res"><span>🌾 ${a[0]}</span><span>🪵 ${a[1]}</span><span>🪙 ${a[2]}</span></div>`;
 const TUT = [
-  { t: 'Bienvenidos a Olivaria', e: '🏰', h: () => `<div class="ct ct-map"><img src="${baseImg()}" alt=""><div class="ct-flag f1">🦅</div><div class="ct-flag f2">🍃</div><div class="ct-flag f3">🔨</div><div class="ct-flag f4">💀</div></div>` },
-  { t: 'Vuestro reino', e: '🌾', h: (s) => `<div class="ct ct-res">${s.party.teams.map((t) => { const F = FACTIONS[s.party.fac[t.id]]; return `<div class="ct-fac" style="--tc:${F.color}"><span>${F.emblem}</span><b>${F.name}</b><small>${F.bonus}</small></div>`; }).join('')}<div class="ct-inc"><span style="--i:0">+3 🌾 comida</span><span style="--i:1">+3 🪵 madera</span><span style="--i:2">+3 🪙 oro</span></div><p>🌾 llanuras · 🌲 bosques · ⛰️ colinas · 🏔️ montañas · 🌊 río: cada tierra da algo distinto</p></div>` },
-  { t: 'Construid', e: '🏗️', h: () => `<div class="ct ct-build"><div class="ct-v" style="--i:0">${villageSVG('t0', 'loma', {}, false)}<b>Aldea</b></div><span class="ct-ar">➜</span><div class="ct-v" style="--i:1">${villageSVG('t0', 'loma', { granja: 1, cuartel: 1, muralla: 1 }, false)}<b>Pueblo</b></div><span class="ct-ar">➜</span><div class="ct-v" style="--i:2">${villageSVG('t0', 'loma', { granja: 1, cuartel: 1, arq: 1, mina: 1, muralla: 3, torre: 2, maravilla: 1 }, true)}<b>Ciudad</b></div><p>🌾 Granja · 🪓 Aserradero · ⛏️ Mina · 🛡️ Cuartel · 🏹 Arquería · 🐎 Establo · ⚙️ Taller · 🧱 Murallas · 🗼 Torres · 🏛️ Maravilla</p></div>` },
-  { t: 'Reclutad', e: '⚔️', h: () => `<div class="ct ct-tri2"><div class="ct-cyc"><div class="ct-uc">🛡️<b>Infantería</b></div><span class="ct-beat">vence a<br>➜</span><div class="ct-uc">🐎<b>Jinetes</b></div><span class="ct-beat">vence a<br>➜</span><div class="ct-uc">🏹<b>Arqueros</b></div><span class="ct-beat">vence a<br>➜</span><div class="ct-uc">🛡️<b>Infantería</b></div></div><div class="ct-cyc2"><div class="ct-uc s">🪨<b>Catapultas</b><small>derriban murallas 🧱</small></div><div class="ct-uc s">👑<b>Héroe</b><small>+20 % a su ejército · nunca muere</small></div></div><p>Cada soldado cuesta 🌾 🪵 🪙 y necesita su edificio: 🛡️ cuartel, 🏹 arquería, 🐎 establo, ⚙️ taller.</p></div>` },
-  { t: 'Mover y atacar', e: '🗺️', h: () => `<div class="ct ct-phone"><div class="ct-ph"><div class="ct-pht">🗺️ Mover</div><div class="ct-pb sel">🏰 La Loma · 🛡️6 🏹2</div><div class="ct-pb atk">⚔️ Atacar El Vado<small>🛡️3 aldeanos · 🌊 río</small></div><div class="ct-pb">➡️ Mover a Los Olivares</div><div class="ct-pred">🟢 Buena idea (quedarían ~5)</div></div><span class="ct-finger">👆</span><div class="ct-mini" style="background-image:url(${baseImg()})"><span class="a">⚔️</span></div></div>` },
-  { t: 'La batalla', e: '🎲', h: () => `<div class="ct ct-bat"><div class="ct-side a">🛡️🛡️🛡️🛡️🛡️<br>🏹🏹<b>7</b></div><div class="ct-dice"><span>⚄</span><span>⚂</span></div><div class="ct-side d">🧱<br>🛡️🛡️🛡️<b>3</b></div><div class="ct-out">¡Conquistada!</div><p>Cuentan los soldados, el terreno ⛰️, las murallas 🧱… ¡y un poco de suerte! 🎲</p></div>` },
-  { t: 'Todos a la vez', e: '⏱️', h: () => `<div class="ct ct-sim"><div class="ct-ring"><b>75</b><small>segundos</small></div><div class="ct-phs"><span>📱✅</span><span>📱✍️</span><span>📱✅</span></div><p>Todos planean <b>en secreto y a la vez</b>. Al acabar el tiempo (o cuando todos pulsan <b>✅ ¡Listos!</b>), ¡los ejércitos marchan!</p></div>` },
-  { t: 'Cómo se gana', e: '🏆', h: (s) => s.party.cfg.mode === 'alianza' ? `<div class="ct ct-win al"><div class="ct-allies"><span>🦅</span><span>🍃</span><span>🔨</span></div><div class="ct-vs">VS</div><div class="ct-dark">💀<b>Torre de Ceniza</b></div><p>🤝 <b>La Gran Alianza</b>: todos juntos. Podéis atacar a la vez el mismo sitio (<b>ataque conjunto</b>). ¡Conquistad la <b>Torre de Ceniza</b> antes de la ronda ${s.party.rounds}! Si la sombra 🌑 cubre 14 regiones, gana la Horda.</p></div>` : `<div class="ct ct-win"><div class="ct-glory"><span>🗺️ región <b>+1</b></span><span>🏰 tu capital <b>+2</b></span><span>👑 capital enemiga <b>+3</b></span><span>⚔️ batalla ganada <b>+1</b></span><span>🏛️ maravilla <b>+5</b></span></div><p>⚔️ <b>Guerra de Reinos</b>: gana quien tenga <b>más gloria</b> al final de la ronda ${s.party.rounds}. ¡Cuidado con la Horda de Ceniza, que ataca a todos!</p></div>` },
-  { t: 'Vuestro papel', e: '👑', h: (s) => `<div class="ct ct-roles"><div class="ct-rl">${Object.values(ROLES).map((r) => `<div class="ct-uc s"><span>${r.e}</span><div><b>${r.name}</b><small>${r.d}</small></div></div>`).join('')}</div><p>Cada móvil se abre en la pestaña de su papel… <b>pero todos pueden hacer de todo</b>. ¡Hablad entre vosotros!</p></div>` },
+  { t: 'Bienvenidos a Olivaria', e: '🏰', cap: '🦅 Humanos · 🍃 Elfos · 🔨 Enanos · 💀 la Horda',
+    ph: () => phoneMock('', `<div class="ctp-big">🦅</div><b>Vuestro reino</b><small>Cada equipo, un reino. Cada uno con su móvil 📱</small>`),
+    play: (T) => { ['loma', 'plata', 'pena', 'ceniza'].forEach((r, i) => T.at(500 + i * 900, () => { flash(T.M, [r]); T.pin(r, ['🦅', '🍃', '🔨', '💀'][i]); SFX.card?.(); })); T.cap(4200); } },
+  { t: '1 · La cosecha', e: '🌾', cap: '🌾 llanura = comida · 🌲 bosque = madera · ⛰️ colina y 🏔️ montaña = oro',
+    ph: () => phoneMock('', `<div class="ctp-big">🌾</div><b>¡Cosecha!</b>${res([4, 3, 2]).replace(/(🌾|🪵|🪙) /g, '+$1 ')}<small>Enseguida podréis planear… 📺</small>`),
+    play: (T) => { T.at(400, () => { floaters(T.M, [['loma', '+4🌾 +2🪙'], ['olivar', '+3🌾'], ['plata', '+3🪵'], ['pena', '+3🪙'], ['campina', '+3🌾'], ['robledal', '+3🪵']].map(([r, h]) => ({ x: R[r].x, y: R[r].y - 70, html: `<span>${h}</span>` }))); SFX.coins?.(); }); T.cap(2600); } },
+  { t: '2 · A planear en el móvil', e: '📱', cap: '📱 4 pestañas: <b>Construir · Reclutar · Mover · Plan</b>',
+    ph: () => phoneMock('b', `${res()}<div class="ctp-hint">👆 Toca una pestaña</div>`, '75'),
+    play: (T) => { ['b', 'r', 'm', 'p'].forEach((k, i) => T.at(600 + i * 1100, () => { T.tab(k); SFX.tick?.(); })); T.cap(800); } },
+  { t: '3 · Construir', e: '🏗️', cap: '🏗️ Con tus recursos, <b>tu aldea crece</b> en el mapa',
+    ph: () => phoneMock('b', `${res()}<div class="ctp-l"><div class="ctp-it">🌾 Granja <small>+3 🌾 cada ronda</small></div><div class="ctp-it" data-k="mur">🧱 Muralla <small>0🌾 3🪵 2🪙</small></div><div class="ctp-it" data-k="arq">🏹 Arquería <small>0🌾 4🪵 1🪙</small></div></div>`, '68'),
+    play: (T) => { T.zoom('loma'); T.at(1200, () => { T.press('[data-k="mur"]'); SFX.hammer?.(); }); T.at(2600, () => { T.press('[data-k="arq"]'); SFX.hammer?.(); }); T.at(3400, () => { T.apply(3); flash(T.M, ['loma']); }); T.cap(3600); } },
+  { t: '4 · Reclutar', e: '⚔️', cap: '⚔️ Cada soldado cuesta recursos y necesita su edificio',
+    ph: () => phoneMock('r', `${res([5, 1, 3])}<div class="ctp-l"><div class="ctp-it" data-k="i">🛡️ Infantería <b class="ctp-n" data-n="i">0</b></div><div class="ctp-it" data-k="a">🏹 Arqueros <b class="ctp-n" data-n="a">0</b></div><div class="ctp-it off">🐎 Jinetes <small>necesita establo</small></div></div>`, '61'),
+    play: (T) => { T.zoom('loma'); [['i', 1], ['i', 2], ['i', 3], ['a', 1], ['a', 2]].forEach(([k, n], j) => T.at(900 + j * 600, () => { T.press(`[data-k="${k}"]`); T.q(`[data-n="${k}"]`).textContent = '+' + n; SFX.tick?.(); })); T.at(4300, () => { T.apply(4); SFX.drums?.(2); }); T.cap(4400); } },
+  { t: 'Quién vence a quién', e: '🔺', cap: '🛡️ vence a 🐎 · 🐎 vence a 🏹 · 🏹 vence a 🛡️ · 🪨 rompe murallas',
+    ph: () => phoneMock('r', `<div class="ctp-hint">🛡️ vence a 🐎<br>🐎 vence a 🏹<br>🏹 vence a 🛡️<br>🪨 rompe 🧱</div>`, '55'),
+    ov: () => `<div class="ct2-tri">${[['🛡️', '🐎', 'La infantería vence a los jinetes'], ['🐎', '🏹', 'Los jinetes vencen a los arqueros'], ['🏹', '🛡️', 'Los arqueros vencen a la infantería'], ['🪨', '🧱', 'Las catapultas derriban murallas']].map(([a, b, t], i) => `<div class="ct2-clash" data-c="${i}"><span class="w">${a}</span><i>${i === 3 ? '💥' : '⚔️'}</i><span class="l">${b}</span><small>${t}</small></div>`).join('')}</div>`,
+    play: (T) => { [0, 1, 2, 3].forEach((i) => T.at(400 + i * 1500, () => { T.ovq(`[data-c="${i}"]`)?.classList.add('on'); SFX.clash?.(); })); T.cap(500); } },
+  { t: '5 · Mover y atacar', e: '🗺️', cap: '🗺️ Elige un ejército y una región <b>vecina</b>: si es enemiga, ¡ataque!',
+    ph: () => phoneMock('m', `<div class="ctp-hint">1️⃣ Elige un ejército</div><div class="ctp-it sel">🏰 La Loma · 🛡️8 🏹4 🪨1 👑</div><div class="ctp-hint">2️⃣ ¿A dónde vamos?</div><div class="ctp-it atk" data-k="vado">⚔️ Atacar El Vado <small>🛡️3 aldeanos · 🌊 río</small></div><div class="ctp-it">➡️ Mover a Los Olivares</div><div class="ctp-pred" data-k="pred">🟢 Buena idea (quedarían ~4)</div>`, '42'),
+    play: (T) => { T.zoom('vado'); T.at(1800, () => { T.press('[data-k="vado"]'); T.q('[data-k="pred"]').classList.add('on'); marchArrows(T.M, exView(T.x), [{ f: 'loma', t: 'vado', team: 't0', n: 5, h: 1 }], true); T.M.float.innerHTML = ''; SFX.horn?.(); }); T.cap(2200); } },
+  { t: '6 · ¡Listos!', e: '✅', cap: '🤫 Todos los reinos planean <b>a la vez y en secreto</b>',
+    ph: () => phoneMock('p', `<div class="ctp-l"><div class="ctp-it">🧱 Muralla en La Loma</div><div class="ctp-it">🏹 Arquería en La Loma</div><div class="ctp-it">⚔️ +3 🛡️ +2 🏹</div><div class="ctp-it atk">⚔️ La Loma ➜ El Vado</div></div><div class="ctp-mates"><span data-m="0">👩✍️</span><span data-m="1">👴✍️</span><span data-m="2">🧒✍️</span></div><div class="ctp-ready" data-k="ok">✅ ¡Listos!</div>`, '30'),
+    play: (T) => { T.at(1400, () => { T.press('[data-k="ok"]'); SFX.tick?.(); }); [0, 1, 2].forEach((i) => T.at(2000 + i * 700, () => { const m = T.q(`[data-m="${i}"]`); m.textContent = m.textContent.replace('✍️', '✅'); m.classList.add('on'); })); T.cap(2400); } },
+  { t: '7 · ¡Que marchen!', e: '🥁', cap: '🥁 Al acabar el tiempo (o si todos están listos), <b>todos marchan a la vez</b>',
+    ph: () => phoneMock('', `<div class="ctp-big">🥁</div><b>¡Los ejércitos marchan!</b><small>Mirad la tele 📺</small>`),
+    play: (T) => { T.at(400, () => { marchArrows(T.M, exView(T.x), [{ f: 'loma', t: 'vado', team: 't0', n: 5, h: 1 }, { f: 'plata', t: 'atalaya', team: 't1', n: 4 }, { f: 'pena', t: 'molinos', team: 't2', n: 4 }, { f: 'paso', t: 'puente', team: 'ai', n: 3 }], false); SFX.horn?.(); SFX.drums?.(6, 0.4); }); T.cap(1500); } },
+  { t: '8 · La batalla', e: '🎲', cap: '🎲 Soldados + terreno + murallas… <b>¡y un poco de suerte!</b>',
+    ph: () => phoneMock('', `<div class="ctp-big">⚔️</div><b>¡Batalla en El Vado!</b><small>Mirad la tele 📺</small>`),
+    play: (T) => { T.at(300, () => T.battle()); T.cap(1200); } },
+  { t: '9 · Conquista', e: '🚩', cap: '🚩 Si ganas, la región <b>cambia al color de tu reino</b>',
+    ph: () => phoneMock('', `<div class="ctp-big">🚩</div><b>¡El Vado es nuestro!</b><small>Resumen de la ronda 📜</small>`),
+    play: (T) => { T.zoom('vado'); T.at(700, () => { T.apply(9); flash(T.M, ['vado']); T.pin('vado', '🦅'); SFX.cheer?.(); }); T.cap(1600); } },
+  { t: '¡Cuidado con la Horda!', e: '💀', cap: '👁️ «La Horda mira hacia…» ➜ <b>¡refuerza esa región!</b>',
+    ph: () => phoneMock('m', `<div class="ctp-warn">👁️ La Horda mira hacia <b>Puente Viejo</b></div><div class="ctp-hint">🛡️ Refuerza tus defensas o construye murallas</div>`, '75'),
+    play: (T) => { T.zoom('puente'); T.at(400, () => { T.pin('puente', '👁️'); SFX.roar?.(); }); T.at(2600, () => { marchArrows(T.M, exView(T.x), [{ f: 'paso', t: 'puente', team: 'ai', n: 4 }], false); SFX.drums?.(4); }); T.at(5200, () => { T.apply(11); flash(T.M, ['puente']); }); T.cap(1000); } },
+  { t: 'Cómo se gana', e: '🏆', cap: null,
+    ph: (s) => phoneMock('', s.party.cfg.mode === 'alianza' ? `<div class="ctp-big">🤝</div><b>Gran Alianza</b><small>Todos contra la Torre de Ceniza 💀</small>` : `<div class="ctp-big">👑</div><b>Guerra de Reinos</b><small>Gana quien tenga más gloria</small>`),
+    ov: (s) => s.party.cfg.mode === 'alianza' ? `<div class="ct2-win"><div class="ct2-allies"><span>🦅</span><span>🍃</span><span>🔨</span></div><b>VS</b><div>💀<small>Torre de Ceniza</small></div><p>🤝 Conquistad la <b>Torre de Ceniza</b> antes de la ronda ${s.party.rounds}. Si la sombra 🌑 cubre 14 regiones, gana la Horda.</p></div>`
+      : `<div class="ct2-win"><div class="ct2-glory"><span>🗺️ región <b>+1</b></span><span>🏰 tu capital <b>+2</b></span><span>👑 capital enemiga <b>+3</b></span><span>⚔️ batalla ganada <b>+1</b></span><span>🏛️ maravilla <b>+5</b></span></div><p>👑 Gana quien tenga <b>más gloria</b> al final de la ronda ${s.party.rounds}. ¡La Horda ataca a todos!</p></div>`,
+    play: (T) => { T.at(300, () => T.ovq('.ct2-win')?.classList.add('on')); if (T.s.party.cfg.mode === 'alianza') T.zoom('ceniza'); } },
+  { t: 'Vuestro papel', e: '👑', cap: null,
+    ph: () => phoneMock('b', `<div class="ctp-hint">Tu móvil se abre en la pestaña de tu papel… <b>pero todos pueden hacer de todo</b>.</div>`, '75'),
+    ov: () => `<div class="ct2-win on"><div class="ct2-roles">${Object.values(ROLES).map((r, i) => `<div style="--i:${i}"><span>${r.e}</span><b>${r.name}</b><small>${r.d}</small></div>`).join('')}</div></div>`,
+    play: () => {} },
 ];
 const tutLine = (i, s) => (i < SAY_TUT.length ? SAY_TUT[i] : i === SAY_TUT.length ? SAY_MODE[s.party.cfg.mode] : SAY_ROLES);
 const tutEst = (t) => 1200 + t.length * 62; // durada aproximada de la frase (ms)
@@ -280,44 +354,91 @@ function intro(s, root, ctx) {
   over.className = 'cq-over on tut';
   const cfgBtns = (k) => Object.entries(CFG[k]).map(([v, t]) => `<button class="cq-cfg ${G.cfg[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" ${k === 'mode' && G.teams.length === 1 && v === 'reinos' ? 'disabled title="Con un solo equipo, todos contra la Horda"' : ''}>${t}</button>`).join('');
   const teams = G.teams.map((t) => { const F = FACTIONS[G.fac[t.id]]; return `<div class="ct-team" style="--tc:${F.color}"><span>${F.emblem}</span><div><b>${F.name}</b><small>${t.pids.map((pid) => { const p = ctx.P(pid); return p ? `${ROLES[G.roles[pid]]?.e || ''} ${ctx.esc(p.name)}` : ''; }).join(' · ')}</small></div></div>`; }).join('');
-  over.innerHTML = `<div class="ct-wrap">
-    <div class="ct-head"><div><div class="ct-k">Antes de empezar</div><h1 class="title-font gold">🏰 Reinos de Olivaria</h1></div><div class="ct-btns"><span id="cqIntroCd"></span><button class="btn big" id="cqGo">▶️ ¡Empezar ya!</button></div></div>
-    <div class="ct-body"><div class="ct-stage"></div><ol class="ct-list">${TUT.map((x, i) => `<li data-k="${i}"><span>${x.e}</span>${x.t}</li>`).join('')}</ol></div>
+  over.innerHTML = `<div class="ct-wrap ct2">
+    <div class="ct-head"><div><div class="ct-k" id="ct2K">Antes de empezar · una ronda de ejemplo</div><h1 class="title-font gold" id="ct2T">🏰 Reinos de Olivaria</h1></div><div class="ct-btns"><span id="cqIntroCd"></span><button class="btn big" id="cqGo">▶️ ¡Empezar ya!</button></div></div>
+    <div class="ct2-body"><div class="ct2-map"><div class="ct2-sc"></div><div class="ct2-ov"></div><div class="ct2-bat cq-battle"></div><div class="ct2-cap"></div></div><div class="ct2-ph"></div></div>
+    <div class="ct2-say"><span>🎩</span><p id="ct2Say"></p><div class="ct2-nav"><button class="btn ghost" id="ct2Prev">◀</button><div class="ht-dots" id="ct2Dots"></div><button class="btn" id="ct2Next">Siguiente ▶</button></div></div>
     <div class="ct-foot"><div class="ct-cfgs"><div><small>Modo</small>${cfgBtns('mode')}</div><div><small>Dificultad</small>${cfgBtns('diff')}</div><div><small>Duración</small>${cfgBtns('len')}</div><div><small>Tiempo por ronda</small>${cfgBtns('pace')}</div></div><div class="ct-teams">${teams}<small class="muted">Roles: 👑 Gobernador · ⚔️ General · 🛡️ Capitán · 📜 Consejero (todos pueden hacer de todo)</small></div></div>
   </div>`;
-  over.querySelector('#cqGo').onclick = () => { SFX.unlock(); ++tok; clearInterval(tutTimer); ctx.stopVoice?.(); ctx.act('go'); };
+  let tok = 0, stepTimers = [], bat = null;
+  const $o = (q) => over.querySelector(q);
+  const clearStep = () => { stepTimers.forEach(clearTimeout); stepTimers = []; bat?.stop(); bat = null; };
+  over.querySelector('#cqGo').onclick = () => { SFX.unlock(); ++tok; clearStep(); clearInterval(tutTimer); ctx.stopVoice?.(); ctx.act('go'); };
   over.querySelectorAll('.cq-cfg').forEach((b) => (b.onclick = () => ctx.act('cfg', { c: { [b.dataset.k]: b.dataset.v } })));
-  // com a l'explicació del Misteri: el majordom llegeix cada pas i es passa al següent quan acaba de parlar
-  let tok = 0;
+  // el mapa d'exemple (el mateix dibuix que el de la partida)
+  const sc = $o('.ct2-sc'), mapBox = $o('.ct2-map');
+  const TM2 = mountMap(sc);
+  const pins = document.createElement('div'); pins.className = 'ct2-pins'; sc.append(pins);
+  // encaixa el mapa; amb «zoomR» s'apropa a una regió (només transform: va fi a la tele)
+  let zoomR = null;
+  const fitEx = (anim = false) => {
+    const w = mapBox.clientWidth, h = mapBox.clientHeight, k0 = Math.min(w / 1600, h / 900);
+    let k = k0, tx = (w - 1600 * k) / 2, ty = (h - 900 * k) / 2;
+    if (zoomR) { k = k0 * 1.6; tx = Math.min(0, Math.max(w - 1600 * k, w / 2 - R[zoomR].x * k)); ty = Math.min(0, Math.max(h - 900 * k, h / 2 - R[zoomR].y * k)); }
+    sc.style.transition = anim ? 'transform 1.1s ease-in-out' : 'none';
+    sc.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
+  };
+  requestAnimationFrame(() => fitEx());
+  // eines per a cada pas
+  const T = {
+    M: TM2, s, x: null,
+    at: (ms, f) => stepTimers.push(setTimeout(() => { try { f(); } catch (e) { console.warn('tut', e); } }, ms)),
+    q: (sel) => $o('.ct2-ph').querySelector(sel) || document.createElement('div'),
+    ovq: (sel) => $o('.ct2-ov').querySelector(sel),
+    press: (sel) => { const el = T.q(sel); el.classList.remove('press'); void el.offsetWidth; el.classList.add('press', 'sel'); },
+    tab: (k) => $o('.ct2-ph').querySelectorAll('[data-tab]').forEach((e) => e.classList.toggle('on', e.dataset.tab === k)),
+    apply: (i) => { EXMUT[i]?.(T.x); updateMap(TM2, exView(T.x), ctx, false); },
+    cap: (ms) => T.at(ms, () => $o('.ct2-cap').classList.add('on')),
+    pin: (r, e) => { const d = document.createElement('div'); d.className = 'ct2-pin'; d.textContent = e; d.style.left = R[r].x + 'px'; d.style.top = R[r].y - 60 + 'px'; pins.append(d); },
+    zoom: (r) => { zoomR = r; T.at(250, () => fitEx(true)); },
+    battle: () => { const el = $o('.ct2-bat'); el.classList.add('on'); bat = playBattle(el, { log: BATTLE_EX, dur: 9500, offset: 0, lite: isLite(), say: null, sideName: (side) => (side === 'n' ? 'Los aldeanos' : FACTIONS[EXF[side]]?.name || '?'), sideFac: (side) => (side === 'n' ? null : side === 'ai' ? 'ceniza' : EXF[side]) }); },
+  };
+  const dots = () => `${TUT.map((_, k) => `<span class="${k === tutStep ? 'on' : k < tutStep ? 'past' : ''}"></span>`).join('')}`;
   const show = (i, speak = true) => {
+    if (i < 0) i = 0;
+    if (i >= TUT.length) { $o('#cqGo')?.classList.add('pulse'); return; }
     tutStep = i;
     const my = ++tok;
-    clearInterval(tutTimer); tutTimer = null;
-    const st = over.querySelector('.ct-stage'); if (!st) return;
-    const line = tutLine(i, curS || s);
-    st.innerHTML = `<div class="ct-step"><h2 class="title-font">${TUT[i].e} ${TUT[i].t}</h2>${TUT[i].h(curS || s)}</div><div class="ct-say"><span>🎩</span><p>${ctx.esc(line)}</p></div>`;
-    over.querySelectorAll('.ct-list li').forEach((li) => { li.classList.toggle('on', +li.dataset.k === i); li.classList.toggle('past', +li.dataset.k < i); });
-    if (speak) ctx.say(line);
+    clearInterval(tutTimer); tutTimer = null; clearStep();
+    const S0 = curS || s, st = TUT[i];
+    T.s = S0; T.x = exState(i);
+    clearFx(TM2); updateMap(TM2, exView(T.x), ctx, false);
+    zoomR = null; fitEx();
+    pins.innerHTML = '';
+    const ov = $o('.ct2-ov'); ov.innerHTML = st.ov ? st.ov(S0) : ''; ov.classList.toggle('on', !!st.ov);
+    const b = $o('.ct2-bat'); b.classList.remove('on'); b.innerHTML = '';
+    const cap = $o('.ct2-cap'); cap.className = 'ct2-cap'; cap.innerHTML = st.cap || '';
+    const ph = $o('.ct2-ph'); ph.innerHTML = st.ph(S0); ph.classList.remove('in'); void ph.offsetWidth; ph.classList.add('in');
+    $o('#ct2K').textContent = `Antes de empezar · ronda de ejemplo · paso ${i + 1} de ${TUT.length}`;
+    $o('#ct2T').textContent = `${st.e} ${st.t}`;
+    $o('#ct2Dots').innerHTML = dots();
+    $o('#ct2Prev').disabled = i === 0;
+    $o('#ct2Next').textContent = i === TUT.length - 1 ? '¡A jugar! ▶' : 'Siguiente ▶';
+    const line = tutLine(i, S0);
+    const p = $o('#ct2Say'); p.textContent = line; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in');
+    requestAnimationFrame(() => { try { st.play(T); } catch (e) { console.warn('tut', e); } });
+    if (speak) { ctx.stopVoice?.(); ctx.say(line); }
     const t0 = Date.now();
     let heard = false;
+    const minT = i === 8 ? 9000 : 0; // la batalla d'exemple es veu sencera
     tutTimer = setInterval(() => {
-      if (my !== tok || !over.querySelector('.ct-stage')) { clearInterval(tutTimer); return; }
+      if (my !== tok || !over.querySelector('.ct2')) { clearInterval(tutTimer); return; }
       const el = Date.now() - t0;
       if (isSpeaking()) heard = true;
-      const done = heard ? !isSpeaking() && el > 1500 : el > (audioPrefs.voice && el < 1500 ? Infinity : tutEst(line));
-      if (done || el > tutEst(line) * 2 + 5000) {
+      const done = (heard ? !isSpeaking() && el > 1500 : el > (audioPrefs.voice && el < 1500 ? Infinity : tutEst(line))) && el > minT;
+      if (done || el > Math.max(minT, tutEst(line) * 2 + 5000)) {
         clearInterval(tutTimer); tutTimer = null;
-        if (i < TUT.length - 1) setTimeout(() => { if (my === tok) show(i + 1); }, heard ? 700 : 300);
-        else over.querySelector('#cqGo')?.classList.add('pulse');
+        setTimeout(() => { if (my === tok) show(i + 1); }, heard ? 900 : 500);
       }
     }, 250);
   };
+  $o('#ct2Prev').onclick = () => { SFX.tick?.(); show(tutStep - 1); };
+  $o('#ct2Next').onclick = () => { SFX.tick?.(); if (tutStep >= TUT.length - 1) $o('#cqGo').click(); else show(tutStep + 1); };
   // si la tele es connecta a mitja explicació, es continua més o menys per on anava
   let acc = 0, idx0 = 0;
   const el0 = ctx.now() - G.stageAt;
-  while (idx0 < TUT.length - 1 && acc + tutEst(tutLine(idx0, s)) + 700 < el0) { acc += tutEst(tutLine(idx0, s)) + 700; idx0++; }
+  while (idx0 < TUT.length - 1 && acc + tutEst(tutLine(idx0, s)) + 900 < el0) { acc += tutEst(tutLine(idx0, s)) + 900; idx0++; }
   show(idx0);
-  over.querySelectorAll('.ct-list li').forEach((li) => (li.onclick = () => { ctx.stopVoice?.(); show(+li.dataset.k); }));
 }
 // la configuració canvia → es torna a pintar el peu (sense reiniciar el tutorial)
 export function overBody(s, ctx) {

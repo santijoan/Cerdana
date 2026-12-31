@@ -32,7 +32,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 setInterval(() => {
-  if (!document.querySelector(".tkp")) document.documentElement.classList.remove("tk-lock");
+  if (!document.querySelector(".tkp") && document.documentElement.classList.contains("tk-lock")) document.documentElement.classList.remove("tk-lock");
 }, 500);
 const r2 = (v) => Math.round(v * 100) / 100;
 const miniTank = (c) => `<svg viewBox="0 0 64 48" class="tk-mini"><rect x="2" y="2" width="60" height="12" rx="5" fill="#222"/><rect x="2" y="34" width="60" height="12" rx="5" fill="#222"/><rect x="6" y="8" width="52" height="32" rx="8" fill="${c}"/><circle cx="30" cy="24" r="11" fill="#0004"/><rect x="34" y="20" width="28" height="8" rx="3" fill="#333"/></svg>`;

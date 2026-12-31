@@ -24,7 +24,14 @@ function header(S, ctx) {
     <div class="cqp-h1"><span class="cqp-emb">${F.emblem}</span><div class="cqp-hn"><b>${F.name}</b><small>${ROLES[my.role]?.e || ''} ${ROLES[my.role]?.name || ''} · Ronda ${Math.max(1, G.round)}/${G.rounds}</small></div>${G.stage === 'plan' ? `<b class="cqp-cd">⏱️ ${cd(G.endsAt)}</b>` : ''}</div>
     <div class="cqp-h2"><span class="cqp-res">🌾<b>${left[0]}</b></span><span class="cqp-res">🪵<b>${left[1]}</b></span><span class="cqp-res">🪙<b>${left[2]}</b></span>${my.cap ? `<span class="cqp-res" title="Ejército">⚔️<b>${my.cap.used}/${my.cap.max}</b></span>` : ''}<span class="cqp-mates">${mates}</span></div>
     ${ev ? `<div class="cqp-ev">${ev.e} <b>${ev.name}:</b> ${ev.d}</div>` : ''}
-  </div>`;
+  </div>${nowBar(G, my)}`;
+}
+// una línia: què toca fer ara mateix
+function nowBar(G, my) {
+  const T = { b: 'elegid qué construir 🏗️', r: 'reclutad soldados ⚔️', m: 'elegid un ejército y a dónde va 🗺️', p: 'revisad el plan y pulsad ✅ ¡Listos!' };
+  const t = G.stage === 'plan' ? (my.ready ? '✅ Listos. Esperando a los demás… (si cambiáis algo, volved a pulsar)' : `👉 <b>Ahora:</b> ${T[tab] || T.p}`)
+    : { intro: '📺 <b>Ahora:</b> mirad la explicación en la tele', event: '📜 Noticias del reino: mirad la tele', harvest: '🌾 Cosecha: enseguida podréis planear', march: '📺 <b>Ahora:</b> mirad cómo marchan los ejércitos', battle: '📺 <b>Ahora:</b> mirad las batallas en la tele', summary: '📜 Resumen de la ronda: mirad la tele', final: '🏆 Fin de la guerra: mirad la tele' }[G.stage] || '📺 Mirad la tele';
+  return `<div class="nowbar ${G.stage === 'plan' && !my.ready ? 'hot' : ''} cqp-now">${t}</div>`;
 }
 
 // ---------- mapa petit ----------
