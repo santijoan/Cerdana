@@ -203,15 +203,15 @@ function nowBar() {
   var _a2, _b;
   const T = S.turn, m = seat(), mine = T.pid === sid();
   let t;
-  if (T.step === "refute" && ((_a2 = T.refute) == null ? void 0 : _a2.who) === sid()) t = `🤫 <b>Ahora:</b> enséñale una carta a ${nm(T.refute.by)}`;
-  else if (T.step === "ask" && ((_b = T.ask) == null ? void 0 : _b.who) === sid()) t = `🕯️ <b>Ahora:</b> enséñale una carta a ${nm(T.ask.by)}`;
+  if (T.step === "refute" && ((_a2 = T.refute) == null ? void 0 : _a2.who) === sid()) t = `🤫 <b>Ahora:</b> enséña${vb(T.refute.by, "le", "les")} una carta a ${nm(T.refute.by)}`;
+  else if (T.step === "ask" && ((_b = T.ask) == null ? void 0 : _b.who) === sid()) t = `🕯️ <b>Ahora:</b> enséña${vb(T.ask.by, "le", "les")} una carta a ${nm(T.ask.by)}`;
   else if (T.step === "mini") t = "🎮 <b>Ahora:</b> ¡juego para todos! Responde en el móvil";
   else if (mine) {
     t = {
       start: "👉 <b>Ahora:</b> tira el dado 🎲",
       choose: "👉 <b>Ahora:</b> elige a dónde vas",
       suggest: "👉 <b>Ahora:</b> haz tu sospecha: quién y con qué",
-      refute: `⏳ Esperando a que ${T.refute ? nm(T.refute.who) : "alguien"} te enseñe una carta`,
+      refute: `⏳ Esperando a que ${T.refute ? nm(T.refute.who) : "alguien"} te ${T.refute ? vb(T.refute.who, "enseñe", "enseñen") : "enseñe"} una carta`,
       ask: "⏳ Esperando la carta del interrogatorio",
       lupa: "🔍 <b>Ahora:</b> elige a quién espías",
       interrogate: "🕯️ <b>Ahora:</b> elige a quién interrogas",

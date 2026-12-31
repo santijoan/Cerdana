@@ -139,13 +139,13 @@ $('#hdr').addEventListener('click', (e) => {
 function nowBar() {
   const T = S.turn, m = seat(), mine = T.pid === sid();
   let t;
-  if (T.step === 'refute' && T.refute?.who === sid()) t = `🤫 <b>Ahora:</b> enséñale una carta a ${nm(T.refute.by)}`;
-  else if (T.step === 'ask' && T.ask?.who === sid()) t = `🕯️ <b>Ahora:</b> enséñale una carta a ${nm(T.ask.by)}`;
+  if (T.step === 'refute' && T.refute?.who === sid()) t = `🤫 <b>Ahora:</b> enséña${vb(T.refute.by, 'le', 'les')} una carta a ${nm(T.refute.by)}`;
+  else if (T.step === 'ask' && T.ask?.who === sid()) t = `🕯️ <b>Ahora:</b> enséña${vb(T.ask.by, 'le', 'les')} una carta a ${nm(T.ask.by)}`;
   else if (T.step === 'mini') t = '🎮 <b>Ahora:</b> ¡juego para todos! Responde en el móvil';
   else if (mine) {
     t = {
       start: '👉 <b>Ahora:</b> tira el dado 🎲', choose: '👉 <b>Ahora:</b> elige a dónde vas', suggest: '👉 <b>Ahora:</b> haz tu sospecha: quién y con qué',
-      refute: `⏳ Esperando a que ${T.refute ? nm(T.refute.who) : 'alguien'} te enseñe una carta`, ask: '⏳ Esperando la carta del interrogatorio',
+      refute: `⏳ Esperando a que ${T.refute ? nm(T.refute.who) : 'alguien'} te ${T.refute ? vb(T.refute.who, 'enseñe', 'enseñen') : 'enseñe'} una carta`, ask: '⏳ Esperando la carta del interrogatorio',
       lupa: '🔍 <b>Ahora:</b> elige a quién espías', interrogate: '🕯️ <b>Ahora:</b> elige a quién interrogas', telefono: '☎️ <b>Ahora:</b> pregunta por una carta',
       pickRoom: '🗝️ <b>Ahora:</b> elige una habitación', pickPlayer: '🔀 <b>Ahora:</b> elige con quién te cambias', accuse: '⚖️ <b>Ahora:</b> elige las 3 cartas de tu acusación',
       end: '✅ <b>Ahora:</b> usa una pista, acusa o acaba tu turno',
