@@ -18,7 +18,13 @@ let cur = null; // { key, it, slot, vid, alt, phase: 'load' | 'play', loadAt, t0
 let pre = null; // { key, it, slot, vid, alt, phase: 'load' | 'ready' | 'fail', start }
 let fading = null; // { slot, key } la que s'apaga
 let duckV = 1, pausedLocal = false, needTap = false, errSaidAt = 0;
-document.addEventListener('pointerdown', () => { if (!needTap || !cur) return; needTap = false; try { P(cur.slot)?.unMute(); P(cur.slot)?.playVideo(); } catch {} }, true);
+let gen = 0; // es incrementa a stop(): les càrregues que encara eren en marxa ja no fan res
+let ahead = null; // clau de la cançó que sonava quan la tele, sense xarxa, ha passat sola a la següent (cal dir-ho al servidor)
+const online = () => !!H?.net?.connected;
+// (el comandament de la tele no fa «pointerdown»: també serveix qualsevol tecla)
+const unlock = () => { if (!needTap || !cur) return; needTap = false; try { P(cur.slot)?.unMute(); P(cur.slot)?.playVideo(); } catch {} };
+document.addEventListener('pointerdown', unlock, true);
+document.addEventListener('keydown', unlock, true);
 const QV = () => (isLite() ? 'medium' : null);
 const XF = () => (isLite() ? DJ.XF_LITE_S : DJ.XF_S);
 const dbg = (window.__djdbg = { log: [] });
@@ -47,18 +53,20 @@ function mkPlayer(i, vid) {
   const s = slots[i] || (slots[i] = { el: (wrap(), document.getElementById('djs' + i)), p: null, mk: null, vid: '', vol: 0, ramp: null, sent: -1 });
   if (s.p) return Promise.resolve(s.p);
   if (s.mk) return s.mk;
-  const q = QV();
-  s.mk = loadYT().then(() => new Promise((res) => {
+  const q = QV(), g = gen;
+  s.mk = loadYT().then(() => new Promise((res, rej) => {
+    if (g !== gen || slots[i] !== s) return rej(new Error('stopped'));
     const p = new window.YT.Player('djp' + i, { width: '100%', height: '100%', videoId: vid, host: 'https://www.youtube-nocookie.com',
       playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, enablejsapi: 1, origin: location.origin, ...(q ? { vq: q } : {}) },
-      events: { onReady: () => { s.p = p; s.vid = vid; s.fresh = true; res(p); }, onStateChange: (e) => onState(i, e), onError: (e) => onError(i, e) } });
+      events: { onReady: () => { if (s.dead) { try { p.destroy(); } catch {} return rej(new Error('stopped')); } s.p = p; s.vid = vid; s.fresh = true; res(p); }, onStateChange: (e) => { if (!s.dead) onState(i, e); }, onError: (e) => { if (!s.dead) onError(i, e); } } });
   }));
   return s.mk;
 }
 async function slotLoad(i, vid, start) {
-  const had = !!slots[i]?.p;
+  const had = !!slots[i]?.p, g = gen;
   const p = await mkPlayer(i, vid);
   const s = slots[i];
+  if (g !== gen || !s || s.dead) throw new Error('stopped');
   try { p.mute(); p.setVolume(0); } catch {}
   s.vol = 0; s.ramp = null; s.sent = 0;
   if (had || !s.fresh || s.vid !== vid) { const q = QV(); try { p.loadVideoById({ videoId: vid, startSeconds: start || 0, ...(q ? { suggestedQuality: q } : {}) }); } catch {} }
@@ -94,26 +102,26 @@ function onError(i, e) {
   const code = e?.data;
   if (cur && cur.slot === i) {
     log('error cur', code, cur.it.title);
-    if (cur.alt && cur.vid !== cur.alt) { cur.vid = cur.alt; cur.phase = 'load'; cur.loadAt = Date.now(); slotLoad(i, cur.vid, cur.start); return; }
+    if (cur.alt && cur.vid !== cur.alt) { const c = cur; c.vid = c.alt; c.phase = 'load'; c.loadAt = Date.now(); slotLoad(i, c.vid, c.start).catch(() => { if (c === cur) bad(c, 'load'); }); return; }
     return bad(cur, code);
   }
   if (pre && pre.slot === i) {
     log('error pre', code, pre.it.title);
-    if (pre.alt && pre.vid !== pre.alt) { pre.vid = pre.alt; pre.phase = 'load'; slotLoad(i, pre.vid, pre.start); return; }
+    if (pre.alt && pre.vid !== pre.alt) { const r = pre; r.vid = r.alt; r.phase = 'load'; slotLoad(i, r.vid, r.start).catch(() => { if (pre === r) r.phase = 'fail'; }); return; }
     pre.phase = 'fail';
-    H?.act('bad', { key: pre.key, yt: pre.it.yt, code });
+    if (online()) H.act('bad', { key: pre.key, yt: pre.it.yt, code });
   }
 }
 function bad(c, code) {
-  if (c.bad) return; c.bad = true;
-  H?.act('bad', { key: c.key, yt: c.it.yt, code });
+  if (c.bad) return; c.bad = code; c.badAt = Date.now();
+  if (online()) H.act('bad', { key: c.key, yt: c.it.yt, code }); // (sense xarxa: es torna a enviar en tornar, des de step)
   if (Date.now() - errSaidAt > 60000) { errSaidAt = Date.now(); say(DJ_LINES.error); } // (com a molt un cop per minut)
 }
 
 // ---------- encadenament ----------
 const startOf = (it) => Math.max(0, Number(it.start) || 0);
-function transition(it) {
-  const old = cur, quick = S.party.cur?.why === 'skip' || S.party.cur?.why === 'bad' || !old || old.phase !== 'play';
+function transition(it, local = false) {
+  const old = cur, quick = !local && (S.party.cur?.why === 'skip' || S.party.cur?.why === 'bad' || !old || old.phase !== 'play');
   let n;
   if (pre && pre.key === it.key && pre.phase !== 'fail') n = pre.slot;
   else n = A < 0 ? 0 : 1 - A;
@@ -121,9 +129,12 @@ function transition(it) {
   if (old && old.slot === n) stopSlot(n);
   const c = { key: it.key, it, slot: n, vid: it.yt, alt: it.alt || null, phase: 'load', loadAt: Date.now(), start: startOf(it), adv: false, lastT: -1, moveAt: Date.now() };
   // la tele s'acaba de (re)connectar a mitja cançó: continua per on anava
-  const late = (H.now() - (S.party.cur?.startAt || H.now())) / 1000;
-  if (!old && late > 6 && late < 240) c.start += late;
-  if (pre && pre.key === it.key && pre.phase !== 'fail') { c.vid = pre.vid; if (pre.phase === 'ready') c.phase = 'ready'; }
+  // (playAt: quan hauria estat el segon 0 del vídeo, segons la tele que el feia sonar; startAt: quan es va triar)
+  const sc = !local && !old && S.party.cur?.key === it.key ? S.party.cur : null;
+  if (sc?.playAt) { const pos = (H.now() - sc.playAt) / 1000; if (pos > c.start + 6 && pos < c.start + 280) c.start = pos; }
+  else if (sc) { const late = (H.now() - (sc.startAt || H.now())) / 1000; if (late > 6 && late < 240) c.start += late; }
+  let loading = false; // la càrrega prèvia d'aquesta mateixa cançó encara és en marxa: no cal tornar-la a demanar
+  if (pre && pre.key === it.key && pre.phase !== 'fail') { c.vid = pre.vid; if (pre.phase === 'ready') c.phase = 'ready'; else loading = !!P(n) && vidOf(n) === pre.vid; }
   else if (pre && pre.slot === n) { /* la ranura tenia una altra càrrega prèvia: es reaprofita */ }
   if (pre?.slot === n) pre = null;
   log('transition', it.title, 'slot', n, 'phase', c.phase, quick ? 'quick' : 'xf');
@@ -134,18 +145,18 @@ function transition(it) {
   }
   cur = c; A = n; c.quick = quick;
   if (c.phase === 'ready') go(c);
-  else slotLoad(n, c.vid, c.start).catch(() => bad(c, 'load'));
+  else if (loading && st(n) === 1) go(c); // (ja ha arrencat)
+  else if (!loading) slotLoad(n, c.vid, c.start).catch(() => { if (c === cur) bad(c, 'load'); });
 }
 function go(c) {
   const p = P(c.slot); if (!p || c !== cur) return;
-  c.phase = 'play'; c.t0 = Date.now(); c.moveAt = Date.now(); c.lastT = -1;
-  try { if (Math.abs((p.getCurrentTime() || 0) - c.start) > 3) p.seekTo(c.start, true); p.unMute(); p.setVolume(0); slots[c.slot].sent = 0; if (!pausedLocal) p.playVideo(); } catch {}
+  c.phase = 'play'; c.t0 = c.playReq = Date.now(); c.moveAt = Date.now(); c.lastT = -1;
+  try { if (Math.abs((p.getCurrentTime() || 0) - c.start) > 3) p.seekTo(c.start, true); p.unMute(); p.setVolume(0); slots[c.slot].sent = 0; if (!pausedLocal) p.playVideo(); else p.pauseVideo(); } catch {}
   slots[c.slot].vol = 0;
   const xf = fading ? XF() : 1.5;
   ramp(c.slot, 100, c.quick && fading ? DJ.SKIP_XF_S : xf);
   show(c.slot);
   log('go', c.it.title, 'xf', xf);
-  setTimeout(() => { try { const d = p.getDuration(); if (c === cur && d > 0) H?.act('dur', { key: c.key, dur: d, t: p.getCurrentTime() || c.start, t0: c.start }); } catch {} }, 1500);
   voiceFor(c);
 }
 // frases d'en Coco DJ entre cançons (la música es baixa mentre parla)
@@ -160,49 +171,73 @@ function voiceFor(c) {
 }
 function advance(why) {
   if (!cur || cur.adv) return;
-  cur.adv = true; cur.advAt = Date.now();
-  log('advance', why, cur.it.title);
-  H?.act('advance', { from: cur.key });
+  cur.adv = true; cur.advAt = Date.now(); cur.adv1 = cur.adv1 || cur.advAt;
+  log('advance', why, cur.it.title, online() ? '' : '(offline)');
+  if (online()) H.act('advance', { from: cur.key });
+}
+// sense xarxa i la cançó s'acaba: la tele passa sola a la que ja té carregada (la que el servidor triaria) i ho diu en tornar
+function goAhead() {
+  const c = cur;
+  if (!c || ahead || !pre || pre.phase !== 'ready') return false;
+  log('offline: local advance to', pre.it.title);
+  ahead = c.key;
+  transition(pre.it, true);
+  return true;
 }
 
-// cada 250 ms: volums (fosos i veu), quan encadenar, càrrega prèvia, encallades
+// cada 125 ms: volums (fosos i veu); cada 250 ms, la resta: quan encadenar, càrrega prèvia, encallades, xarxa
+let ticks = 0, aheadAt = 0;
 function step() {
   if (!S || S.phase !== 'party' || S.party?.kind !== 'dj') return;
   const now = performance.now();
   const wantDuck = isSpeaking() ? 0.35 : 1;
-  duckV += Math.sign(wantDuck - duckV) * Math.min(Math.abs(wantDuck - duckV), 0.08);
-  for (const [i, s] of slots.entries()) {
+  duckV += Math.sign(wantDuck - duckV) * Math.min(Math.abs(wantDuck - duckV), 0.04);
+  for (let i = 0; i < 2; i++) {
+    const s = slots[i];
     if (!s?.p) continue;
     if (s.ramp) { const k = Math.min(1, (now - s.ramp.t0) / s.ramp.d); s.vol = s.ramp.from + (s.ramp.to - s.ramp.from) * (k * k * (3 - 2 * k)); if (k >= 1) s.ramp = null; }
     const v = Math.round(s.vol * master / 100 * (cur?.slot === i ? duckV : 1));
     if (v !== s.sent) { s.sent = v; try { s.p.setVolume(v); } catch {} }
   }
+  if (++ticks % 2) return;
   if (fading && now >= fading.until) { stopSlot(fading.slot); log('faded', fading.key); fading = null; }
   if (pausedLocal) return;
-  const c = cur;
-  if (c && (c.phase === 'load' || c.phase === 'ready') && Date.now() - c.loadAt > DJ.LOAD_TIMEOUT_S * 1000) { log('timeout', c.it.title); bad(c, 'timeout'); }
-  if (c && c.phase === 'play') {
-    const p = P(c.slot); let t = 0, d = 0;
-    try { t = p.getCurrentTime() || 0; d = p.getDuration() || 0; } catch {}
-    // el navegador no ha deixat sonar el vídeo amb so (cap toc a la pantalla): continua en silenci fins que algú toqui
-    if (st(c.slot) === 2 && Date.now() - c.t0 > 1500) { needTap = true; try { p.mute(); p.playVideo(); } catch {} c.moveAt = Date.now(); log('autoplay blocked: muted'); }
-    if (t > c.lastT + 0.05) { c.lastT = t; c.moveAt = Date.now(); }
-    else if (Date.now() - c.moveAt > DJ.STALL_S * 1000 && !c.adv) { log('stall', c.it.title); c.moveAt = Date.now() + 1e9; bad(c, 'stall'); }
-    if (d > 0) {
-      const maxPlay = c.it.by ? DJ.MAX_PLAY_S + 60 : DJ.MAX_PLAY_S; // les peticions sonen una mica més
-      const cut = Math.max(Math.min(c.start + 20, d - 1), Math.min(d - DJ.END_GAP_S, c.start + maxPlay));
-      c.cut = cut; c.t = t; c.d = d;
-      if (t >= cut) advance('cut');
-    }
-    if (c.adv && Date.now() - c.advAt > 6000 && S.party.cur?.key === c.key) { c.adv = false; log('advance retry'); } // (no ha arribat resposta: es torna a provar)
-    // càrrega prèvia de la que ve (quan ja no hi ha cap fos en marxa)
-    const up = S.party.queue[0] || S.party.next;
-    if (up && !fading && Date.now() - c.t0 > 3000 && (!pre || pre.key !== up.key) && !(pre?.key === up.key && pre.phase === 'fail')) {
-      const i = 1 - A;
-      pre = { key: up.key, it: up, slot: i, vid: up.yt, alt: up.alt || null, phase: 'load', start: startOf(up) };
-      log('preload', up.title, 'slot', i);
-      slotLoad(i, pre.vid, pre.start).catch(() => { if (pre) pre.phase = 'fail'; });
-    }
+  const c = cur, net = online(), ms = Date.now(), sc = S.party.cur;
+  // la tele, sense xarxa, ha passat sola a la següent: en tornar, el servidor s'hi posa
+  if (ahead) { if (sc?.key !== ahead) ahead = null; else if (net && ms - aheadAt > 3000) { aheadAt = ms; H.act('advance', { from: ahead }); } }
+  if (!c) return;
+  // l'avís de «no es pot reproduir» s'ha perdut (sense xarxa): es torna a enviar
+  if (c.bad && net && sc?.key === c.key && ms - c.badAt > 8000) { const code = c.bad; c.bad = false; bad(c, code); }
+  if (c.phase === 'load' || c.phase === 'ready') {
+    if (!net) c.loadAt = Math.max(c.loadAt, ms - (DJ.LOAD_TIMEOUT_S - 5) * 1000); // (sense xarxa no és culpa del vídeo)
+    if (ms - c.loadAt > DJ.LOAD_TIMEOUT_S * 1000) { log('timeout', c.it.title); bad(c, 'timeout'); }
+    return;
+  }
+  const p = P(c.slot); let t = 0, d = 0;
+  try { t = p.getCurrentTime() || 0; d = p.getDuration() || 0; } catch {}
+  // el navegador no ha deixat sonar el vídeo amb so (cap toc a la pantalla): continua en silenci fins que algú toqui
+  if (st(c.slot) === 2 && ms - c.playReq > 2500) { needTap = true; c.playReq = ms; try { p.mute(); p.playVideo(); } catch {} c.moveAt = ms; log('autoplay blocked: muted'); }
+  if (t > c.lastT + 0.05) { c.lastT = t; c.moveAt = ms; }
+  else if (!net) c.moveAt = Math.max(c.moveAt, ms - (DJ.STALL_S - 5) * 1000);
+  else if (ms - c.moveAt > DJ.STALL_S * 1000 && !c.adv) { log('stall', c.it.title); c.moveAt = ms + 1e9; bad(c, 'stall'); }
+  if (d > 0) {
+    const maxPlay = c.it.by ? DJ.MAX_PLAY_S + 60 : DJ.MAX_PLAY_S; // les peticions sonen una mica més
+    const cut = Math.max(Math.min(c.start + 20, d - 1), Math.min(d - DJ.END_GAP_S, c.start + maxPlay));
+    c.cut = cut; c.t = t; c.d = d;
+    if (t >= cut) advance('cut');
+    // durada i posició per a la barra dels mòbils (i per continuar on anava si es recarrega la tele)
+    if (net && sc?.key === c.key && !sc.playAt && ms - c.t0 > 1500 && ms - (c.durAt || 0) > 5000) { c.durAt = ms; H.act('dur', { key: c.key, dur: d, pos: t, t0: c.start }); } // (pos, no «t»: «t» és el tipus de missatge)
+  }
+  if (c.adv && ms - c.advAt > 6000 && sc?.key === c.key) { c.adv = false; log('advance retry'); } // (no ha arribat resposta: es torna a provar)
+  const up = ahead ? null : S.party.queue[0] || S.party.next;
+  // sense xarxa (o sense resposta i ja s'acaba): la tele passa sola a la que té preparada
+  if (c.adv && pre?.phase === 'ready' && up && pre.key === up.key && (!net || (ms - c.adv1 > 4000 && (st(c.slot) === 0 || t >= d - 2.5)))) { goAhead(); return; }
+  // càrrega prèvia de la que ve (quan ja no hi ha cap fos en marxa)
+  if (up && !fading && ms - c.t0 > 3000 && (!pre || pre.key !== up.key)) {
+    const i = 1 - A, r = { key: up.key, it: up, slot: i, vid: up.yt, alt: up.alt || null, phase: 'load', start: startOf(up) };
+    pre = r;
+    log('preload', up.title, 'slot', i);
+    slotLoad(i, r.vid, r.start).catch(() => { if (pre === r) r.phase = 'fail'; });
   }
 }
 
@@ -268,16 +303,16 @@ export function render(s, prev, root, ctx) {
   if (!built || !root.querySelector('.djtv')) build(root);
   wrap();
   document.documentElement.classList.add('djon');
-  if (!loop) loop = setInterval(step, 250);
+  if (!loop) loop = setInterval(step, 125);
   // pausa de la sala
   const wantPause = !!s.paused;
   if (wantPause !== pausedLocal) {
     pausedLocal = wantPause;
     for (const i of [0, 1]) { try { if (wantPause) P(i)?.pauseVideo(); else if ((cur?.slot === i && cur.phase === 'play') || fading?.slot === i) P(i)?.playVideo(); } catch {} }
-    if (!wantPause && cur) { cur.moveAt = Date.now(); if (cur.phase !== 'play') cur.loadAt = Date.now(); }
+    if (!wantPause && cur) { cur.moveAt = cur.playReq = Date.now(); if (cur.phase !== 'play') cur.loadAt = Date.now(); }
   }
   const c = G.cur;
-  if (c && (!cur || cur.key !== c.key)) transition(c);
+  if (c && (!cur || cur.key !== c.key) && c.key !== ahead) transition(c); // (ahead: la tele ja va per davant del servidor)
   else if (!c && cur) { // ja no sona res (cua buida i mode automàtic apagat)
     if (cur.phase === 'play') { fading = { slot: cur.slot, key: cur.key, until: performance.now() + 3000 }; ramp(cur.slot, 0, 3); } else stopSlot(cur.slot);
     cur = null;
@@ -292,8 +327,11 @@ export const music = () => null; // la música és la dels vídeos
 export function stop() {
   if (loop) { clearInterval(loop); loop = 0; }
   if (!built && !slots[0] && !slots[1]) return;
-  for (const i of [0, 1]) stopSlot(i);
-  cur = null; pre = null; fading = null; A = -1; built = false; lastEv = null; firstVoice = false; nAuto = 0; pausedLocal = false; needTap = false; saidEmpty = false;
+  // es destrueixen els reproductors (a la tele, cada iframe de YouTube ocupa molta memòria); en tornar es tornen a crear
+  gen++;
+  for (const i of [0, 1]) { const s = slots[i]; if (!s) continue; s.dead = true; s.ramp = null; try { s.p?.mute(); s.p?.stopVideo(); s.p?.destroy(); } catch {} slots[i] = null; }
+  document.getElementById('djwrap')?.remove();
+  cur = null; pre = null; fading = null; A = -1; built = false; ahead = null; lastEv = null; firstVoice = false; nAuto = 0; pausedLocal = false; needTap = false; saidEmpty = false;
   document.getElementById('djwrap')?.classList.remove('on');
   document.documentElement.classList.remove('djon');
 }

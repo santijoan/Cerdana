@@ -168,3 +168,16 @@ export function faceSVG(id) {
   const inner = id === "coco" ? coco() : DOGP[id] ? dog(id) : PEOPLE[id] ? person(id) : '<rect width="100" height="100" fill="#666"/>';
   return cache[id] = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
 }
+const urls = {};
+export function faceURL(id) {
+  if (!urls[id]) {
+    const svg = faceSVG(id);
+    try {
+      urls[id] = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    } catch {
+      urls[id] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+  }
+  return urls[id];
+}
+export const faceImg = (id) => `<img class="face-img" src="${faceURL(id)}" alt="" draggable="false">`;

@@ -7,6 +7,9 @@
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const HDRS = { 'user-agent': UA, 'accept-language': 'es-ES,es;q=0.9,en;q=0.6', accept: 'text/html,application/xhtml+xml', cookie: 'SOCS=CAI; CONSENT=YES+1; PREF=hl=es&gl=ES' };
 const rate = new Map(); // sala → [hores de les cerques]
+// YouTube pot tardar molt o no contestar: es talla abans que el mòbil es cansi d'esperar (el mòbil espera 9 s)
+const timeout = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
 
@@ -68,10 +71,10 @@ export async function ytApi(req, url, ctx) {
     try { const hit = await cache?.match(cacheKey); if (hit) return hit; } catch {}
     let items = null, why = '';
     try {
-      const r = await fetch('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&sp=EgIQAQ%253D%253D&hl=es&gl=ES', { headers: HDRS, redirect: 'follow' });
+      const r = await fetch('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&sp=EgIQAQ%253D%253D&hl=es&gl=ES', { headers: HDRS, redirect: 'follow', signal: timeout(5000) });
       if (!r.ok) why = 'HTTP ' + r.status;
       else if (/consent\.(youtube|google)\.com/.test(r.url)) why = 'consent';
-      else items = parseResults(await r.text());
+      else items = parseResults(await withTimeout(r.text(), 3000));
       if (!items && !why) why = 'parse';
     } catch (e) { why = 'fetch'; }
     if (!items) return json({ ok: false, error: 'YouTube no responde ahora mismo', why }, 502);
@@ -83,7 +86,7 @@ export async function ytApi(req, url, ctx) {
     const v = String(url.searchParams.get('v') || '');
     if (!/^[A-Za-z0-9_-]{11}$/.test(v)) return json({ ok: false, error: 'Vídeo no válido' }, 400);
     try {
-      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v), { headers: { 'user-agent': UA, 'accept-language': 'es-ES' } });
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v), { headers: { 'user-agent': UA, 'accept-language': 'es-ES' }, signal: timeout(4000) });
       if (r.status === 401 || r.status === 403 || r.status === 404 || r.status === 400) return json({ ok: true, embeddable: false, status: r.status });
       if (!r.ok) return json({ ok: false, error: 'YouTube no responde', status: r.status }, 502);
       const j = await r.json();

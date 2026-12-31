@@ -555,9 +555,14 @@ function cellCenter(i) {
   if (!r.width) return { x: 0, y: 0, w: 0, h: 0 };
   return cellCache[i] = { x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top + r.height / 2, w: r.width, h: r.height };
 }
+let pawnsStale = false;
 function placePawns() {
   var _a2, _b2;
   const s = S;
+  if ($("#s-game").classList.contains("under-scene")) {
+    pawnsStale = true;
+    return;
+  }
   if (!remPx) remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const layer = $("#pawns");
   const groups = {};
@@ -1094,6 +1099,10 @@ function coverGame(on) {
   const g = $("#s-game");
   if (!on) {
     g.classList.remove("under-scene");
+    if (pawnsStale && (S == null ? void 0 : S.turn)) {
+      pawnsStale = false;
+      placePawns();
+    }
     return;
   }
   const sc = $("#scene .sc");

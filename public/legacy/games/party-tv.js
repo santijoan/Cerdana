@@ -34,11 +34,13 @@ function ctxFor(s, BH) {
   };
 }
 export function renderParty(s, prev, BH, force = false, tick = false) {
-  var _a;
+  var _a, _b;
   const root = BH.$("#party");
   const M = MODS[(_a = s.party) == null ? void 0 : _a.kind];
   if (!M || !root) return;
   if (lastKind !== s.party.kind + ":" + s.games) {
+    const was = MODS[String(lastKind).split(":")[0]];
+    if (was && was !== M) (_b = was.stop) == null ? void 0 : _b.call(was);
     root.innerHTML = "";
     root._key = "";
     lastKind = s.party.kind + ":" + s.games;

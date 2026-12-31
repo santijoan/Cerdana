@@ -37,7 +37,7 @@ export function renderParty(s, prev, BH, force = false, tick = false) {
   const root = BH.$('#party');
   const M = MODS[s.party?.kind];
   if (!M || !root) return;
-  if (lastKind !== s.party.kind + ':' + s.games) { root.innerHTML = ''; root._key = ''; lastKind = s.party.kind + ':' + s.games; }
+  if (lastKind !== s.party.kind + ':' + s.games) { const was = MODS[String(lastKind).split(':')[0]]; if (was && was !== M) was.stop?.(); root.innerHTML = ''; root._key = ''; lastKind = s.party.kind + ':' + s.games; } // (d'un joc a un altre: s'atura l'anterior, p. ex. els vídeos del DJ)
   const ctx = ctxFor(s, BH);
   if (s.phase === 'partyOver') {
     if (tick) return;

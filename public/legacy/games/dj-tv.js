@@ -11,7 +11,13 @@ let cur = null;
 let pre = null;
 let fading = null;
 let duckV = 1, pausedLocal = false, needTap = false, errSaidAt = 0;
-document.addEventListener("pointerdown", () => {
+let gen = 0;
+let ahead = null;
+const online = () => {
+  var _a2;
+  return !!((_a2 = H == null ? void 0 : H.net) == null ? void 0 : _a2.connected);
+};
+const unlock = () => {
   var _a2, _b;
   if (!needTap || !cur) return;
   needTap = false;
@@ -20,7 +26,9 @@ document.addEventListener("pointerdown", () => {
     (_b = P(cur.slot)) == null ? void 0 : _b.playVideo();
   } catch {
   }
-}, true);
+};
+document.addEventListener("pointerdown", unlock, true);
+document.addEventListener("keydown", unlock, true);
 const QV = () => isLite() ? "medium" : null;
 const XF = () => isLite() ? DJ.XF_LITE_S : DJ.XF_S;
 const dbg = window.__djdbg = { log: [] };
@@ -61,8 +69,9 @@ function mkPlayer(i, vid) {
   const s = slots[i] || (slots[i] = { el: (wrap(), document.getElementById("djs" + i)), p: null, mk: null, vid: "", vol: 0, ramp: null, sent: -1 });
   if (s.p) return Promise.resolve(s.p);
   if (s.mk) return s.mk;
-  const q = QV();
-  s.mk = loadYT().then(() => new Promise((res) => {
+  const q = QV(), g = gen;
+  s.mk = loadYT().then(() => new Promise((res, rej) => {
+    if (g !== gen || slots[i] !== s) return rej(new Error("stopped"));
     const p = new window.YT.Player("djp" + i, {
       width: "100%",
       height: "100%",
@@ -70,20 +79,32 @@ function mkPlayer(i, vid) {
       host: "https://www.youtube-nocookie.com",
       playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, enablejsapi: 1, origin: location.origin, ...q ? { vq: q } : {} },
       events: { onReady: () => {
+        if (s.dead) {
+          try {
+            p.destroy();
+          } catch {
+          }
+          return rej(new Error("stopped"));
+        }
         s.p = p;
         s.vid = vid;
         s.fresh = true;
         res(p);
-      }, onStateChange: (e) => onState(i, e), onError: (e) => onError(i, e) }
+      }, onStateChange: (e) => {
+        if (!s.dead) onState(i, e);
+      }, onError: (e) => {
+        if (!s.dead) onError(i, e);
+      } }
     });
   }));
   return s.mk;
 }
 async function slotLoad(i, vid, start) {
   var _a2;
-  const had = !!((_a2 = slots[i]) == null ? void 0 : _a2.p);
+  const had = !!((_a2 = slots[i]) == null ? void 0 : _a2.p), g = gen;
   const p = await mkPlayer(i, vid);
   const s = slots[i];
+  if (g !== gen || !s || s.dead) throw new Error("stopped");
   try {
     p.mute();
     p.setVolume(0);
@@ -187,10 +208,13 @@ function onError(i, e) {
   if (cur && cur.slot === i) {
     log("error cur", code, cur.it.title);
     if (cur.alt && cur.vid !== cur.alt) {
-      cur.vid = cur.alt;
-      cur.phase = "load";
-      cur.loadAt = Date.now();
-      slotLoad(i, cur.vid, cur.start);
+      const c = cur;
+      c.vid = c.alt;
+      c.phase = "load";
+      c.loadAt = Date.now();
+      slotLoad(i, c.vid, c.start).catch(() => {
+        if (c === cur) bad(c, "load");
+      });
       return;
     }
     return bad(cur, code);
@@ -198,28 +222,32 @@ function onError(i, e) {
   if (pre && pre.slot === i) {
     log("error pre", code, pre.it.title);
     if (pre.alt && pre.vid !== pre.alt) {
-      pre.vid = pre.alt;
-      pre.phase = "load";
-      slotLoad(i, pre.vid, pre.start);
+      const r = pre;
+      r.vid = r.alt;
+      r.phase = "load";
+      slotLoad(i, r.vid, r.start).catch(() => {
+        if (pre === r) r.phase = "fail";
+      });
       return;
     }
     pre.phase = "fail";
-    H == null ? void 0 : H.act("bad", { key: pre.key, yt: pre.it.yt, code });
+    if (online()) H.act("bad", { key: pre.key, yt: pre.it.yt, code });
   }
 }
 function bad(c, code) {
   if (c.bad) return;
-  c.bad = true;
-  H == null ? void 0 : H.act("bad", { key: c.key, yt: c.it.yt, code });
+  c.bad = code;
+  c.badAt = Date.now();
+  if (online()) H.act("bad", { key: c.key, yt: c.it.yt, code });
   if (Date.now() - errSaidAt > 6e4) {
     errSaidAt = Date.now();
     say(DJ_LINES.error);
   }
 }
 const startOf = (it) => Math.max(0, Number(it.start) || 0);
-function transition(it) {
+function transition(it, local = false) {
   var _a2, _b, _c;
-  const old = cur, quick = ((_a2 = S.party.cur) == null ? void 0 : _a2.why) === "skip" || ((_b = S.party.cur) == null ? void 0 : _b.why) === "bad" || !old || old.phase !== "play";
+  const old = cur, quick = !local && (((_a2 = S.party.cur) == null ? void 0 : _a2.why) === "skip" || ((_b = S.party.cur) == null ? void 0 : _b.why) === "bad" || !old || old.phase !== "play");
   let n;
   if (pre && pre.key === it.key && pre.phase !== "fail") n = pre.slot;
   else n = A < 0 ? 0 : 1 - A;
@@ -229,11 +257,19 @@ function transition(it) {
   }
   if (old && old.slot === n) stopSlot(n);
   const c = { key: it.key, it, slot: n, vid: it.yt, alt: it.alt || null, phase: "load", loadAt: Date.now(), start: startOf(it), adv: false, lastT: -1, moveAt: Date.now() };
-  const late = (H.now() - (((_c = S.party.cur) == null ? void 0 : _c.startAt) || H.now())) / 1e3;
-  if (!old && late > 6 && late < 240) c.start += late;
+  const sc = !local && !old && ((_c = S.party.cur) == null ? void 0 : _c.key) === it.key ? S.party.cur : null;
+  if (sc == null ? void 0 : sc.playAt) {
+    const pos = (H.now() - sc.playAt) / 1e3;
+    if (pos > c.start + 6 && pos < c.start + 280) c.start = pos;
+  } else if (sc) {
+    const late = (H.now() - (sc.startAt || H.now())) / 1e3;
+    if (late > 6 && late < 240) c.start += late;
+  }
+  let loading = false;
   if (pre && pre.key === it.key && pre.phase !== "fail") {
     c.vid = pre.vid;
     if (pre.phase === "ready") c.phase = "ready";
+    else loading = !!P(n) && vidOf(n) === pre.vid;
   } else if (pre && pre.slot === n) {
   }
   if ((pre == null ? void 0 : pre.slot) === n) pre = null;
@@ -248,13 +284,16 @@ function transition(it) {
   A = n;
   c.quick = quick;
   if (c.phase === "ready") go(c);
-  else slotLoad(n, c.vid, c.start).catch(() => bad(c, "load"));
+  else if (loading && st(n) === 1) go(c);
+  else if (!loading) slotLoad(n, c.vid, c.start).catch(() => {
+    if (c === cur) bad(c, "load");
+  });
 }
 function go(c) {
   const p = P(c.slot);
   if (!p || c !== cur) return;
   c.phase = "play";
-  c.t0 = Date.now();
+  c.t0 = c.playReq = Date.now();
   c.moveAt = Date.now();
   c.lastT = -1;
   try {
@@ -263,6 +302,7 @@ function go(c) {
     p.setVolume(0);
     slots[c.slot].sent = 0;
     if (!pausedLocal) p.playVideo();
+    else p.pauseVideo();
   } catch {
   }
   slots[c.slot].vol = 0;
@@ -270,13 +310,6 @@ function go(c) {
   ramp(c.slot, 100, c.quick && fading ? DJ.SKIP_XF_S : xf);
   show(c.slot);
   log("go", c.it.title, "xf", xf);
-  setTimeout(() => {
-    try {
-      const d = p.getDuration();
-      if (c === cur && d > 0) H == null ? void 0 : H.act("dur", { key: c.key, dur: d, t: p.getCurrentTime() || c.start, t0: c.start });
-    } catch {
-    }
-  }, 1500);
   voiceFor(c);
 }
 function voiceFor(c) {
@@ -297,16 +330,27 @@ function advance(why) {
   if (!cur || cur.adv) return;
   cur.adv = true;
   cur.advAt = Date.now();
-  log("advance", why, cur.it.title);
-  H == null ? void 0 : H.act("advance", { from: cur.key });
+  cur.adv1 = cur.adv1 || cur.advAt;
+  log("advance", why, cur.it.title, online() ? "" : "(offline)");
+  if (online()) H.act("advance", { from: cur.key });
 }
+function goAhead() {
+  const c = cur;
+  if (!c || ahead || !pre || pre.phase !== "ready") return false;
+  log("offline: local advance to", pre.it.title);
+  ahead = c.key;
+  transition(pre.it, true);
+  return true;
+}
+let ticks = 0, aheadAt = 0;
 function step() {
-  var _a2, _b;
+  var _a2;
   if (!S || S.phase !== "party" || ((_a2 = S.party) == null ? void 0 : _a2.kind) !== "dj") return;
   const now = performance.now();
   const wantDuck = isSpeaking() ? 0.35 : 1;
-  duckV += Math.sign(wantDuck - duckV) * Math.min(Math.abs(wantDuck - duckV), 0.08);
-  for (const [i, s] of slots.entries()) {
+  duckV += Math.sign(wantDuck - duckV) * Math.min(Math.abs(wantDuck - duckV), 0.04);
+  for (let i = 0; i < 2; i++) {
+    const s = slots[i];
     if (!(s == null ? void 0 : s.p)) continue;
     if (s.ramp) {
       const k = Math.min(1, (now - s.ramp.t0) / s.ramp.d);
@@ -322,64 +366,90 @@ function step() {
       }
     }
   }
+  if (++ticks % 2) return;
   if (fading && now >= fading.until) {
     stopSlot(fading.slot);
     log("faded", fading.key);
     fading = null;
   }
   if (pausedLocal) return;
-  const c = cur;
-  if (c && (c.phase === "load" || c.phase === "ready") && Date.now() - c.loadAt > DJ.LOAD_TIMEOUT_S * 1e3) {
-    log("timeout", c.it.title);
-    bad(c, "timeout");
+  const c = cur, net = online(), ms = Date.now(), sc = S.party.cur;
+  if (ahead) {
+    if ((sc == null ? void 0 : sc.key) !== ahead) ahead = null;
+    else if (net && ms - aheadAt > 3e3) {
+      aheadAt = ms;
+      H.act("advance", { from: ahead });
+    }
   }
-  if (c && c.phase === "play") {
-    const p = P(c.slot);
-    let t = 0, d = 0;
+  if (!c) return;
+  if (c.bad && net && (sc == null ? void 0 : sc.key) === c.key && ms - c.badAt > 8e3) {
+    const code = c.bad;
+    c.bad = false;
+    bad(c, code);
+  }
+  if (c.phase === "load" || c.phase === "ready") {
+    if (!net) c.loadAt = Math.max(c.loadAt, ms - (DJ.LOAD_TIMEOUT_S - 5) * 1e3);
+    if (ms - c.loadAt > DJ.LOAD_TIMEOUT_S * 1e3) {
+      log("timeout", c.it.title);
+      bad(c, "timeout");
+    }
+    return;
+  }
+  const p = P(c.slot);
+  let t = 0, d = 0;
+  try {
+    t = p.getCurrentTime() || 0;
+    d = p.getDuration() || 0;
+  } catch {
+  }
+  if (st(c.slot) === 2 && ms - c.playReq > 2500) {
+    needTap = true;
+    c.playReq = ms;
     try {
-      t = p.getCurrentTime() || 0;
-      d = p.getDuration() || 0;
+      p.mute();
+      p.playVideo();
     } catch {
     }
-    if (st(c.slot) === 2 && Date.now() - c.t0 > 1500) {
-      needTap = true;
-      try {
-        p.mute();
-        p.playVideo();
-      } catch {
-      }
-      c.moveAt = Date.now();
-      log("autoplay blocked: muted");
+    c.moveAt = ms;
+    log("autoplay blocked: muted");
+  }
+  if (t > c.lastT + 0.05) {
+    c.lastT = t;
+    c.moveAt = ms;
+  } else if (!net) c.moveAt = Math.max(c.moveAt, ms - (DJ.STALL_S - 5) * 1e3);
+  else if (ms - c.moveAt > DJ.STALL_S * 1e3 && !c.adv) {
+    log("stall", c.it.title);
+    c.moveAt = ms + 1e9;
+    bad(c, "stall");
+  }
+  if (d > 0) {
+    const maxPlay = c.it.by ? DJ.MAX_PLAY_S + 60 : DJ.MAX_PLAY_S;
+    const cut = Math.max(Math.min(c.start + 20, d - 1), Math.min(d - DJ.END_GAP_S, c.start + maxPlay));
+    c.cut = cut;
+    c.t = t;
+    c.d = d;
+    if (t >= cut) advance("cut");
+    if (net && (sc == null ? void 0 : sc.key) === c.key && !sc.playAt && ms - c.t0 > 1500 && ms - (c.durAt || 0) > 5e3) {
+      c.durAt = ms;
+      H.act("dur", { key: c.key, dur: d, pos: t, t0: c.start });
     }
-    if (t > c.lastT + 0.05) {
-      c.lastT = t;
-      c.moveAt = Date.now();
-    } else if (Date.now() - c.moveAt > DJ.STALL_S * 1e3 && !c.adv) {
-      log("stall", c.it.title);
-      c.moveAt = Date.now() + 1e9;
-      bad(c, "stall");
-    }
-    if (d > 0) {
-      const maxPlay = c.it.by ? DJ.MAX_PLAY_S + 60 : DJ.MAX_PLAY_S;
-      const cut = Math.max(Math.min(c.start + 20, d - 1), Math.min(d - DJ.END_GAP_S, c.start + maxPlay));
-      c.cut = cut;
-      c.t = t;
-      c.d = d;
-      if (t >= cut) advance("cut");
-    }
-    if (c.adv && Date.now() - c.advAt > 6e3 && ((_b = S.party.cur) == null ? void 0 : _b.key) === c.key) {
-      c.adv = false;
-      log("advance retry");
-    }
-    const up = S.party.queue[0] || S.party.next;
-    if (up && !fading && Date.now() - c.t0 > 3e3 && (!pre || pre.key !== up.key) && !((pre == null ? void 0 : pre.key) === up.key && pre.phase === "fail")) {
-      const i = 1 - A;
-      pre = { key: up.key, it: up, slot: i, vid: up.yt, alt: up.alt || null, phase: "load", start: startOf(up) };
-      log("preload", up.title, "slot", i);
-      slotLoad(i, pre.vid, pre.start).catch(() => {
-        if (pre) pre.phase = "fail";
-      });
-    }
+  }
+  if (c.adv && ms - c.advAt > 6e3 && (sc == null ? void 0 : sc.key) === c.key) {
+    c.adv = false;
+    log("advance retry");
+  }
+  const up = ahead ? null : S.party.queue[0] || S.party.next;
+  if (c.adv && (pre == null ? void 0 : pre.phase) === "ready" && up && pre.key === up.key && (!net || ms - c.adv1 > 4e3 && (st(c.slot) === 0 || t >= d - 2.5))) {
+    goAhead();
+    return;
+  }
+  if (up && !fading && ms - c.t0 > 3e3 && (!pre || pre.key !== up.key)) {
+    const i = 1 - A, r = { key: up.key, it: up, slot: i, vid: up.yt, alt: up.alt || null, phase: "load", start: startOf(up) };
+    pre = r;
+    log("preload", up.title, "slot", i);
+    slotLoad(i, r.vid, r.start).catch(() => {
+      if (pre === r) r.phase = "fail";
+    });
   }
 }
 const PL = (id) => S.players.find((p) => p.id === id);
@@ -480,7 +550,7 @@ export function render(s, prev, root, ctx) {
   if (!built || !root.querySelector(".djtv")) build(root);
   wrap();
   document.documentElement.classList.add("djon");
-  if (!loop) loop = setInterval(step, 250);
+  if (!loop) loop = setInterval(step, 125);
   const wantPause = !!s.paused;
   if (wantPause !== pausedLocal) {
     pausedLocal = wantPause;
@@ -492,12 +562,12 @@ export function render(s, prev, root, ctx) {
       }
     }
     if (!wantPause && cur) {
-      cur.moveAt = Date.now();
+      cur.moveAt = cur.playReq = Date.now();
       if (cur.phase !== "play") cur.loadAt = Date.now();
     }
   }
   const c = G.cur;
-  if (c && (!cur || cur.key !== c.key)) transition(c);
+  if (c && (!cur || cur.key !== c.key) && c.key !== ahead) transition(c);
   else if (!c && cur) {
     if (cur.phase === "play") {
       fading = { slot: cur.slot, key: cur.key, until: performance.now() + 3e3 };
@@ -519,25 +589,40 @@ export function render(s, prev, root, ctx) {
 export const tick = true;
 export const music = () => null;
 export function stop() {
-  var _a2;
+  var _a2, _b, _c, _d, _e;
   if (loop) {
     clearInterval(loop);
     loop = 0;
   }
   if (!built && !slots[0] && !slots[1]) return;
-  for (const i of [0, 1]) stopSlot(i);
+  gen++;
+  for (const i of [0, 1]) {
+    const s = slots[i];
+    if (!s) continue;
+    s.dead = true;
+    s.ramp = null;
+    try {
+      (_a2 = s.p) == null ? void 0 : _a2.mute();
+      (_b = s.p) == null ? void 0 : _b.stopVideo();
+      (_c = s.p) == null ? void 0 : _c.destroy();
+    } catch {
+    }
+    slots[i] = null;
+  }
+  (_d = document.getElementById("djwrap")) == null ? void 0 : _d.remove();
   cur = null;
   pre = null;
   fading = null;
   A = -1;
   built = false;
+  ahead = null;
   lastEv = null;
   firstVoice = false;
   nAuto = 0;
   pausedLocal = false;
   needTap = false;
   saidEmpty = false;
-  (_a2 = document.getElementById("djwrap")) == null ? void 0 : _a2.classList.remove("on");
+  (_e = document.getElementById("djwrap")) == null ? void 0 : _e.classList.remove("on");
   document.documentElement.classList.remove("djon");
 }
 dbg.seekEnd = (left = 15) => {

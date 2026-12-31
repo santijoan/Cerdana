@@ -46,6 +46,7 @@ function pickAuto(st) {
   return track(G, { yt: v.yt, alt: v.alt || null, title: v.title, artist: v.artist, id: v.id, start: START[v.id] ?? DJ.START_S, by: null });
 }
 const track = (G, t) => ({ key: 'k' + ++G.n, ...t });
+const SKIP_GUARD_MS = 1500; // una cançó que acaba de començar no es pot tornar a saltar fins al cap d'1,5 s
 
 // ---------- encadenament ----------
 // passa a la següent: primer la cua de peticions, després la tria automàtica (si està engegada)
@@ -71,8 +72,11 @@ function sortQueue(G) {
 // l'amfitrió (pot saltar, reordenar, treure i canviar el mode automàtic): el primer de la família que hi és; si se'n va, el següent
 function ensureHost(st) {
   const G = st.party;
-  if (G.host && st.players.some((p) => p.id === G.host)) return G.host;
-  G.host = st.players.find((p) => !p.guest)?.id || st.players[0]?.id || null;
+  const h = G.host && st.players.find((p) => p.id === G.host);
+  if (h && h.connected !== false) return G.host;
+  // (si el mòbil de qui mana s'ha desconnectat, mana el següent que hi és; si no hi ha ningú, es queda com estava)
+  const on = st.players.filter((p) => p.connected !== false);
+  G.host = (on.find((p) => !p.guest) || on[0] || h || st.players.find((p) => !p.guest) || st.players[0])?.id || null;
   return G.host;
 }
 const isHost = (st, me) => !!me && ensureHost(st) === me.id;
@@ -134,6 +138,7 @@ export function act(st, me, team, msg, now) {
     }
     case 'skip': {
       if (!G.cur) return err();
+      if (now - (G.cur.startAt || 0) < SKIP_GUARD_MS) return ok(); // (doble toc: no se salta també la següent)
       if (isHost(st, me) || G.cur.by === me.id) { G.ev = { id: ++G.n, k: 'skip', text: `${me.name} ha pasado a la siguiente` }; return advance(st, now, 'skip'); }
       if (!G.skips.includes(me.id)) G.skips.push(me.id);
       const need = skipNeed(st);
@@ -168,7 +173,7 @@ export function tvAct(st, msg, now) {
       if (!G.cur || G.cur.key !== msg.from) return ok(); // (ja s'ha fet: una altra tele, o un salt)
       return advance(st, now, 'next');
     }
-    case 'skip': if (!G.cur) return err(); G.ev = { id: ++G.n, k: 'skip', text: '⏭️ ¡La siguiente!' }; return advance(st, now, 'skip');
+    case 'skip': if (!G.cur) return err(); if (now - (G.cur.startAt || 0) < SKIP_GUARD_MS) return ok(); G.ev = { id: ++G.n, k: 'skip', text: '⏭️ ¡La siguiente!' }; return advance(st, now, 'skip');
     case 'auto': return setAuto(st, !!msg.on, now);
     case 'del': G.queue = G.queue.filter((x) => x.key !== msg.key); return ok();
     case 'top': { const q = G.queue.find((x) => x.key === msg.key); if (!q) return err(); q.pin = -(++G.n); sortQueue(G); return ok(); }
@@ -185,7 +190,7 @@ export function tvAct(st, msg, now) {
       return ok();
     }
     case 'dur': { // la tele ja sap quant dura el vídeo que sona (per a la barra dels mòbils)
-      if (G.cur?.key === msg.key && Number(msg.dur) > 0) { G.cur.dur = Math.round(Number(msg.dur)); G.cur.from = Math.max(0, Math.round(Number(msg.t0) || 0)); G.cur.playAt = now - Math.round((Number(msg.t) || 0) * 1000); }
+      if (G.cur?.key === msg.key && Number(msg.dur) > 0) { G.cur.dur = Math.round(Number(msg.dur)); G.cur.from = Math.max(0, Math.round(Number(msg.t0) || 0)); G.cur.playAt = now - Math.round((Number(msg.pos) || 0) * 1000); }
       return ok();
     }
   }

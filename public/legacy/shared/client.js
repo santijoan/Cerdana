@@ -1,12 +1,42 @@
 import { CARD, SUSPECTS, SPACE_INFO, KIND_LABEL, solText } from "./data.js";
-import { faceSVG } from "./faces.js";
+import { faceImg } from "./faces.js";
 import { roomImg } from "./rooms.js";
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const SUS = Object.fromEntries(SUSPECTS.map((s) => [s.id, s]));
 export function connect(code, role, pid, handlers) {
-  let ws, alive = false, timer, retry = 0, closedByUs = false;
+  let ws, alive = false, timer, retry = 0, closedByUs = false, lastIn = 0, probeT = 0;
+  const revive = () => {
+    var _a;
+    if (closedByUs) return;
+    const old = ws;
+    if (old) {
+      old.onclose = null;
+      old.onmessage = null;
+      try {
+        old.close();
+      } catch {
+      }
+    }
+    ws = null;
+    alive = false;
+    clearInterval(timer);
+    (_a = handlers.onStatus) == null ? void 0 : _a.call(handlers, false);
+    open();
+  };
+  const probe = (ms) => {
+    if (!alive || probeT) return;
+    const t0 = Date.now();
+    try {
+      ws.send('{"t":"ping"}');
+    } catch {
+    }
+    probeT = setTimeout(() => {
+      probeT = 0;
+      if (alive && lastIn < t0) revive();
+    }, ms);
+  };
   const proto = location.protocol === "https:" ? "wss" : "ws";
   const api = {
     send(obj) {
@@ -35,7 +65,9 @@ export function connect(code, role, pid, handlers) {
       ws.send(JSON.stringify({ t: "hello", role, pid }));
       (_a = handlers.onStatus) == null ? void 0 : _a.call(handlers, true);
       clearInterval(timer);
+      lastIn = Date.now();
       timer = setInterval(() => {
+        if (Date.now() - lastIn > 35e3) return revive();
         try {
           ws.send('{"t":"ping"}');
         } catch {
@@ -44,6 +76,7 @@ export function connect(code, role, pid, handlers) {
     };
     ws.onmessage = (e) => {
       var _a, _b, _c, _d, _e;
+      lastIn = Date.now();
       const m = JSON.parse(e.data);
       if (m.t === "state") (_a = handlers.onState) == null ? void 0 : _a.call(handlers, m.s);
       else if (m.t === "photos") (_b = handlers.onPhotos) == null ? void 0 : _b.call(handlers, m.photos);
@@ -66,9 +99,17 @@ export function connect(code, role, pid, handlers) {
   }
   open();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !closedByUs) open();
+    if (document.visibilityState === "visible" && !closedByUs) {
+      open();
+      probe(4e3);
+    }
   });
-  window.addEventListener("online", () => !closedByUs && open());
+  window.addEventListener("online", () => {
+    if (!closedByUs) {
+      open();
+      probe(4e3);
+    }
+  });
   return api;
 }
 export const colorOf = (p) => {
@@ -91,7 +132,7 @@ export function avatar(p, photos, cls = "") {
     const ini = esc((p.ownName || p.name || "?").trim().charAt(0).toUpperCase());
     return `<span class="av ${cls}" style="${style}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${colorOf(p)}"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="Fredoka, sans-serif" font-weight="700" font-size="52" fill="#fff">${ini}</text></svg></span>`;
   }
-  return `<span class="av ${cls}" style="${style}">${faceSVG(charId)}</span>`;
+  return `<span class="av ${cls}" style="${style}">${faceImg(charId)}</span>`;
 }
 export function cardHTML(id, opts = {}) {
   var _a, _b;
@@ -100,7 +141,7 @@ export function cardHTML(id, opts = {}) {
   const pl = (_a = opts.players) == null ? void 0 : _a.find((p) => p.char === id);
   const photo = pl && ((_b = opts.photos) == null ? void 0 : _b[pl.id]);
   let pic;
-  if (c.kind === "suspect") pic = photo ? `<img src="${photo}" alt="">` : `<span class="face">${faceSVG(id)}</span>`;
+  if (c.kind === "suspect") pic = photo ? `<img src="${photo}" alt="">` : `<span class="face">${faceImg(id)}</span>`;
   else if (c.kind === "room") pic = `<span class="rimg">${roomImg(id)}</span>`;
   else pic = `<span class="emo">${c.emoji}</span>`;
   return `<div class="card k-${c.kind} ${opts.cls || ""}" data-card="${id}" ${opts.attrs || ""}>
