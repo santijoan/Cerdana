@@ -77,6 +77,8 @@ void main(){
   float h = clamp(d.y, -0.2, 1.0);
   vec3 col = mix(hor, zen, pow(max(h, 0.0), 0.55));
   col = mix(col, haze, smoothstep(0.12, -0.05, h));
+  // per sota de l'horitzó (més enllà del pla llunyà): la vall d'oliverars esvaïda, no un buit blanc
+  col = mix(col, mix(haze, vec3(0.3, 0.3, 0.17), 0.55), smoothstep(-0.005, -0.1, d.y));
   float s = max(dot(d, sunDir), 0.0);
   col += vec3(1.0, 0.75, 0.45) * (pow(s, 6.0) * 0.35 + pow(s, 64.0) * 0.6) ;
   col += vec3(1.0, 0.95, 0.85) * smoothstep(0.9993, 0.99975, s) * hdr;
@@ -147,7 +149,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   const mtex = new THREE.CanvasTexture(TX.mountains(tier ? 2048 : 1024));
   mtex.colorSpace = THREE.SRGBColorSpace;
   mtex.wrapS = THREE.RepeatWrapping;
-  const mts = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.96, R * 0.24, 48, 1, true), new THREE.MeshBasicMaterial({ map: mtex, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, color: "#f3e6d6" }));
+  const mts = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.96, R * 0.48, 48, 1, true), new THREE.MeshBasicMaterial({ map: mtex, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, color: "#f3e6d6" }));
   mts.renderOrder = -9;
   mts.frustumCulled = false;
   scene.add(mts);
@@ -157,14 +159,19 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   og.fillStyle = "#a3906a";
   og.fillRect(0, 0, 128, 128);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-    og.fillStyle = "#5d6a3c";
+    const cx = 16 + x * 32 + (x * 7 + y * 3) % 5 - 2, cy = 16 + y * 32 + (x * 5 + y * 11) % 5 - 2;
+    og.fillStyle = "#4a5530";
     og.beginPath();
-    og.arc(16 + x * 32, 16 + y * 32, 9, 0, 7);
+    og.arc(cx + 2, cy + 2, 10, 0, 7);
+    og.fill();
+    og.fillStyle = ["#5d6a3c", "#66743f", "#56633a"][(x + y) % 3];
+    og.beginPath();
+    og.arc(cx, cy, 9, 0, 7);
     og.fill();
   }
   const otex = new THREE.CanvasTexture(oc);
   otex.wrapS = otex.wrapT = THREE.RepeatWrapping;
-  otex.repeat.set(R / 14, R / 14);
+  otex.repeat.set(R / 28, R / 28);
   otex.colorSpace = THREE.SRGBColorSpace;
   const edgeH = (() => {
     let s = 0, n = 0;
@@ -175,8 +182,14 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     return s / n;
   })();
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.2, R * 2.2), new THREE.MeshLambertMaterial({ map: otex }));
+  const lowH = (() => {
+    let m = Infinity;
+    for (let x = city.minX; x <= city.maxX; x += 25) m = Math.min(m, city.H(x, city.minZ), city.H(x, city.maxZ));
+    for (let z = city.minZ; z <= city.maxZ; z += 25) m = Math.min(m, city.H(city.minX, z), city.H(city.maxX, z));
+    return m;
+  })();
   outer.rotation.x = -Math.PI / 2;
-  outer.position.y = edgeH - 6;
+  outer.position.y = Math.min(edgeH - 6, lowH - 1.5);
   outer.renderOrder = -1;
   scene.add(outer);
   const envRT = new THREE.WebGLCubeRenderTarget(tier ? 128 : 32, { type: THREE.UnsignedByteType });
@@ -924,7 +937,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     const renderView = (i, target) => {
       const c = cams[i];
       sky.position.copy(c.position);
-      mts.position.set(c.position.x, edgeH + R * 0.08, c.position.z);
+      mts.position.set(c.position.x, edgeH - R * 0.04, c.position.z);
       outer.position.x = c.position.x;
       outer.position.z = c.position.z;
       otex.offset.set(c.position.x / (R * 2.2) * otex.repeat.x, -c.position.z / (R * 2.2) * otex.repeat.y);

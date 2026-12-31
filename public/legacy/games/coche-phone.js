@@ -67,7 +67,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", stopAll);
 window.addEventListener("blur", stopAll);
 setInterval(() => {
-  if (!document.querySelector(".ccp")) document.documentElement.classList.remove("cc-lock");
+  if (!document.querySelector(".ccp") && document.documentElement.classList.contains("cc-lock")) document.documentElement.classList.remove("cc-lock");
 }, 500);
 const carSVG = (c) => `<svg viewBox="0 0 80 40" class="cc-mini"><path d="M6 28 Q6 18 16 17 L24 9 Q27 6 33 6 L52 6 Q58 6 61 10 L67 17 Q76 18 76 28 L76 31 L6 31Z" fill="${c}"/><path d="M27 10 L33 9 L45 9 L45 17 L22 17Z M49 9 L55 9 Q58 9 60 12 L63 17 L49 17Z" fill="#bfe3ff"/><circle cx="21" cy="31" r="6.5" fill="#222"/><circle cx="21" cy="31" r="2.6" fill="#aaa"/><circle cx="61" cy="31" r="6.5" fill="#222"/><circle cx="61" cy="31" r="2.6" fill="#aaa"/></svg>`;
 const names = (ctx, ids) => {
@@ -177,7 +177,10 @@ function showLive() {
       }
     }
     const p = document.getElementById("ccPts");
-    if (p) p.textContent = `${pts} pts`;
+    if (p && p._t !== pts) {
+      p._t = pts;
+      p.textContent = `${pts} pts`;
+    }
     const i = document.getElementById("ccInfo");
     if (i && secs >= 0) {
       const t = `⏱️ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}${dmg > 0 ? ` · 🔧 ${dmg}%` : ""}`;

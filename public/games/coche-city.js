@@ -4,6 +4,7 @@
 // es fa a trossos (await pause()) perquè la tele no es pengi mentre es construeix.
 import * as THREE from '/vendor/three.module.min.js';
 import * as TX from './coche-tex.js';
+import * as LM from './coche-landmarks.js';
 
 export const CH = 160; // mida de cada zona (m)
 export const SUN = new THREE.Vector3(-0.68, 0.6, 0.42).normalize(); // cap al sol: tarda daurada, des de l'oest-sud-oest
@@ -111,9 +112,13 @@ function groundMaterial(base, surf, detail, Q) {
         float d = w.r * mix(dC.r, dA.r, 0.25) + w.b * dB.b + (1.0 - w.r - w.b) * (0.25 + dA.g * 0.75);
         sampledDiffuseColor.rgb *= mix(1.0, d * 1.55, detK);
         diffuseColor *= sampledDiffuseColor;
+      #endif`).replace('#include <fog_fragment>', `
+      #ifdef USE_FOG
+        // el terra s'esvaeix menys que els edificis: des dels miradors es veu la vall d'oliveres fins lluny
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, smoothstep( fogNear, fogFar, vFogDepth ) * 0.5 );
       #endif`);
   };
-  m.customProgramCacheKey = () => 'ubGround2' + Q.detail;
+  m.customProgramCacheKey = () => 'ubGround3' + Q.detail;
   return m;
 }
 
@@ -133,6 +138,7 @@ export async function buildCity(map, Q, onProg = () => {}) {
   const mk = (c, rep = true) => { const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Q.aniso; return t; };
   const tFacade = mk(TX.facade(S)); tFacade.wrapT = THREE.ClampToEdgeWrapping;
   const tStone = mk(TX.ashlar(S)), tTiles = mk(TX.tiles(S));
+  const tDeco = mk(LM.decoAtlas(Math.min(512, S)), false); // monuments: portades, rellotge, campanars, ceràmica…
   const tDet = mk(TX.groundDetail(Math.min(256, S))); tDet.colorSpace = THREE.NoColorSpace;
   await pause(); onProg(0.05);
 
@@ -151,14 +157,17 @@ export async function buildCity(map, Q, onProg = () => {}) {
   // fons: terra d'oliverar
   const r = TX.rng(9);
   // soroll de terra amb una rajola de 128 px repetida (molt més barat que milers de rectangles a la tele)
-  const tile = (base, dots, n, rad) => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'); q.fillStyle = base; q.fillRect(0, 0, 128, 128); for (let i = 0; i < n; i++) { q.fillStyle = dots[i % dots.length]; q.beginPath(); q.arc(r() * 128, r() * 128, rad * (0.5 + r()), 0, 7); q.fill(); } return g.createPattern(c, 'repeat'); };
-  const pDirt = tile('#a89a76', ['#8c7e5a40', '#6f623f33', '#b9ab8840', '#7a6a4a30'], 260, 1.4);
+  let lastTile = null;
+  const tile = (base, dots, n, rad) => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'); q.fillStyle = base; q.fillRect(0, 0, 128, 128); for (let i = 0; i < n; i++) { q.fillStyle = dots[i % dots.length]; q.beginPath(); q.arc(r() * 128, r() * 128, rad * (0.5 + r()), 0, 7); q.fill(); } lastTile = c; return g.createPattern(c, 'repeat'); };
+  const pDirt = tile('#a89a76', ['#8c7e5a40', '#6f623f33', '#b9ab8840', '#7a6a4a30'], 260, 1.4), dirtC = lastTile, pDirtC = () => dirtC;
+  // oliverar: terra ocre amb fileres d'oliveres cada ~8 m (el que es veu des dels miradors cap a Sierra Mágina)
+  const pOlive = (() => { const c = document.createElement('canvas'), S2 = 128; c.width = c.height = S2; const q = c.getContext('2d'); q.drawImage(pDirtC(), 0, 0); const sp = S2 / Math.round(S2 / (8 * px)); for (let y = sp / 2; y < S2; y += sp) for (let x = sp / 2; x < S2; x += sp) { const jx = (r() - 0.5) * sp * 0.25, jy = (r() - 0.5) * sp * 0.25, rr = Math.max(1, sp * (0.22 + r() * 0.08)); q.fillStyle = '#3f4a2a88'; q.beginPath(); q.arc(x + jx + rr * 0.4, y + jy + rr * 0.4, rr, 0, 7); q.fill(); q.fillStyle = r() < 0.5 ? '#5f6d3d' : '#6b7843'; q.beginPath(); q.arc(x + jx, y + jy, rr, 0, 7); q.fill(); } return g.createPattern(c, 'repeat'); })();
   const pGreen = tile('#7d8f4e', ['#5a6e3466', '#8ea25a55', '#4d602c55'], 120, 3);
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = pDirt; g.fillRect(0, 0, gw, gh); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = pOlive; g.fillRect(0, 0, gw, gh); void pDirt; g.restore();
   sg.fillStyle = '#000'; sg.fillRect(0, 0, scv.width, scv.height / ys);
   const AREA_COL = { plaza: '#cdbb9c', park: '#7d8f4e', garden: '#7f9450', grass: '#8b9a57', olive: '#a39069', parking: '#8a8580', water: '#5d8fb0' };
   for (const a of map.areas || []) {
-    g.fillStyle = AREA_COL[a.k] || '#b0a080'; path(g, a.p, px, true); g.fill();
+    g.fillStyle = a.k === 'olive' ? pOlive : AREA_COL[a.k] || '#b0a080'; path(g, a.p, px, true); g.fill();
     if (a.k === 'plaza') { sg.fillStyle = '#0000ff'; path(sg, a.p, px / 2, true); sg.fill(); }
     if (a.k === 'park' || a.k === 'garden' || a.k === 'grass') { g.save(); g.globalAlpha = 0.8; g.fillStyle = pGreen; path(g, a.p, px, true); g.fill(); g.restore(); }
   }
@@ -192,7 +201,24 @@ export async function buildCity(map, Q, onProg = () => {}) {
     if (bi % 400 === 399) await pause();
   }
   for (const w of map.walls || []) { sh.strokeStyle = '#000'; sh.lineWidth = w.h * Math.hypot(ox, oz) * px; sh.lineCap = 'butt'; sh.beginPath(); for (let i = 0; i < w.p.length; i += 2) { const X = (w.p[i] + ox * w.h / 2 - minX) * px, Z = (w.p[i + 1] + oz * w.h / 2 - minZ) * px; i ? sh.lineTo(X, Z) : sh.moveTo(X, Z); } sh.stroke(); }
-  const T = map.trees || [];
+  // tarongers en filera a les places principals (vora les façanes, lluny dels carrers per on passen els cotxes)
+  const T = (map.trees || []).slice();
+  {
+    const PL = new Set(['vazquez_molina', 'plaza_andalucia', 'primero_mayo', 'plaza_ayuntamiento', 'santa_maria']);
+    const pts = (map.poi || []).filter((q) => PL.has(q.id));
+    const drv = roads.filter((rd) => rd.t !== 'foot' && rd.t !== 'steps' && rd.t !== 'track');
+    const nearRoad = (x, z) => { for (const rd of drv) { const p = rd.p; for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], ex = p[i + 2] - ax, ez = p[i + 3] - az, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < rd.w / 2 + 2.6) return true; } } return false; };
+    const nearTree = (x, z) => { for (let i = 0; i < T.length; i += 2) if (Math.abs(T[i] - x) < 4 && Math.abs(T[i + 1] - z) < 4) return true; return false; };
+    for (const a of map.areas || []) {
+      if (a.k !== 'plaza' || !pts.some((q) => pointInPoly(q.x, q.z, a.p))) continue;
+      const sgnA = Math.sign(area2(a.p)) || 1, ring = inset(a.p, 2.8, sgnA); if (!ring) continue;
+      const n = ring.length / 2;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, x1 = ring[i * 2], z1 = ring[i * 2 + 1], x2 = ring[j * 2], z2 = ring[j * 2 + 1], L = Math.hypot(x2 - x1, z2 - z1);
+        for (let t = 3; t < L - 2; t += 7.5) { const x = x1 + (x2 - x1) * t / L, z = z1 + (z2 - z1) * t / L; if (!nearRoad(x, z) && !nearTree(x, z)) T.push(x, z); }
+      }
+    }
+  }
   for (let i = 0; i < T.length; i += 2) { sh.beginPath(); sh.ellipse((T[i] + ox * 3 - minX) * px, (T[i + 1] + oz * 3 - minZ) * px, 2.6 * px, 2.2 * px, Math.atan2(oz, ox), 0, 7); sh.fill(); }
   sh.filter = 'none';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.42; g.globalCompositeOperation = 'multiply'; g.drawImage(shc, 0, 0); g.restore();
@@ -248,6 +274,11 @@ export async function buildCity(map, Q, onProg = () => {}) {
   const segs = []; // segments de col·lisió [x1, z1, x2, z2]
   const tmpV = (x, z) => new THREE.Vector2(x, z);
   const domes = [];
+  const lmJobs = [], kit = LM.makeLandmarkKit(Q), arcades = LM.arcadeEdges(map);
+  const maxBalc = Q.tier >= 2 ? 14000 : Q.tier >= 1 ? 6000 : 0; let nBalc = 0, nChim = 0;
+  const STONE = [0.98, 0.93, 0.84], IRONC = [0.11, 0.11, 0.12];
+  const bEdges = new Map(), BEC = 16; // arestes de façana (per als rètols dels carrers)
+  const addEdge = (x1, z1, x2, z2, nx, nz) => { const k = Math.floor((x1 + x2) / 2 / BEC) + ',' + Math.floor((z1 + z2) / 2 / BEC); (bEdges.get(k) || bEdges.set(k, []).get(k)).push([x1, z1, x2, z2, nx, nz]); };
   for (let bi = 0; bi < blds.length; bi++) {
     const b = blds[bi], p = b.p, n = p.length / 2;
     if (n < 3) continue;
@@ -258,13 +289,18 @@ export async function buildCity(map, Q, onProg = () => {}) {
     const ch = chunkOf(cx, cz), rnd = hash(b.id || String(bi));
     // esglésies, torres i muralles: carreus de pedra; palaus i edificis públics: façana de palau (variant 3);
     // cases: encalades (0, 1) o d'ocre (2), barrejades
-    const stone = b.k === 'wall';
+    const spec = LM.LANDMARKS[b.id] && Math.abs(a2) > (LM.LANDMARKS[b.id].minArea ?? 150) ? LM.LANDMARKS[b.id] : null; // monument amb model propi
+    const pal = !spec && b.n && b.k !== 'church' && LM.PALACE_RE.test(b.n); // palau o edifici històric amb nom
+    const stone = b.k === 'wall' || !!(spec && spec.stone);
     const r2 = hash((b.id || String(bi)) + 'v');
     const church = b.k === 'church' || b.k === 'tower';
-    const variant = church ? 4 : b.k === 'monument' || (b.k === 'civic' && r2 < 0.6) ? 3 : r2 < 0.4 ? 0 : r2 < 0.68 ? 1 : r2 < 0.88 ? 2 : 5;
+    const arc = arcades.get(bi);
+    let variant = church ? 4 : b.k === 'monument' || pal || (b.k === 'civic' && r2 < 0.6) ? 3 : r2 < 0.4 ? 0 : r2 < 0.68 ? 1 : r2 < 0.88 ? 2 : 5;
+    if (spec && spec.variant != null) variant = spec.variant; else if (arc && variant !== 3 && variant !== 4) variant = 6;
     const tint = hex(stone || church ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 0xffffff : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
-    const vOff = variant * 20, fh = church ? 6.6 : 3.3; // alçada de cada "pis" de la textura
-    const yb = ymin - 0.8, yt = ymax + Math.max(3, b.h) * (ymax - ymin > 6 ? 0.85 : 1);
+    const bh = spec ? spec.h : pal ? Math.max(b.h, 10) : b.h;
+    const vOff = variant * 20, fh = church || variant === 7 ? 6.6 : 3.3; // alçada de cada "pis" de la textura
+    const yb = ymin - 0.8, yt = ymax + Math.max(3, bh) * (ymax - ymin > 6 ? 0.85 : 1);
     const wg = G(stone ? 'stone' : 'wall', ch);
     // parets
     for (let i = 0; i < n; i++) {
@@ -276,14 +312,42 @@ export async function buildCity(map, Q, onProg = () => {}) {
       const e0 = H((x1 + x2) / 2, (z1 + z2) / 2);
       let u1, vb, vt;
       if (stone) { u1 = L / 4.2; vb = (yb - e0) / 4.2; vt = (yt - e0) / 4.2; }
-      else { u1 = L < 2.4 ? 0.18 : Math.max(1, Math.round(L / (church ? 7 : variant === 3 ? 4.2 : 3.5))); vb = Math.max(-4.5, (yb - e0) / fh) + vOff; vt = Math.min(14.5, (yt - e0) / fh) + vOff; }
+      else { u1 = L < 2.4 ? 0.18 : Math.max(1, Math.round(L / (church ? 7 : variant === 7 ? 9 : variant === 3 ? 4.2 : 3.5))); vb = Math.max(-4.5, (yb - e0) / fh) + vOff; vt = Math.min(14.5, (yt - e0) / fh) + vOff; }
       const ao = 0.62;
       const v0 = wg.v(x1, yb, z1, nx, 0, nz, 0, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);
       wg.v(x2, yb, z2, nx, 0, nz, u1, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);
       wg.v(x2, yt, z2, nx, 0, nz, u1, vt, tint[0], tint[1], tint[2]);
       wg.v(x1, yt, z1, nx, 0, nz, 0, vt, tint[0], tint[1], tint[2]);
       if (sgn > 0) wg.quad(v0, v0 + 3, v0 + 2, v0 + 1); else wg.quad(v0, v0 + 1, v0 + 2, v0 + 3);
+      if (L > 3) addEdge(x1, z1, x2, z2, nx, nz);
+      if (stone || L < 2.4) continue;
+      const Fq = sgn < 0 ? LM.frame(x1, z1, x2, z2) : LM.frame(x2, z2, x1, z1);
+      // soportal: pilars de pedra i llinda a la planta baixa
+      if (variant === 6 && arc && arc.includes(i)) {
+        const sgS = G('stone', ch), top = e0 + fh, nb = Math.max(1, Math.round(L / 3.5));
+        const PC = [0.86, 0.82, 0.74], vgP = G('veg', ch);
+        for (let k = 0; k <= nb; k++) { const a = L * k / nb; LM.boxF(vgP, Fq, Math.max(0, a - 0.38), Math.min(L, a + 0.38), -0.3, 0, yb, top - 0.4, PC, 0, false, 'new'); }
+        LM.boxF(vgP, Fq, 0, L, -0.34, 0, top - 0.45, top, [0.9, 0.86, 0.78], 0, true, 'n'); void sgS;
+      }
+      // balcons de forja amb volum (només a les façanes del casc antic que donen al carrer)
+      if (nBalc < maxBalc && !spec && variant !== 1 && variant !== 4 && b.k !== 'wall') {
+        const sf = surfaceAt((x1 + x2) / 2 + nx * 3, (z1 + z2) / 2 + nz * 3);
+        if (sf === 'cobble' || sf === 'paving') {
+          const nbay = variant === 3 ? Math.max(1, Math.round(L / 4.2)) : u1, bw = L / nbay, fr = variant === 3 ? 0.19 : 0.22, nf = Math.floor((yt - e0) / fh - 0.4);
+          const vg2 = G('veg', ch), slabC = variant === 3 ? [0.78, 0.68, 0.5] : [0.62, 0.58, 0.54];
+          for (let f = 1; f < nf && nBalc < maxBalc; f++) for (let k = 0; k < nbay; k++) {
+            if (hash(b.id + ':' + i + ':' + f + ':' + k) < 0.25) continue;
+            const a = bw * (k + 0.5), hw = Math.min(0.72, bw * 0.24), yS = e0 + (f + fr) * fh;
+            LM.boxF(vg2, Fq, a - hw, a + hw, -0.5, 0, yS - 0.12, yS, slabC, 0, true, 'new');
+            LM.boxF(vg2, Fq, a - hw, a + hw, -0.5, -0.45, yS + 0.88, yS + 0.94, IRONC, 0, true, 'new');
+            for (const q of [-1, 0, 1]) LM.boxF(vg2, Fq, a + q * (hw - 0.03) - 0.025, a + q * (hw - 0.03) + 0.025, -0.5, -0.45, yS, yS + 0.9, IRONC, 0, false, 'n');
+            nBalc++;
+          }
+        }
+      }
     }
+    if (spec || (b.k === 'church' && Math.abs(a2) > 350) || (pal && Math.abs(a2) > 250)) lmJobs.push({ b, spec: spec || { kind: b.k === 'church' ? 'church' : 'palace', roof: true }, p, sgn, yt, ch });
+    if (spec && !spec.roof) { if (bi % 250 === 249) { await pause(); onProg(0.35 + 0.4 * bi / blds.length); } continue; }
     // teulada: vessant de teules (anell interior) i terrat pla, o piràmide a les torres
     const rg = G('roof', ch), rt = hex(ROOF_TINTS[Math.floor(rnd * 7) % ROOF_TINTS.length]);
     const big = Math.abs(a2) > 900;
@@ -316,17 +380,28 @@ export async function buildCity(map, Q, onProg = () => {}) {
       for (let i = 0; i < contour.length; i++) rg.v(contour[i].x, y, contour[i].y, 0, 1, 0, contour[i].x / 2.2, contour[i].y / 2.2, col[0], col[1], col[2]);
       for (const t of tris) { const area = (contour[t[1]].x - contour[t[0]].x) * (contour[t[2]].y - contour[t[0]].y) - (contour[t[2]].x - contour[t[0]].x) * (contour[t[1]].y - contour[t[0]].y); if (area < 0) rg.i.push(o + t[0], o + t[1], o + t[2]); else rg.i.push(o + t[0], o + t[2], o + t[1]); }
     };
-    if (isTower || (!inner && Math.abs(a2) < 160)) ring(p, null, yt, yt + Math.max(1.2, rise));
+    if (isTower && !spec && (!b.n || /torre[oó]n|muralla|torre de |puerta/i.test(b.n))) { // torre de muralla: terrat amb merlets
+      cap(p, yt, [0.8, 0.74, 0.66]); const sgS = G('stone', ch);
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, x1 = p[i * 2], z1 = p[i * 2 + 1], x2 = p[j * 2], z2 = p[j * 2 + 1], Lq = Math.hypot(x2 - x1, z2 - z1); if (Lq < 1) continue; const Fq = sgn < 0 ? LM.frame(x1, z1, x2, z2) : LM.frame(x2, z2, x1, z1); LM.boxF(sgS, Fq, -0.2, Lq + 0.2, -0.25, 0.5, yt - 0.6, yt + 0.9, STONE); for (let a = 0.3; a < Lq - 0.6; a += 1.9) LM.boxF(sgS, Fq, a, a + 0.95, -0.25, 0.5, yt + 0.9, yt + 1.8, STONE); }
+    } else if (isTower || (!inner && Math.abs(a2) < 160)) ring(p, null, yt, yt + Math.max(1.2, rise));
     else if (inner) { ring(p, inner, yt, yt + rise); cap(inner, yt + rise, big ? [0.86, 0.8, 0.72] : [rt[0] * 0.95, rt[1] * 0.92, rt[2] * 0.9]); }
     else cap(p, yt, [0.8, 0.74, 0.66]);
+    // xemeneies encalades a les cases
+    if (inner && b.k === 'house' && nChim < 4000 && rnd < 0.4) {
+      let ix = 0, iz = 0; const ni = inner.length / 2; for (let k = 0; k < ni; k++) { ix += inner[k * 2]; iz += inner[k * 2 + 1]; } ix /= ni; iz /= ni;
+      const vi = Math.floor(r2 * ni), qx = inner[vi * 2] + (ix - inner[vi * 2]) * 0.35, qz = inner[vi * 2 + 1] + (iz - inner[vi * 2 + 1]) * 0.35;
+      const vg2 = G('veg', ch); boxInto(vg2, qx, yt + rise + 0.2, qz, 0.32, 0.9, 0.32, [0.93, 0.91, 0.86]); boxInto(vg2, qx, yt + rise + 1.15, qz, 0.42, 0.07, 0.42, [0.5, 0.3, 0.22]); nChim++;
+    }
     // cúpula de la Sacra Capilla del Salvador i d'altres esglésies grans
-    if (b.k === 'church' && Math.abs(a2) > 700 && /salvador|santa mar|san pablo|trinidad|san pedro|san nicol/i.test(b.n || '')) {
+    if (false && b.k === 'church') {
       let ex = cx, ez = cz, best = -1e9; for (let i = 0; i < n; i++) if (p[i * 2] > best) { best = p[i * 2]; ex = p[i * 2]; ez = p[i * 2 + 1]; }
       const k = /salvador/i.test(b.n) ? 0.55 : 0.0;
       domes.push({ x: cx + (ex - cx) * k, z: cz + (ez - cz) * k, y: yt + rise, r: Math.min(9, Math.sqrt(Math.abs(a2)) * 0.18), ch, bell: !/salvador/i.test(b.n) });
     }
     if (bi % 250 === 249) { await pause(); onProg(0.35 + 0.4 * bi / blds.length); }
   }
+  // monuments amb model propi i campanars de les esglésies
+  for (let k = 0; k < lmJobs.length; k++) { LM.buildLandmark(lmJobs[k], { G, H, Q, kit, surfaceAt }); if (k % 40 === 39) await pause(); }
   // cúpules (semiesferes de pedra amb llanterna) i campanars
   for (const dm of domes) {
     const sg2 = G('stone', dm.ch), seg = Q.domeSeg, rings = Math.max(4, seg / 2);
@@ -372,17 +447,22 @@ export async function buildCity(map, Q, onProg = () => {}) {
       }
       const o = sg2.v(x1 + nx * th / 2, y1 + w.h, z1 + nz * th / 2, 0, 1, 0, 0, 0, 0.85, 0.8, 0.72); sg2.v(x2 + nx * th / 2, y2 + w.h, z2 + nz * th / 2, 0, 1, 0, L / 4.2, 0, 0.85, 0.8, 0.72); sg2.v(x2 - nx * th / 2, y2 + w.h, z2 - nz * th / 2, 0, 1, 0, L / 4.2, 0.3, 0.85, 0.8, 0.72); sg2.v(x1 - nx * th / 2, y1 + w.h, z1 - nz * th / 2, 0, 1, 0, 0, 0.3, 0.85, 0.8, 0.72);
       sg2.quad(o, o + 3, o + 2, o + 1); sg2.quad(o, o + 1, o + 2, o + 3);
+      if (w.h > 4) { // merlets
+        const Fw = LM.frame(x1 - nx * th / 2, z1 - nz * th / 2, x2 - nx * th / 2, z2 - nz * th / 2);
+        for (let a = 0.4; a < L - 0.8; a += 2.2) { const t = (a + 0.55) / L, yy = y1 + (y2 - y1) * t + w.h; LM.boxF(sg2, Fw, a, a + 1.1, 0, th, yy - 0.05, yy + 0.95, [0.9, 0.85, 0.77]); }
+      }
     }
   }
 
   // ---- arbres (oliveres, tarongers i pins) i fanals: geometria baixa fusionada amb colors de vèrtex ----
   const trees = [];
   const rt = TX.rng(77);
-  const ico = new THREE.IcosahedronGeometry(1, 0), icoP = ico.attributes.position, icoI = ico.index ? ico.index.array : null;
+  const ico = new THREE.IcosahedronGeometry(1, Q.tier ? 1 : 0), icoP = ico.attributes.position, icoI = ico.index ? ico.index.array : null;
+  const ico0 = new THREE.IcosahedronGeometry(1, 0), ico0P = ico0.attributes.position; // les oliveres (lluny, moltes) segueixen sent baixes
   for (let i = 0; i < T.length; i += 2) {
     const x = T[i], z = T[i + 1], y = H(x, z), ch = chunkOf(x, z), vg = G('veg', ch);
     const olive = surfaceAt(x, z) === 'dirt' && rt() < 0.8;
-    const hgt = olive ? 2.6 + rt() * 1.2 : 4 + rt() * 3, rad = olive ? 2.2 + rt() * 0.8 : 2 + rt() * 1.4;
+    const hgt = olive ? 2.6 + rt() * 1.2 : 3.6 + rt() * 2.2, rad = olive ? 2.2 + rt() * 0.8 : 1.6 + rt() * 0.9;
     trees.push(x, z);
     // tronc (prisma de 4 cares)
     const tw = olive ? 0.28 : 0.22, tc = olive ? [0.42, 0.37, 0.3] : [0.38, 0.27, 0.18];
@@ -394,24 +474,99 @@ export async function buildCity(map, Q, onProg = () => {}) {
       const sx = rad * (q ? 0.75 : 1), sy = (olive ? rad * 0.55 : rad * 0.95) * (q ? 0.8 : 1);
       const col = olive ? [0.36 + rt() * 0.06, 0.42 + rt() * 0.06, 0.27] : [0.16 + rt() * 0.07, 0.3 + rt() * 0.09, 0.12];
       const o = vg.vc;
-      for (let k = 0; k < icoP.count; k++) {
-        const ix = icoP.getX(k), iy = icoP.getY(k), iz = icoP.getZ(k), jh = Math.sin(ix * 12.9898 + iy * 78.233 + iz * 37.719 + i * 0.13 + q) * 43758.5453, j = 0.85 + (jh - Math.floor(jh)) * 0.3, sh2 = 0.7 + 0.3 * (iy + 1) / 2; // mateix desplaçament als vèrtexs compartits (sense esquerdes)
+      const IP = olive ? ico0P : icoP;
+      for (let k = 0; k < IP.count; k++) {
+        const ix = IP.getX(k), iy = IP.getY(k), iz = IP.getZ(k), jh = Math.sin(ix * 12.9898 + iy * 78.233 + iz * 37.719 + i * 0.13 + q) * 43758.5453, j = 0.85 + (jh - Math.floor(jh)) * 0.3, sh2 = 0.7 + 0.3 * (iy + 1) / 2; // mateix desplaçament als vèrtexs compartits (sense esquerdes)
         vg.v(bx + ix * sx * j, by + iy * sy * j, bz + iz * sx * j, ix, iy, iz, 0, 0, col[0] * sh2, col[1] * sh2, col[2] * sh2);
       }
-      if (icoI) for (let k = 0; k < icoI.length; k++) vg.i.push(o + icoI[k]); else for (let k = 0; k < icoP.count; k++) vg.i.push(o + k);
+      for (let k = 0; k < IP.count; k++) vg.i.push(o + k);
       // taronges als tarongers dels carrers
       if (!olive && rt() < 0.5) for (let k = 0; k < 4; k++) { const a = rt() * 7, e = rt() * 1.2 - 0.3; const qx = bx + Math.cos(a) * sx * 0.95, qy = by + e * sy * 0.6, qz = bz + Math.sin(a) * sx * 0.95; const o2 = vg.vc; vg.v(qx, qy + 0.18, qz, 0, 1, 0, 0, 0, 1, 0.55, 0.1); vg.v(qx + 0.16, qy - 0.1, qz, 1, 0, 0, 0, 0, 0.9, 0.45, 0.05); vg.v(qx - 0.16, qy - 0.1, qz + 0.1, -1, 0, 0, 0, 0, 0.9, 0.45, 0.05); vg.i.push(o2, o2 + 1, o2 + 2, o2, o2 + 2, o2 + 1); }
     }
     if (i % 600 === 598) await pause();
   }
-  ico.dispose();
+  ico.dispose(); ico0.dispose(); void icoI;
   const L = map.lamps || [];
   for (let i = 0; i < L.length; i += 2) {
     const x = L[i], z = L[i + 1], y = H(x, z), vg = G('veg', chunkOf(x, z));
     const box = (x0, y0, z0, sx, sy, sz, c) => boxInto(vg, x0, y0, z0, sx, sy, sz, c);
-    box(x, y + 1.8, z, 0.07, 1.8, 0.07, [0.13, 0.13, 0.14]);
-    box(x, y + 3.75, z, 0.22, 0.22, 0.22, [0.95, 0.86, 0.6]);
-    box(x, y + 4.05, z, 0.28, 0.06, 0.28, [0.12, 0.12, 0.13]);
+    // farol fernandino: peu, columna negra, fanal de vidre (sembla encès) amb barrets i pinacle
+    box(x, y + 0.35, z, 0.16, 0.35, 0.16, [0.12, 0.12, 0.13]);
+    box(x, y + 2.0, z, 0.06, 1.65, 0.06, [0.13, 0.13, 0.14]);
+    box(x, y + 3.62, z, 0.13, 0.04, 0.13, [0.12, 0.12, 0.13]);
+    box(x, y + 3.95, z, 0.2, 0.3, 0.2, [1.0, 0.9, 0.62]);
+    box(x, y + 4.3, z, 0.27, 0.05, 0.27, [0.12, 0.12, 0.13]);
+    box(x, y + 4.45, z, 0.12, 0.1, 0.12, [0.12, 0.12, 0.13]);
+    box(x, y + 4.62, z, 0.03, 0.08, 0.03, [0.12, 0.12, 0.13]);
+  }
+  // rètols amb el nom dels carrers i places (plaques ceràmiques a les cantonades)
+  const signNames = [], signMap = new Map();
+  {
+    const nice = (n) => n.replace(/^Calle de la Corredera de San Fernando$/i, 'Corredera de San Fernando').replace(/^Calle del /, 'Calle ').replace(/^Calle de la /, 'Calle ');
+    const len = new Map();
+    for (const rd of roads) { if (!rd.n || rd.t === 'foot' || rd.t === 'steps' || rd.t === 'track') continue; let l = 0; for (let i = 2; i < rd.p.length; i += 2) l += Math.hypot(rd.p[i] - rd.p[i - 2], rd.p[i + 1] - rd.p[i - 1]); const old = rd.s === 'cobble' ? 2 : 1; len.set(rd.n, (len.get(rd.n) || 0) + l * old); }
+    const MUST = /^(calle real|calle (de la )?corredera de san fernando|calle mesones|plaza de andaluc|plaza (de )?v[aá]zquez de molina|calle (del )?obispo cobos|calle trinidad|calle rastro|redonda de miradores|calle baja del salvador|plaza (del )?(1|primero)|plaza del ayuntamiento|calle juan montilla|calle cava|plaza de santa mar|calle (de )?san pablo|avenida de la constituci)/i;
+    const ranked = [...len.entries()].sort((a, b) => (MUST.test(b[0]) - MUST.test(a[0])) || b[1] - a[1]).slice(0, Q.tier ? 32 : 24);
+    ranked.forEach(([n]) => { signMap.set(n, signNames.length); signNames.push(nice(n)); });
+  }
+  const SA = LM.signAtlas(signNames, Q.tier ? 1024 : 512);
+  const tSign = new THREE.CanvasTexture(SA.canvas); tSign.colorSpace = THREE.SRGBColorSpace; tSign.anisotropy = Q.aniso;
+  {
+    const placed = []; let total = 0;
+    const tryPlace = (name, px, pz, dx, dz) => {
+      const si = signMap.get(name); if (si === undefined) return;
+      for (const q of placed) if (q[0] === si && Math.hypot(q[1] - px, q[2] - pz) < 45) return;
+      let best = null, bd = 9;
+      for (let gx = Math.floor(px / BEC) - 1; gx <= Math.floor(px / BEC) + 1; gx++) for (let gz = Math.floor(pz / BEC) - 1; gz <= Math.floor(pz / BEC) + 1; gz++) for (const e of bEdges.get(gx + ',' + gz) || []) {
+        const [x1, z1, x2, z2, nx, nz] = e, ex = x2 - x1, ez = z2 - z1, l2 = ex * ex + ez * ez, t = Math.max(0.15, Math.min(0.85, ((px - x1) * ex + (pz - z1) * ez) / l2)), qx = x1 + ex * t, qz = z1 + ez * t;
+        const d = Math.hypot(px - qx, pz - qz), facing = (px - qx) * nx + (pz - qz) * nz, par = Math.abs((ex * dx + ez * dz) / Math.sqrt(l2));
+        if (facing > 0.5 && par > 0.75 && d < bd && Math.sqrt(l2) > 3) { bd = d; best = [qx, qz, nx, nz]; }
+      }
+      if (!best) return;
+      const [qx, qz, nx, nz] = best, F = LM.frame(qx + nz * 1.05, qz - nx * 1.05, qx - nz * 1.05, qz + nx * 1.05);
+      const Fo = F.nx * nx + F.nz * nz > 0 ? F : LM.frame(qx - nz * 1.05, qz + nx * 1.05, qx + nz * 1.05, qz - nx * 1.05);
+      const yS = H(qx, qz) + 3.1, sgg = G('sign', chunkOf(qx, qz));
+      kit.decal(sgg, Fo, -0.2, 2.3, yS, yS + 0.62, SA.slot(si), -0.07);
+      placed.push([si, px, pz]); total++;
+    };
+    for (const rd of roads) {
+      if (!rd.n || !signMap.has(rd.n) || total > 160) continue;
+      const p = rd.p, m = p.length / 2;
+      let acc = 40;
+      for (let i = 0; i < m - 1; i++) {
+        const x1 = p[i * 2], z1 = p[i * 2 + 1], x2 = p[i * 2 + 2], z2 = p[i * 2 + 3], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.5) continue;
+        const dx = (x2 - x1) / L, dz = (z2 - z1) / L;
+        for (let t = 0; t < L; t += 6) { acc += 6; if (acc < 55) continue; for (const sd of [1, -1]) { const ox = -dz * sd * (rd.w / 2 + 1.5), oz = dx * sd * (rd.w / 2 + 1.5); const before = placed.length; tryPlace(rd.n, x1 + dx * t + ox, z1 + dz * t + oz, dx, dz); if (placed.length > before) { acc = 0; break; } } }
+      }
+    }
+  }
+  // pretil de pedra dels miradors (Redonda de Miradores, San Lorenzo…): al costat del carrer que dona al barranc
+  {
+    const sgPar = (x, z) => G('stone', chunkOf(x, z)), PC = [0.95, 0.9, 0.8];
+    const wallStrip = (pts) => { // paret contínua que segueix el terreny: pts [[x,z],...]
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.2) continue;
+        const ya = H(ax, az), yb2 = H(bx, bz), nx = (bz - az) / L, nz = -(bx - ax) / L, g2 = sgPar(ax, az), t = 0.22;
+        for (const sd of [1, -1]) LM.quad(g2, [[ax + nx * t * sd, ya - 0.6, az + nz * t * sd], [bx + nx * t * sd, yb2 - 0.6, bz + nz * t * sd], [bx + nx * t * sd, yb2 + 0.85, bz + nz * t * sd], [ax + nx * t * sd, ya + 0.85, az + nz * t * sd]], [nx * sd, 0, nz * sd], [[0, 0], [L / 4.2, 0], [L / 4.2, 0.35], [0, 0.35]], PC);
+        const c = 0.32; LM.quad(g2, [[ax + nx * c, ya + 1.0, az + nz * c], [bx + nx * c, yb2 + 1.0, bz + nz * c], [bx - nx * c, yb2 + 1.0, bz - nz * c], [ax - nx * c, ya + 1.0, az - nz * c]], [0, 1, 0], [[0, 0], [L / 4.2, 0], [L / 4.2, 0.15], [0, 0.15]], [1, 0.97, 0.9]);
+        for (const sd of [1, -1]) LM.quad(g2, [[ax + nx * c * sd, ya + 0.85, az + nz * c * sd], [bx + nx * c * sd, yb2 + 0.85, bz + nz * c * sd], [bx + nx * c * sd, yb2 + 1.0, bz + nz * c * sd], [ax + nx * c * sd, ya + 1.0, az + nz * c * sd]], [nx * sd, 0, nz * sd], [[0, 0], [L / 4.2, 0], [L / 4.2, 0.04], [0, 0.04]], [1, 0.97, 0.9]);
+      }
+    };
+    for (const rd of roads) {
+      if (!rd.n || !/redonda de miradores|mirador/i.test(rd.n)) continue;
+      const p = rd.p, pts = [];
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.5) continue;
+        const dx = (x2 - x1) / L, dz = (z2 - z1) / L, n = Math.max(1, Math.ceil(L / 4));
+        for (let k = 0; k <= n; k++) {
+          const x = x1 + dx * L * k / n, z = z1 + dz * L * k / n, y = H(x, z); let side = 0;
+          for (const sd of [1, -1]) { const ox = -dz * sd, oz = dx * sd; if (H(x + ox * 14, z + oz * 14) < y - 2.5 && H(x + ox * 7, z + oz * 7) < y - 0.3) side = sd; }
+          if (side) { const o = rd.w / 2 + 0.9; pts.push([x - dz * side * o, z + dx * side * o]); }
+          else if (pts.length) { if (pts.length > 1) wallStrip(pts); pts.length = 0; }
+        }
+      }
+      if (pts.length > 1) wallStrip(pts);
+    }
   }
   await pause(); onProg(0.85);
 
@@ -422,6 +577,8 @@ export async function buildCity(map, Q, onProg = () => {}) {
     stone: new THREE.MeshLambertMaterial({ map: tStone, vertexColors: true }),
     roof: new THREE.MeshLambertMaterial({ map: tTiles, vertexColors: true }),
     veg: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    deco: new THREE.MeshLambertMaterial({ map: tDeco, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    sign: new THREE.MeshLambertMaterial({ map: tSign, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
   };
   const group = new THREE.Group();
   const meshes = [];
@@ -485,7 +642,7 @@ export async function buildCity(map, Q, onProg = () => {}) {
     return v >= u ? ha + (hc - hb) * u + (hb - ha) * v : ha + (hd - ha) * u + (hc - hd) * v;
   };
   onProg(1);
-  return { group, meshes, mats, textures: [tFacade, tStone, tTiles, tDet, tBase, tSurf], H, Hm, W, D, minX, minZ, maxX, maxZ, ncx, ncz, chunkOf, near, blocked, surfaceAt, shadowAt, minimap: mm, mmk, trees };
+  return { group, meshes, mats, textures: [tFacade, tStone, tTiles, tDet, tBase, tSurf, tDeco, tSign], H, Hm, W, D, minX, minZ, maxX, maxZ, ncx, ncz, chunkOf, near, blocked, surfaceAt, shadowAt, minimap: mm, mmk, trees };
 }
 
 // caixa (sense la cara de sota) dins d'un acumulador Geo: centre i mitges mides

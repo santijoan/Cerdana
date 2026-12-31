@@ -383,6 +383,23 @@ function minimap(cv, pl, i, dt) {
   g.translate(-(pos.x - C.minX) * k, -(pos.z - C.minZ) * k);
   g.drawImage(mm, 0, 0);
   g.restore();
+  // noms dels monuments i places a prop (drets, encara que el plànol giri): ajuden a situar-se
+  {
+    const near = (map?.poi || []).map((p) => [p, Math.hypot(p.x - pos.x, p.z - pos.z)]).filter(([, d]) => d < st.r * 1.05).sort((a, b) => a[1] - b[1]).slice(0, 4);
+    if (near.length) {
+      const fs = Math.round(S * 0.05); g.font = `700 ${fs}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      const boxes = [];
+      for (const [p] of near) {
+        const [X, Y] = toC(p.x, p.z); if (Math.hypot(X - R, Y - R) > R * 0.86) continue;
+        const t = p.n.replace(/\s*\(.*\)$/, '').replace(/^(Iglesia|Real Monasterio|Sacra Capilla) de(l| la| los)? /, (m) => m.startsWith('Sacra') ? 'Capilla del ' : '').replace(/^Las Cadenas$/, 'Ayuntamiento');
+        const tw = g.measureText(t).width / 2 + 3, ty = Y - fs * 0.85; // sense trepitjar-se: si xoca amb un nom ja escrit, no es posa
+        if (boxes.some(([bx, by, bw]) => Math.abs(bx - X) < bw + tw && Math.abs(by - ty) < fs)) continue;
+        boxes.push([X, ty, tw]);
+        g.fillStyle = '#a8732a'; g.beginPath(); g.arc(X, Y, S * 0.014, 0, 7); g.fill();
+        g.lineWidth = fs * 0.28; g.strokeStyle = '#fffaf0e8'; g.strokeText(t, X, Y - fs * 0.85); g.fillStyle = '#5a3a12'; g.fillText(t, X, Y - fs * 0.85);
+      }
+    }
+  }
   g.lineJoin = 'round'; g.lineCap = 'round';
   // ruta del GPS (des d'on és el cotxe)
   const N = !sim.practice && pl.mission ? sim.nav(pl) : null;

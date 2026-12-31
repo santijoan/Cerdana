@@ -316,7 +316,70 @@ export function facade(S = 256) {
     g.fillRect(S * 0.08, y0 + H * 1.26, S * 0.84, S * 0.012);
     zocalo(y0 + H, "#8d8677", "#6d675b");
   }
-  noise(g, S, S * 6, 14, r);
+  {
+    const y0 = S * 6;
+    lime(y0, "#f3eee2", 30);
+    const fr = (x, y, w, h) => {
+      g.fillStyle = "#cdb68a";
+      g.fillRect(x - w * 0.14, y - h * 0.09, w * 1.28, h * 1.14);
+      glass(x, y, w, h);
+      mullion(x, y, w, h);
+    };
+    fr(S * 0.36, y0 + H * 0.2, S * 0.28, H * 0.58);
+    balcony(S * 0.36, y0 + H * 0.2, S * 0.28, H * 0.58);
+    cornice(y0, "#d9c9a6");
+    const ag = g.createLinearGradient(0, y0 + H * 1.1, 0, y0 + S);
+    ag.addColorStop(0, "#2a2520");
+    ag.addColorStop(1, "#4a4238");
+    g.fillStyle = ag;
+    g.fillRect(0, y0 + H, S, H);
+    g.fillStyle = "#5c5246";
+    g.fillRect(S * 0.24, y0 + H * 1.3, S * 0.52, H * 0.6);
+    glass(S * 0.27, y0 + H * 1.34, S * 0.46, H * 0.5);
+    g.fillStyle = "#ffe3a0aa";
+    g.fillRect(S * 0.27, y0 + H * 1.34, S * 0.46, H * 0.05);
+    g.fillStyle = "#d6c39b";
+    g.fillRect(0, y0 + H, S, H * 0.14);
+    g.fillStyle = "#0004";
+    g.fillRect(0, y0 + H * 1.14, S, S * 0.01);
+    for (const x of [0, S * 0.88]) {
+      g.fillStyle = "#cbb68c";
+      g.fillRect(x, y0 + H * 1.12, S * 0.12, H * 0.88);
+      g.fillStyle = "#0002";
+      for (let k = 1; k < 5; k++) g.fillRect(x, y0 + H * (1.12 + 0.17 * k), S * 0.12, S * 6e-3);
+    }
+  }
+  {
+    const y0 = S * 7;
+    g.fillStyle = "#c9a66b";
+    g.fillRect(0, y0, S, S);
+    const rows = 14, bh = S / rows;
+    for (let y = 0; y < rows; y++) {
+      let x = -(y % 2) * S / 10;
+      while (x < S) {
+        const bw = S / 5.5 + (r() - 0.5) * S / 14, t = 0.87 + r() * 0.2;
+        g.fillStyle = `rgb(${Math.round(210 * t)},${Math.round(176 * t)},${Math.round(118 * t)})`;
+        g.fillRect(x + 1, y0 + y * bh + 1, bw - 2, bh - 2);
+        x += bw;
+      }
+    }
+    const win = (x, y, w, h) => {
+      g.fillStyle = "#b8935a";
+      g.fillRect(x - w * 0.18, y - h * 0.12, w * 1.36, h * 1.24);
+      glass(x, y, w, h);
+      grille(x, y, w, h);
+    };
+    win(S * 0.43, y0 + H * 0.3, S * 0.14, H * 0.34);
+    g.fillStyle = "#e0c48d";
+    g.fillRect(0, y0 + H - S * 0.02, S, S * 0.02);
+    win(S * 0.44, y0 + H * 1.25, S * 0.12, H * 0.26);
+    const pg = g.createLinearGradient(0, y0 + S * 0.85, 0, y0 + S);
+    pg.addColorStop(0, "#0000");
+    pg.addColorStop(1, "#0003");
+    g.fillStyle = pg;
+    g.fillRect(0, y0 + S * 0.85, S, S * 0.15);
+  }
+  noise(g, S, S * 8, 14, r);
   return c;
 }
 export function ashlar(S = 256) {
@@ -436,7 +499,7 @@ export function clouds(S = 512) {
   return c;
 }
 export function mountains(S = 1024) {
-  const c = cv(S, S / 4), g = c.getContext("2d", { willReadFrequently: true }), r = rng(31), H = S / 4;
+  const c = cv(S, S / 2), g = c.getContext("2d", { willReadFrequently: true }), r = rng(31), H = S / 4;
   const ridge = (base, amp, col, seed, rough) => {
     const rr = rng(seed);
     const ph = [rr() * 6, rr() * 6, rr() * 6, rr() * 6];
@@ -461,6 +524,26 @@ export function mountains(S = 1024) {
     g.fillStyle = `rgba(40,55,25,${0.4 + r() * 0.4})`;
     g.fillRect(r() * S, H * (0.88 + r() * 0.12), 2, 1.5);
   }
+  const vg = g.createLinearGradient(0, H, 0, 2 * H);
+  vg.addColorStop(0, "#8e9468");
+  vg.addColorStop(0.35, "#7c8152");
+  vg.addColorStop(1, "#8a7a55");
+  g.fillStyle = vg;
+  g.fillRect(0, H, S, H);
+  for (let k = 1; k < 34; k++) {
+    const t = k / 34, y = H + H * t * t, rr = 0.6 + t * t * S / 300, step = rr * 3.4;
+    for (let x = k % 2 * step / 2; x < S; x += step * (0.85 + r() * 0.3)) {
+      g.fillStyle = `rgba(${48 + r() * 20},${62 + r() * 20},${30 + r() * 10},${0.55 + t * 0.35})`;
+      g.beginPath();
+      g.ellipse(x, y, rr, rr * 0.6, 0, 0, 7);
+      g.fill();
+    }
+  }
+  const hz = g.createLinearGradient(0, H * 0.9, 0, H * 1.35);
+  hz.addColorStop(0, "rgba(214,205,180,0.55)");
+  hz.addColorStop(1, "rgba(214,205,180,0)");
+  g.fillStyle = hz;
+  g.fillRect(0, H * 0.9, S, H * 0.45);
   return c;
 }
 export function blob(S = 64) {

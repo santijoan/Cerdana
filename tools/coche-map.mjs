@@ -296,7 +296,7 @@ const POIS = [
   ['vazquez_molina', 'Plaza Vázquez de Molina', [/^plaza (de )?v[aá]zquez de molina/i]],
   ['salvador', 'Sacra Capilla del Salvador', [/capilla del salvador/i, /salvador/i]],
   ['santa_maria', 'Santa María de los Reales Alcázares', [/santa mar[ií]a de los reales alc[aá]zares/i]],
-  ['ayuntamiento', 'Palacio Vázquez de Molina (Ayuntamiento)', [/palacio (de )?(las cadenas|v[aá]zquez de molina)/i, /^ayuntamiento/i]],
+  ['ayuntamiento', 'Las Cadenas (Ayuntamiento)', [/palacio (juan )?(de )?(las cadenas|v[aá]zquez de molina)/i, /^ayuntamiento/i]],
   ['parador', 'Parador (Palacio del Deán Ortega)', [/de[aá]n ortega/i, /parador/i]],
   ['torre_reloj', 'Torre del Reloj', [/torre del reloj/i]],
   ['plaza_andalucia', 'Plaza de Andalucía', [/^plaza de andaluc[ií]a$/i]],
