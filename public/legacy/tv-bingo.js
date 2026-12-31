@@ -13,7 +13,10 @@ const sideCls = (S) => {
 let ytSkip = "", ytDead = "", flashUntil = 0, ytStartedAt = 0;
 let ytFails = 0, ytTry = 0, ytTryAt = 0, ytReady = "", ytStarted = "", ytStart = 0, ytMusicAt = 0;
 let yt = null, ytKey = "", ytAlt = false, ytSeek = null, ytNet = null, ytWant = false;
-let ytCur = null, ytFresh = false, ytStall = "", ytVol = -1, ytCap = null;
+let ytCur = null, ytFresh = false, ytStall = "", ytStallAt = 0, ytVol = -1, ytCap = null, ytWaitFrom = 0, ytStalls = 0, ytReadyAt = 0;
+const slots = [null, null];
+let act = 0, pre = null;
+const QV = () => isLite() ? ytStalls >= 2 ? "small" : "medium" : null;
 function ytClockAct(k, extra = {}) {
   if (!ytNet || !ytCur || ytCur.revealed) return;
   try {
@@ -21,11 +24,12 @@ function ytClockAct(k, extra = {}) {
   } catch {
   }
 }
-const ytQuality = () => {
+const ytQuality = (p = yt) => {
   var _a;
-  if (!isLite()) return;
+  const q = QV();
+  if (!q) return;
   try {
-    (_a = yt == null ? void 0 : yt.setPlaybackQuality) == null ? void 0 : _a.call(yt, "medium");
+    (_a = p == null ? void 0 : p.setPlaybackQuality) == null ? void 0 : _a.call(p, q);
   } catch {
   }
 };
@@ -49,45 +53,181 @@ function ytBox() {
   if (!w) {
     w = document.createElement("div");
     w.id = "ytwrap";
-    w.innerHTML = '<div id="ytp"></div><div class="ytcap"></div>';
+    w.innerHTML = '<div class="ytslot" id="yts0"><div id="ytp0"></div></div><div class="ytslot pre" id="yts1"><div id="ytp1"></div></div><div class="ytmask"></div><div class="ytcap"></div>';
     document.body.appendChild(w);
+    const st = document.createElement("style");
+    st.textContent = "#ytwrap .ytslot{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;overflow:hidden;background:#000}#ytwrap .ytslot.pre{opacity:0;z-index:0;pointer-events:none}#ytwrap .ytcap{z-index:3}#ytwrap .ytslot iframe{position:absolute;left:0;top:-22%;width:100%;height:144%;border:0;transform:none!important}#ytwrap .ytmask{position:absolute;left:0;right:0;top:0;height:6%;background:#000;z-index:2;pointer-events:none}#ytload{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:9;padding:1rem 2.2rem;border-radius:1.4rem;background:#05071ae6;color:#ffe7a8;font:700 2rem Fredoka,sans-serif;box-shadow:0 0 0 .25rem #ffd36b;display:none}#ytload.on{display:block}html.ytcover #bingo .bg-main{visibility:hidden}";
+    document.head.appendChild(st);
+    const ld = document.createElement("div");
+    ld.id = "ytload";
+    ld.textContent = "⏳ Cargando el vídeo… un momento";
+    document.body.appendChild(ld);
   }
   return w;
 }
-async function ytPlay(v, key, offset) {
+function startFor(id, d) {
+  const mv = pelis ? MOVIE[id] : null;
+  return mv ? Math.max(0, Math.min(Number(mv.start) || (/^(granfamilia|mrmarshall|marcelino|mortadelo)$/.test(mv.id) ? 0 : 8), d - 30)) : Math.max(25, Math.min(d * 0.27, d - 45));
+}
+const slotEl = (i) => {
   ytBox();
-  await loadYT();
+  return document.getElementById("yts" + i);
+};
+function mkPlayer(i, vid) {
+  const s = slots[i] || (slots[i] = { el: slotEl(i), p: null, mk: null });
+  if (s.p) return Promise.resolve(s.p);
+  if (s.mk) return s.mk;
+  const q = QV();
+  s.mk = loadYT().then(() => new Promise((res) => {
+    const p = new window.YT.Player("ytp" + i, {
+      width: "100%",
+      height: "100%",
+      videoId: vid,
+      host: "https://www.youtube-nocookie.com",
+      playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, enablejsapi: 1, origin: location.origin, ...q ? { vq: q } : {} },
+      events: {
+        onReady: () => {
+          s.p = p;
+          s.fresh = vid;
+          res(p);
+        },
+        onStateChange: (e) => i === act ? ytState(e) : preState(i, e),
+        onError: (e) => i === act ? ytError(e) : preError(i, e)
+      }
+    });
+  }));
+  return s.mk;
+}
+async function slotLoad(i, vid) {
+  var _a;
+  const had = !!((_a = slots[i]) == null ? void 0 : _a.p);
+  const p = await mkPlayer(i, vid);
+  try {
+    p.mute();
+  } catch {
+  }
+  if (had || slots[i].fresh !== vid) {
+    const q = QV();
+    p.loadVideoById({ videoId: vid, startSeconds: 0, ...q ? { suggestedQuality: q } : {} });
+  } else {
+    slots[i].fresh = "";
+    try {
+      p.playVideo();
+    } catch {
+    }
+  }
+  ytQuality(p);
+  return p;
+}
+async function ytPlay(v, key, offset) {
   const vid = ytAlt && v.alt ? v.alt : v.yt;
   ytSeek = { key, offset };
-  if (!yt) {
-    yt = await new Promise((res) => {
-      const p = new window.YT.Player("ytp", {
-        width: "100%",
-        height: "100%",
-        videoId: vid,
-        host: "https://www.youtube-nocookie.com",
-        playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, enablejsapi: 1, origin: location.origin, ...isLite() ? { vq: "medium" } : {} },
-        events: { onReady: () => res(p), onStateChange: ytState, onError: ytError }
-      });
+  if (pre && pre.slot === act) pre = null;
+  const p = await slotLoad(act, vid);
+  if (ytKey === key) {
+    yt = p;
+    showSlot(act);
+  }
+}
+function showSlot(i) {
+  var _a, _b;
+  (_b = (_a = slots[i]) == null ? void 0 : _a.el) == null ? void 0 : _b.classList.remove("pre");
+  const o = slots[1 - i];
+  if (o == null ? void 0 : o.el) o.el.classList.add("pre");
+}
+async function preload(id) {
+  const v = MEDIA(id);
+  if (!(v == null ? void 0 : v.yt)) return;
+  const i = 1 - act;
+  const my = pre = { id, slot: i, vid: v.yt, alt: false, phase: "load", start: 0, t0: Date.now() };
+  try {
+    await slotLoad(i, my.vid);
+  } catch {
+    if (pre === my) my.phase = "fail";
+  }
+}
+function preState(i, e) {
+  var _a, _b, _c;
+  const P = pre;
+  if (!P || P.slot !== i || !((_a = slots[i]) == null ? void 0 : _a.p)) return;
+  const p = slots[i].p;
+  try {
+    const vd = (_c = (_b = p.getVideoData) == null ? void 0 : _b.call(p)) == null ? void 0 : _c.video_id;
+    if (vd && vd !== P.vid) return;
+  } catch {
+  }
+  if (P.phase === "load" && e.data === 1) {
+    P.start = startFor(P.id, p.getDuration() || 180);
+    try {
+      p.seekTo(P.start, true);
+      p.pauseVideo();
+    } catch {
+    }
+    P.phase = "ready";
+    P.readyAt = Date.now();
+  } else if (P.phase === "ready" && e.data === 1) {
+    try {
+      p.pauseVideo();
+    } catch {
+    }
+  }
+}
+function preError(i, e) {
+  const P = pre;
+  if (!P || P.slot !== i) return;
+  console.warn("YT preload error", e == null ? void 0 : e.data, P.id);
+  const v = MEDIA(P.id);
+  if (!P.alt && (v == null ? void 0 : v.alt)) {
+    P.alt = true;
+    P.vid = v.alt;
+    P.phase = "load";
+    slotLoad(i, P.vid).catch(() => {
+      P.phase = "fail";
     });
+  } else P.phase = "fail";
+}
+function adopt(vk) {
+  var _a, _b;
+  const P = pre, old = act;
+  pre = null;
+  act = P.slot;
+  yt = slots[act].p;
+  ytAlt = P.alt;
+  showSlot(act);
+  try {
+    (_b = (_a = slots[old]) == null ? void 0 : _a.p) == null ? void 0 : _b.stopVideo();
+  } catch {
+  }
+  try {
     yt.mute();
-    ytQuality();
-    yt.playVideo();
-  } else {
-    yt.mute();
-    yt.loadVideoById({ videoId: vid, startSeconds: 0, ...isLite() ? { suggestedQuality: "medium" } : {} });
-    ytQuality();
+  } catch {
+  }
+  ytQuality();
+  if (P.phase === "ready") {
+    ytSeek = null;
+    ytFails = 0;
+    ytTry = 0;
+    ytStart = P.start;
+    ytReady = vk;
+    ytReadyAt = P.readyAt;
+  } else ytSeek = { key: vk, offset: 0 };
+}
+function ytAhead(p = yt) {
+  try {
+    const d = p.getDuration(), f = p.getVideoLoadedFraction(), t = p.getCurrentTime();
+    return d > 0 ? f * d - t : 0;
+  } catch {
+    return 0;
   }
 }
 function ytState(e) {
   if (e.data === 1 && ytSeek && ytSeek.key === ytKey) {
-    const d = yt.getDuration() || 180;
-    const mv = pelis ? MOVIE[ytKey.split("|")[0]] : null;
-    ytStart = mv ? Math.max(0, Math.min(Number(mv.start) || (/^(granfamilia|mrmarshall|marcelino|mortadelo)$/.test(mv.id) ? 0 : 8), d - 30)) : Math.max(25, Math.min(d * 0.27, d - 45));
+    ytStart = startFor(ytKey.split("|")[0], yt.getDuration() || 180);
     ytSeek = null;
     ytFails = 0;
     ytTry = 0;
     ytReady = ytKey;
+    ytReadyAt = Date.now();
     ytQuality();
     if (Date.now() + ytClock() < ytMusicAt - 400) {
       yt.seekTo(ytStart, true);
@@ -98,12 +238,20 @@ function ytState(e) {
   if (ytStarted && ytStarted === ytKey) {
     if (e.data === 3 && ytStall !== ytKey) {
       ytStall = ytKey;
+      ytStallAt = Date.now() + ytClock();
+      ytStalls++;
       ytClockAct("stall");
+      ytQuality();
     } else if (e.data === 1 && ytStall === ytKey) {
-      ytStall = "";
-      ytClockAct("play");
+      ytUnstall();
     }
   }
+}
+function ytUnstall() {
+  if (!ytStall) return;
+  ytStall = "";
+  ytStallAt = 0;
+  ytClockAct("play");
 }
 let ytClock = () => 0;
 function ytGo() {
@@ -117,11 +265,15 @@ function ytGo() {
   }
   ytStarted = ytKey;
   ytStartedAt = Date.now();
+  ytWaitFrom = 0;
   const late = (Date.now() + ytClock() - ytMusicAt) / 1e3;
   const off = !ytFresh && late > 4 ? late : 0;
   if (ytFresh && late > 0.8) ytClockAct("late", { ms: Math.round(late * 1e3) });
-  ytStall = ytKey;
-  ytClockAct("stall");
+  if (ytStall !== ytKey) {
+    ytStall = ytKey;
+    ytStallAt = Date.now() + ytClock();
+    ytClockAct("stall");
+  }
   yt.seekTo(ytStart + off, true);
   yt.unMute();
   yt.setVolume(100);
@@ -135,7 +287,13 @@ function ytError(e) {
   ytTry = (ytTry || 0) + 1;
   ytReady = "";
   ytStarted = "";
-  if (ytTry === 1 && v.alt) {
+  ytWaitFrom = 0;
+  if (ytStall === key) {
+    ytStall = "";
+    ytStallAt = 0;
+    ytClockAct("play");
+  }
+  if (ytTry === 1 && v.alt && !ytAlt) {
     ytAlt = true;
     ytPlay(v, key, 0);
     return;
@@ -148,6 +306,28 @@ function ytError(e) {
   }
   if (!pelis && Date.now() + ytClock() < ytMusicAt && (ytFails = (ytFails || 0) + 1) <= 3) ytSkip = key;
   else ytDead = key;
+}
+window.__ytdbg = () => ({ act, pre: pre && { id: pre.id, slot: pre.slot, phase: pre.phase, alt: pre.alt }, key: ytKey, ready: ytReady, started: ytStarted, stall: ytStall, dead: ytDead, states: slots.map((s) => {
+  var _a, _b, _c;
+  try {
+    return (_c = (_b = (_a = s == null ? void 0 : s.p) == null ? void 0 : _a.getPlayerState) == null ? void 0 : _b.call(_a)) != null ? _c : null;
+  } catch {
+    return "x";
+  }
+}), vids: slots.map((s) => {
+  var _a, _b, _c;
+  try {
+    return ((_c = (_b = (_a = s == null ? void 0 : s.p) == null ? void 0 : _a.getVideoData) == null ? void 0 : _b.call(_a)) == null ? void 0 : _c.video_id) || null;
+  } catch {
+    return null;
+  }
+}), ahead: +ytAhead().toFixed(1) });
+function playNow(now, cur, vk) {
+  if (!cur || cur.id || !vk || vk !== ytKey || ytDead === vk) return now;
+  const mAt = cur.musicAt || cur.startAt;
+  if (ytStarted !== vk) return Math.max(Math.min(now, mAt), now - 9e3);
+  if (ytStall === vk && ytStallAt) return Math.min(now, ytStallAt);
+  return now;
 }
 const djWatch = {};
 let djRound = "", djUsed = {}, djSong = "", djSt = null;
@@ -328,17 +508,23 @@ function djShow(H, st) {
   }
 }
 export function stopVideo() {
-  var _a, _b;
+  var _a, _b, _c, _d;
   (_a = document.getElementById("djbox")) == null ? void 0 : _a.classList.remove("on", "walk", "bubble");
   ytKey = "";
   ytReady = "";
   ytStarted = "";
   ytWant = false;
-  try {
-    yt == null ? void 0 : yt.pauseVideo();
-  } catch {
+  ytStall = "";
+  pre = null;
+  for (const s of slots) {
+    try {
+      (_b = s == null ? void 0 : s.p) == null ? void 0 : _b.stopVideo();
+    } catch {
+    }
   }
-  (_b = document.getElementById("ytwrap")) == null ? void 0 : _b.classList.remove("on", "show");
+  (_c = document.getElementById("ytwrap")) == null ? void 0 : _c.classList.remove("on", "show");
+  (_d = document.getElementById("ytload")) == null ? void 0 : _d.classList.remove("on");
+  document.documentElement.classList.remove("ytcover");
 }
 const said = /* @__PURE__ */ new Set();
 const once = (k, ...parts) => {
@@ -356,7 +542,7 @@ export function stopBingoAudio() {
   stopVideo();
 }
 export function renderBingo(S, H) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const { $, esc, avatar, photos, net, clockOffset, playOnce, confetti, SFX, musicOn } = H;
   const B = S.bingo;
   if (!B) return;
@@ -406,12 +592,15 @@ export function renderBingo(S, H) {
       ytDead = "";
       ytSkip = "";
       ytStall = "";
+      ytStallAt = 0;
+      ytWaitFrom = 0;
       ytFresh = !!cur && now < mAt + 1500;
       if (vk && pelis && !((_a = MOVIE[cur.audio]) == null ? void 0 : _a.yt)) ytDead = vk;
       else if (vk) {
         ytWant = true;
         ytBox().classList.add("on");
-        ytPlay(MEDIA(cur.audio), vk, 0);
+        if (pre && pre.id === cur.audio && pre.phase !== "fail" && ((_b = slots[pre.slot]) == null ? void 0 : _b.p)) adopt(vk);
+        else ytPlay(MEDIA(cur.audio), vk, 0);
       } else {
         try {
           yt == null ? void 0 : yt.pauseVideo();
@@ -435,27 +624,43 @@ export function renderBingo(S, H) {
       net.act("bnext");
     }
     if (vk && ytReady === vk && ytStarted !== vk && now >= mAt - 200 && (!isSpeaking() || now > mAt + 3e3)) {
-      try {
-        ytGo();
-      } catch {
+      if (!ytWaitFrom) ytWaitFrom = Date.now();
+      const need = isLite() ? 4 : 2.5;
+      if (!ytFresh || Date.now() - ytReadyAt > 4e3 || ytAhead() >= need || Date.now() - ytWaitFrom > (isLite() ? 7e3 : 5e3)) {
+        try {
+          ytGo();
+        } catch {
+        }
       }
     }
+    const nx = B.next;
+    if (nx && S.phase === "bingo" && !S.paused && musicOn() && (!pre || pre.id !== nx) && !(pelis && !((_c = MOVIE[nx]) == null ? void 0 : _c.yt)) && (!cur || cur.id && cur.audio !== nx && now > cur.revealAt + (isLite() ? 2500 : 1e3))) preload(nx);
+    const waitLoad = !!vk && ytDead !== vk && !(cur == null ? void 0 : cur.id) && (ytStarted !== vk && ytFresh && now > mAt + 1500 && !isSpeaking() || ytStall === vk && ytStallAt && now - ytStallAt > 1500);
+    (_d = document.getElementById("ytload")) == null ? void 0 : _d.classList.toggle("on", waitLoad);
     if (ytStall && ytStall === vk && ytStarted === vk) {
       try {
-        if (((_b = yt == null ? void 0 : yt.getPlayerState) == null ? void 0 : _b.call(yt)) === 1) {
+        if (((_e = yt == null ? void 0 : yt.getPlayerState) == null ? void 0 : _e.call(yt)) === 1) {
           ytStall = "";
           ytClockAct("play");
         }
       } catch {
       }
     }
-    if (vk && ytStarted !== vk && now > mAt + 2500 && !ytAlt && ((_c = MEDIA(cur.audio)) == null ? void 0 : _c.alt) && !djWatch[vk]) {
+    if (vk && ytStarted !== vk && now > mAt + 2500 && !ytAlt && ((_f = MEDIA(cur.audio)) == null ? void 0 : _f.alt) && !djWatch[vk]) {
       djWatch[vk] = 1;
       ytAlt = true;
       ytReady = "";
       ytPlay(MEDIA(cur.audio), vk, 0);
     }
-    if (pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + 6e3 && Date.now() > ytTryAt + 6e3) {
+    if (pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + (ytReady === vk ? 12e3 : 6e3) && Date.now() > ytTryAt + 6e3) {
+      ytDead = vk;
+      try {
+        yt == null ? void 0 : yt.pauseVideo();
+      } catch {
+      }
+      box.classList.remove("on");
+    }
+    if (!pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + (ytReady === vk ? 14e3 : 1e4) && Date.now() > ytTryAt + 1e4) {
       ytDead = vk;
       try {
         yt == null ? void 0 : yt.pauseVideo();
@@ -474,6 +679,7 @@ export function renderBingo(S, H) {
     } catch {
     }
     box.classList.toggle("fade", fadeLeft < 1200);
+    document.documentElement.classList.toggle("ytcover", box.classList.contains("show") && fadeLeft >= 1200 && box.classList.contains("on"));
     if (!pelis) djControl(S, B, cur, now, mAt, H);
     else djShow(H, null);
   }
@@ -482,7 +688,7 @@ export function renderBingo(S, H) {
     lastBanner.add(b.id);
     if (now - b.ts > 15e3) continue;
     if (b.kind === "bline") {
-      (_d = SFX.magic) == null ? void 0 : _d.call(SFX);
+      (_g = SFX.magic) == null ? void 0 : _g.call(SFX);
       flash(root, `🎉 ¡LÍNEA!`, P(b.pid), H);
       say(N.bingo.line);
       flashUntil = Date.now() + 4600;
@@ -500,8 +706,8 @@ export function renderBingo(S, H) {
         ${w ? `${avatar(w, photos, "bg-win")}<h1 class="title-font gold">¡${esc((B.winners || [B.winner]).map((id) => {
         var _a2;
         return (_a2 = P(id)) == null ? void 0 : _a2.name;
-      }).filter(Boolean).join(" y "))} ${(B.winners || []).length > 1 || ((_e = w.mates) == null ? void 0 : _e.length) ? "ganan" : "gana"} el bingo!</h1>` : '<h1 class="title-font gold">Fin del bingo</h1>'}
-        ${B.line ? `<p class="bg-sub">🎉 Línea: ${esc(((_f = P(B.line)) == null ? void 0 : _f.name) || "")}</p>` : ""}
+      }).filter(Boolean).join(" y "))} ${(B.winners || []).length > 1 || ((_h = w.mates) == null ? void 0 : _h.length) ? "ganan" : "gana"} el bingo!</h1>` : '<h1 class="title-font gold">Fin del bingo</h1>'}
+        ${B.line ? `<p class="bg-sub">🎉 Línea: ${esc(((_i = P(B.line)) == null ? void 0 : _i.name) || "")}</p>` : ""}
         <div class="bg-played">${B.played.map((id) => {
         var _a2, _b2, _c2, _d2;
         return B.num ? `<span class="chip">${id}</span>` : B.pelis ? `<span class="chip">${esc(firstEmoji((_a2 = MOVIE[id]) == null ? void 0 : _a2.emoji))} ${esc(((_b2 = MOVIE[id]) == null ? void 0 : _b2.title) || "")}</span>` : `<span class="chip">${((_c2 = SONG[id]) == null ? void 0 : _c2.emoji) || "🎵"} ${esc(((_d2 = SONG[id]) == null ? void 0 : _d2.title) || "")}</span>`;
@@ -530,16 +736,17 @@ export function renderBingo(S, H) {
     else {
       const k = cur.n + "|" + cur.startAt;
       once("listen" + k, N.bingo.listen);
-      if (!cur.id && (now - cur.startAt) / BINGO_SONG_MS > 0.45) once("hint" + k, N.bingo.hint, (_g = SONG[cur.audio]) == null ? void 0 : _g.hint);
+      if (!cur.id && (now - cur.startAt) / BINGO_SONG_MS > 0.45) once("hint" + k, N.bingo.hint, (_j = SONG[cur.audio]) == null ? void 0 : _j.hint);
       if (cur.id) once("was" + k, N.bingo.was, SONG[cur.id].title);
     }
   }
   if (B.num) return renderNum(S, H, root, now, P);
   if (B.pelis) return renderPelis(S, H, root, now, P, cur);
   const started = !!cur;
-  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1e3)) : Math.max(0, Math.ceil((B.startAt - now) / 1e3));
+  const pn = B.video ? playNow(now, cur, ytKey) : now;
+  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(pn, cur.musicAt || 0)) / 1e3)) : Math.max(0, Math.ceil((B.startAt - now) / 1e3));
   const introPh = !!(B.video && cur && !cur.id && now < (cur.musicAt || 0));
-  const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || BINGO_SONG_MS))) : 0;
+  const prog = cur ? Math.max(0, Math.min(1, (pn - (cur.musicAt || cur.startAt)) / (B.songMs || BINGO_SONG_MS))) : 0;
   const song = (cur == null ? void 0 : cur.id) ? SONG[cur.id] : null;
   const main = !started ? `<div class="bg-howto"><div class="bg-big">${B.video ? "🎬" : "🎵"}</div><h1 class="title-font gold">${B.video ? "¡Bingo de videoclips!" : "¡Bingo musical!"}</h1>
         ${B.video ? '<p class="bg-vsub">🎧 Coco DJ os presenta cada canción · 📱 marcadla en el móvil · 🎉 ¡línea y bingo!</p>' : `<ol><li>Cada uno tiene un cartón con 12 canciones en el móvil.</li><li>Escuchad la tele: si la reconocéis, tocadla en el móvil. Si no la marcáis vosotros, no se marca: ¡estad atentos! Las que ya han salido las podéis marcar más tarde.</li>
@@ -547,11 +754,11 @@ export function renderBingo(S, H) {
         <div class="bg-count">Empieza en ${left}…</div></div>` : introPh ? `<div class="bg-stage dj-stage"><div class="bg-num">Canción ${cur.n} de ${B.total}</div><div class="dj-spot"></div><div class="dj-onair">🎙️ EN DIRECTO · COCO DJ</div></div>` : `<div class="bg-stage ${song ? "revealed" : "playing"}">
         <div class="bg-num">Canción ${cur.n} de ${B.total}</div>
         <div class="vinyl ${song ? "" : "spin"}"><div class="lbl">${song ? song.emoji : "🎵"}</div></div>
-        ${song ? `<div class="bg-title"><small>Era…</small>${song.emoji} ${esc(song.title)}</div>` : `<div class="eq">${Array.from({ length: 14 }, (_, i) => `<span style="animation-delay:${i * 0.13 % 0.9}s"></span>`).join("")}</div><div class="bg-q">¿Qué canción es? 🤔 <b>${left}</b></div><div class="bg-hint" style="visibility:${prog > 0.45 ? "visible" : "hidden"}">💡 Pista: ${esc(((_h = SONG[cur.audio]) == null ? void 0 : _h.hint) || "")}</div>`}
+        ${song ? `<div class="bg-title"><small>Era…</small>${song.emoji} ${esc(song.title)}</div>` : `<div class="eq">${Array.from({ length: 14 }, (_, i) => `<span style="animation-delay:${i * 0.13 % 0.9}s"></span>`).join("")}</div><div class="bg-q">¿Qué canción es? 🤔 <b>${left}</b></div><div class="bg-hint" style="visibility:${prog > 0.45 ? "visible" : "hidden"}">💡 Pista: ${esc(((_k = SONG[cur.audio]) == null ? void 0 : _k.hint) || "")}</div>`}
         <div class="bg-bar"><i style="width:${prog * 100}%"></i></div>
         <div class="bg-ctl"><button class="btn ghost" id="bgRep">🔁 Volver a ponerla</button><button class="btn ghost" id="bgNext">⏭️ Siguiente canción</button></div>
       </div>`;
-  const side = `<div class="bg-side ${sideCls(S)}"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(((_i = P(B.line)) == null ? void 0 : _i.name) || "")}</span>` : ""}</h3>
+  const side = `<div class="bg-side ${sideCls(S)}"><h3>Jugadores ${B.line ? `<span class="chip">🎉 Línea: ${esc(((_l = P(B.line)) == null ? void 0 : _l.name) || "")}</span>` : ""}</h3>
       ${S.players.filter((p) => !p.partnerOf).map((p) => {
     const m = B.counts[p.id] || [];
     const n = m.filter(Boolean).length;
@@ -564,9 +771,9 @@ export function renderBingo(S, H) {
   if (root._sig !== sig) {
     root._sig = sig;
     root.innerHTML = html;
-    (_j = $("#bgRep")) == null ? void 0 : _j.addEventListener("click", () => net.act("brepeat"));
-    (_k = $("#bgNext")) == null ? void 0 : _k.addEventListener("click", () => net.act("bnext"));
-    if (song) (_l = SFX.ding) == null ? void 0 : _l.call(SFX);
+    (_m = $("#bgRep")) == null ? void 0 : _m.addEventListener("click", () => net.act("brepeat"));
+    (_n = $("#bgNext")) == null ? void 0 : _n.addEventListener("click", () => net.act("bnext"));
+    if (song) (_o = SFX.ding) == null ? void 0 : _o.call(SFX);
   } else {
     const q = root.querySelector(".bg-q b");
     if (q) q.textContent = left;
@@ -623,8 +830,9 @@ function renderPelis(S, H, root, now, P, cur) {
   var _a, _b, _c, _d;
   const { esc, avatar, photos, net, SFX } = H;
   const B = S.bingo;
-  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(now, cur.musicAt || 0)) / 1e3)) : Math.max(0, Math.ceil((B.startAt - now) / 1e3));
-  const prog = cur ? Math.max(0, Math.min(1, (now - (cur.musicAt || cur.startAt)) / (B.songMs || 25e3))) : 0;
+  const pn = B.video ? playNow(now, cur, ytKey) : now;
+  const left = cur ? Math.max(0, Math.ceil((cur.revealAt - Math.max(pn, cur.musicAt || 0)) / 1e3)) : Math.max(0, Math.ceil((B.startAt - now) / 1e3));
+  const prog = cur ? Math.max(0, Math.min(1, (pn - (cur.musicAt || cur.startAt)) / (B.songMs || 25e3))) : 0;
   const m = cur ? MOVIE[cur.audio] : null, shown = (cur == null ? void 0 : cur.id) ? MOVIE[cur.id] : null;
   const vk = cur ? `${cur.audio}|${cur.rep}|${cur.startAt}` : "";
   const clue = !!cur && (ytDead === vk || !(m == null ? void 0 : m.yt) || !H.musicOn());

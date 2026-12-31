@@ -107,16 +107,16 @@ function wallMaterial(map, lit) {
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `
       #ifdef USE_MAP
-        // v = pis + 20 × variant (atles de 4 façanes apilades: la 0 a dalt del canvas)
+        // v = pis + 20 × variant (atles de 8 espais de façana apilats: la 0 a dalt del canvas)
         float vi = floor((vMapUv.y + 5.0) / 20.0);
         float fl = vMapUv.y - vi * 20.0;
         float fy = fl < 1.0 ? clamp(fl, 0.0, 1.0) * 0.5 : 0.5 + fract(fl) * 0.5;
-        vec2 fuv = vec2(vMapUv.x, (3.0 - vi + clamp(fy, 0.004, 0.996)) * 0.25);
+        vec2 fuv = vec2(vMapUv.x, (7.0 - vi + clamp(fy, 0.003, 0.997)) * 0.125);
         vec4 sampledDiffuseColor = texture2D( map, fuv );
         diffuseColor *= sampledDiffuseColor;
       #endif`);
   };
-  m.customProgramCacheKey = () => "ubWall4";
+  m.customProgramCacheKey = () => "ubWall8";
   return m;
 }
 function groundMaterial(base, surf, detail, Q) {
@@ -457,11 +457,12 @@ export async function buildCity(map, Q, onProg = () => {
     cx /= n;
     cz /= n;
     const ch = chunkOf(cx, cz), rnd = hash(b.id || String(bi));
-    const stone = b.k === "church" || b.k === "tower" || b.k === "wall" || b.k === "monument" && Math.abs(a2) > 2500;
+    const stone = b.k === "wall";
     const r2 = hash((b.id || String(bi)) + "v");
-    const variant = b.k === "monument" || b.k === "civic" && r2 < 0.6 ? 3 : r2 < 0.45 ? 0 : r2 < 0.78 ? 1 : 2;
-    const tint = hex(stone ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 16777215 : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
-    const vOff = variant * 20;
+    const church = b.k === "church" || b.k === "tower";
+    const variant = church ? 4 : b.k === "monument" || b.k === "civic" && r2 < 0.6 ? 3 : r2 < 0.4 ? 0 : r2 < 0.68 ? 1 : r2 < 0.88 ? 2 : 5;
+    const tint = hex(stone || church ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 16777215 : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
+    const vOff = variant * 20, fh = church ? 6.6 : 3.3;
     const yb = ymin - 0.8, yt = ymax + Math.max(3, b.h) * (ymax - ymin > 6 ? 0.85 : 1);
     const wg = G(stone ? "stone" : "wall", ch);
     for (let i = 0; i < n; i++) {
@@ -477,9 +478,9 @@ export async function buildCity(map, Q, onProg = () => {
         vb = (yb - e0) / 4.2;
         vt = (yt - e0) / 4.2;
       } else {
-        u1 = L2 < 2.4 ? 0.18 : Math.max(1, Math.round(L2 / (variant === 3 ? 4.2 : 3.5)));
-        vb = Math.max(-4.5, (yb - e0) / 3.3) + vOff;
-        vt = Math.min(14.5, (yt - e0) / 3.3) + vOff;
+        u1 = L2 < 2.4 ? 0.18 : Math.max(1, Math.round(L2 / (church ? 7 : variant === 3 ? 4.2 : 3.5)));
+        vb = Math.max(-4.5, (yb - e0) / fh) + vOff;
+        vt = Math.min(14.5, (yt - e0) / fh) + vOff;
       }
       const ao = 0.62;
       const v0 = wg.v(x1, yb, z1, nx, 0, nz, 0, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);

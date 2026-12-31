@@ -1,5 +1,7 @@
 const UA = navigator.userAgent || "";
 export const SMART_TV = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|VIDAA|Hisense|Philips|NETTV|AFT[A-Z0-9]|Android TV|GoogleTV|CrKey|Roku|Viera|AQUOS|TV Safari|DTV|Opera TV|OMI\/|Large Screen|\bTV\b/i.test(UA);
+export const ANDROID_WV = /; wv\)|Version\/\d+(\.\d+)* Chrome\//.test(UA) && /Android/i.test(UA);
+const ANDROID_BIG = /Android/i.test(UA) && !/Mobile/i.test(UA);
 const weak = navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2 || navigator.deviceMemory && navigator.deviceMemory <= 2;
 const stored = () => {
   try {
@@ -8,7 +10,7 @@ const stored = () => {
     return void 0;
   }
 };
-let auto = SMART_TV || weak;
+let auto = SMART_TV || ANDROID_WV || ANDROID_BIG || weak;
 let on = stored() === "1" || stored() !== "0" && auto;
 const subs = /* @__PURE__ */ new Set();
 function apply() {

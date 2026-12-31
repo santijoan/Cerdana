@@ -83,16 +83,16 @@ function wallMaterial(map, lit) {
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
       #ifdef USE_MAP
-        // v = pis + 20 × variant (atles de 4 façanes apilades: la 0 a dalt del canvas)
+        // v = pis + 20 × variant (atles de 8 espais de façana apilats: la 0 a dalt del canvas)
         float vi = floor((vMapUv.y + 5.0) / 20.0);
         float fl = vMapUv.y - vi * 20.0;
         float fy = fl < 1.0 ? clamp(fl, 0.0, 1.0) * 0.5 : 0.5 + fract(fl) * 0.5;
-        vec2 fuv = vec2(vMapUv.x, (3.0 - vi + clamp(fy, 0.004, 0.996)) * 0.25);
+        vec2 fuv = vec2(vMapUv.x, (7.0 - vi + clamp(fy, 0.003, 0.997)) * 0.125);
         vec4 sampledDiffuseColor = texture2D( map, fuv );
         diffuseColor *= sampledDiffuseColor;
       #endif`);
   };
-  m.customProgramCacheKey = () => 'ubWall4';
+  m.customProgramCacheKey = () => 'ubWall8';
   return m;
 }
 // Terra: textura cuita de tot el mapa (carrers, places, ombres) × detall repetit segons el tipus de paviment
@@ -258,11 +258,12 @@ export async function buildCity(map, Q, onProg = () => {}) {
     const ch = chunkOf(cx, cz), rnd = hash(b.id || String(bi));
     // esglésies, torres i muralles: carreus de pedra; palaus i edificis públics: façana de palau (variant 3);
     // cases: encalades (0, 1) o d'ocre (2), barrejades
-    const stone = b.k === 'church' || b.k === 'tower' || b.k === 'wall' || (b.k === 'monument' && Math.abs(a2) > 2500);
+    const stone = b.k === 'wall';
     const r2 = hash((b.id || String(bi)) + 'v');
-    const variant = b.k === 'monument' || (b.k === 'civic' && r2 < 0.6) ? 3 : r2 < 0.45 ? 0 : r2 < 0.78 ? 1 : 2;
-    const tint = hex(stone ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 0xffffff : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
-    const vOff = variant * 20;
+    const church = b.k === 'church' || b.k === 'tower';
+    const variant = church ? 4 : b.k === 'monument' || (b.k === 'civic' && r2 < 0.6) ? 3 : r2 < 0.4 ? 0 : r2 < 0.68 ? 1 : r2 < 0.88 ? 2 : 5;
+    const tint = hex(stone || church ? STONE_TINTS[Math.floor(rnd * STONE_TINTS.length)] : variant >= 2 ? 0xffffff : WALL_TINTS[Math.floor(rnd * WALL_TINTS.length)]);
+    const vOff = variant * 20, fh = church ? 6.6 : 3.3; // alçada de cada "pis" de la textura
     const yb = ymin - 0.8, yt = ymax + Math.max(3, b.h) * (ymax - ymin > 6 ? 0.85 : 1);
     const wg = G(stone ? 'stone' : 'wall', ch);
     // parets
@@ -275,7 +276,7 @@ export async function buildCity(map, Q, onProg = () => {}) {
       const e0 = H((x1 + x2) / 2, (z1 + z2) / 2);
       let u1, vb, vt;
       if (stone) { u1 = L / 4.2; vb = (yb - e0) / 4.2; vt = (yt - e0) / 4.2; }
-      else { u1 = L < 2.4 ? 0.18 : Math.max(1, Math.round(L / (variant === 3 ? 4.2 : 3.5))); vb = Math.max(-4.5, (yb - e0) / 3.3) + vOff; vt = Math.min(14.5, (yt - e0) / 3.3) + vOff; }
+      else { u1 = L < 2.4 ? 0.18 : Math.max(1, Math.round(L / (church ? 7 : variant === 3 ? 4.2 : 3.5))); vb = Math.max(-4.5, (yb - e0) / fh) + vOff; vt = Math.min(14.5, (yt - e0) / fh) + vOff; }
       const ao = 0.62;
       const v0 = wg.v(x1, yb, z1, nx, 0, nz, 0, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);
       wg.v(x2, yb, z2, nx, 0, nz, u1, vb, tint[0] * ao, tint[1] * ao, tint[2] * ao);

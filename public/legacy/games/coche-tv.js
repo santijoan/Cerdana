@@ -227,6 +227,12 @@ async function ensureGfx(s, ctx) {
         return gfx;
       }, get sim() {
         return sim;
+      }, endTurn: () => {
+        var _a2;
+        if (sim && ((_a2 = cur == null ? void 0 : cur.s.party) == null ? void 0 : _a2.stage) === "play") endTurn();
+      }, get stage() {
+        var _a2;
+        return (_a2 = cur == null ? void 0 : cur.s.party) == null ? void 0 : _a2.stage;
       }, inputs, setInput: (pid, o) => {
         inputs[pid] = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, ...inputs[pid] || {}, ...o, at: performance.now() };
       } };

@@ -160,8 +160,8 @@ html.cc-lock, html.cc-lock body{overflow:hidden;overscroll-behavior:none;touch-a
 }
 .cct-nav{position:absolute;top:1rem;display:flex;align-items:center;background:#0d1230e6;border:.2rem solid #fff4;border-radius:1.2rem;padding:.45rem 1rem .45rem .5rem;box-shadow:0 .4rem 1.2rem #0008;transform:translateX(-50%);min-width:17rem}.cct-nav > * + *{margin-left:.8rem}
 .cct-nav.ns{left:50%}
-.cct-nav.n0{left:25%;top:4.4rem}
-.cct-nav.n1{left:75%;top:4.4rem}
+.cct-nav.n0{left:calc(25% + 3rem);top:4.4rem}
+.cct-nav.n1{left:calc(75% + 3rem);top:4.4rem}
 .cct-nav.hidden{display:none}
 .cct-nav-ic{width:4.6rem;height:4.6rem;background:#2f9e44;border-radius:.9rem;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .cct-nav-ic svg{width:88%;height:88%}

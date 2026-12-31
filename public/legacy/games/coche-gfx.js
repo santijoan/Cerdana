@@ -98,6 +98,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   }
   const isGL2 = renderer.capabilities.isWebGL2;
   if (renderer.capabilities.maxTextureSize < Q.ground) Q.ground = Math.min(2048, renderer.capabilities.maxTextureSize);
+  while (Q.tex > 64 && Q.tex * 8 > renderer.capabilities.maxTextureSize) Q.tex /= 2;
   const ext = (n) => !!renderer.extensions.get(n);
   const halfOK = isGL2 || ext("OES_texture_half_float") && ext("EXT_color_buffer_half_float");
   if (!isGL2 && !halfOK && Q.post) Q.post = ext("OES_texture_float") ? 1 : 0;
@@ -198,7 +199,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   const paintMat = (color) => {
     if (Q.carMat === "physical") return new THREE.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08, envMap, envMapIntensity: 0.9 });
     if (Q.carMat === "standard") return new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4, envMap, envMapIntensity: 0.85 });
-    return new THREE.MeshLambertMaterial({ color, envMap, reflectivity: 0.28, combine: THREE.MixOperation });
+    return new THREE.MeshLambertMaterial({ color, envMap, reflectivity: 0.12, combine: THREE.MixOperation });
   };
   const glassMat = Q.carMat === "lambert" ? new THREE.MeshLambertMaterial({ color: "#0b1016", envMap, reflectivity: 0.14, combine: THREE.MixOperation }) : new THREE.MeshStandardMaterial({ color: "#0d1620", metalness: 0.9, roughness: 0.05, envMap, envMapIntensity: 1.6 });
   const darkMat = new THREE.MeshLambertMaterial({ color: "#1d1d20" });
@@ -839,7 +840,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
         ribbons.set(pl.pid, rb);
       }
       const N = !sim.practice && m ? sim.nav(pl) : null;
-      ar.visible = !!N && !opts.flyover;
+      ar.visible = ar.userData.on = !!N && !opts.flyover;
       rb.visible = !!N && !opts.flyover;
       if (N) {
         const pos = sim.posOf(pl), hd = pl.mode ? pl.ped.a : sim.vehicles[pl.veh].a;
@@ -934,6 +935,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
         renderer.setScissor(x, 0, vw, Hh);
         renderer.setScissorTest(splitN > 1);
       }
+      if (splitN > 1) for (const [pid, ar] of arrows) ar.visible = ar.userData.on && views[i].pl.pid === pid;
       renderer.setRenderTarget(target || null);
       renderer.render(scene, c);
     };
@@ -967,6 +969,26 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
       for (let i = 0; i < splitN; i++) renderView(i, null);
       renderer.setScissorTest(false);
     }
+  }
+  const TG = /* @__PURE__ */ new Map(), TC = 10;
+  for (let i = 0; i < (city.trees || []).length; i += 2) {
+    const k = Math.floor(city.trees[i] / TC) + "," + Math.floor(city.trees[i + 1] / TC);
+    (TG.get(k) || TG.set(k, []).get(k)).push(city.trees[i], city.trees[i + 1]);
+  }
+  function treeFree(ax, az, bx, bz) {
+    let hit = 1;
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    for (let gx = Math.floor((Math.min(ax, bx) - 3) / TC); gx <= Math.floor((Math.max(ax, bx) + 3) / TC); gx++) for (let gz = Math.floor((Math.min(az, bz) - 3) / TC); gz <= Math.floor((Math.max(az, bz) + 3) / TC); gz++) {
+      const L = TG.get(gx + "," + gz);
+      if (!L) continue;
+      for (let i = 0; i < L.length; i += 2) {
+        const t = Math.max(0, Math.min(1, ((L[i] - ax) * dx + (L[i + 1] - az) * dz) / L2));
+        if (t < 0.25) continue;
+        const d = Math.hypot(ax + dx * t - L[i], az + dz * t - L[i + 1]);
+        if (d < 2.6 && t < hit) hit = t;
+      }
+    }
+    return hit;
   }
   function updateCam(cam, sim, pl, dt, opts, aspect) {
     const U = cam.userData;
@@ -1002,7 +1024,11 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     const dist = car ? 7.2 + spd * 0.11 : 4.4, hgt = car ? 2.7 + spd * 0.03 : 2.1;
     const [fx, fz] = fwd(U.yaw);
     let cx = tx - fx * dist, cz = tz - fz * dist;
-    const free = city.blocked(tx, tz, cx, cz);
+    let free = city.blocked(tx, tz, cx, cz);
+    if (car) {
+      const ft = treeFree(tx, tz, cx, cz);
+      if (ft < free) free = Math.max(0.35, ft);
+    }
     if (free < 1) {
       const k2 = Math.max(0.12, free - 0.7 / dist);
       cx = tx + (cx - tx) * k2;

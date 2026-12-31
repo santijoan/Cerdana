@@ -105,6 +105,8 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   } catch (e) { throw new Error('webgl'); }
   const isGL2 = renderer.capabilities.isWebGL2;
   if (renderer.capabilities.maxTextureSize < Q.ground) Q.ground = Math.min(2048, renderer.capabilities.maxTextureSize);
+  // l'atles de façanes fa 8 blocs d'alt: ha de cabre a la mida màxima de textura de la GPU
+  while (Q.tex > 64 && Q.tex * 8 > renderer.capabilities.maxTextureSize) Q.tex /= 2;
   // WebGL1 sense les extensions necessàries: sense postprocessat (o sense profunditat) i sense PMREM
   const ext = (n) => !!renderer.extensions.get(n);
   const halfOK = isGL2 || (ext('OES_texture_half_float') && ext('EXT_color_buffer_half_float'));
@@ -513,7 +515,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
       let rb = ribbons.get(pl.pid);
       if (!rb) { rb = makeRibbon(pl.color); scene.add(rb); ribbons.set(pl.pid, rb); }
       const N = !sim.practice && m ? sim.nav(pl) : null;
-      ar.visible = !!N && !opts.flyover; rb.visible = !!N && !opts.flyover;
+      ar.visible = ar.userData.on = !!N && !opts.flyover; rb.visible = !!N && !opts.flyover;
       if (N) {
         const pos = sim.posOf(pl), hd = pl.mode ? pl.ped.a : sim.vehicles[pl.veh].a;
         // quan ja s'és a prop i es veu l'objectiu, apunta directament a l'objectiu
@@ -569,6 +571,8 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
       const x = splitN > 1 ? i * vw : 0;
       if (target) target.viewport.set(x, 0, vw, Hh), target.scissor.set(x, 0, vw, Hh), target.scissorTest = splitN > 1;
       else { renderer.setViewport(x, 0, vw, Hh); renderer.setScissor(x, 0, vw, Hh); renderer.setScissorTest(splitN > 1); }
+      // a la pantalla partida, cada vista només veu la seva fletxa (es dibuixa per sobre de tot)
+      if (splitN > 1) for (const [pid, ar] of arrows) ar.visible = ar.userData.on && views[i].pl.pid === pid;
       renderer.setRenderTarget(target || null);
       renderer.render(scene, c);
     };
@@ -592,6 +596,17 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     }
   }
 
+  // graella d'arbres per a la càmera: fracció lliure del segment cotxe→càmera abans de topar amb una copa
+  const TG = new Map(), TC = 10;
+  for (let i = 0; i < (city.trees || []).length; i += 2) { const k = Math.floor(city.trees[i] / TC) + ',' + Math.floor(city.trees[i + 1] / TC); (TG.get(k) || TG.set(k, []).get(k)).push(city.trees[i], city.trees[i + 1]); }
+  function treeFree(ax, az, bx, bz) {
+    let hit = 1; const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    for (let gx = Math.floor((Math.min(ax, bx) - 3) / TC); gx <= Math.floor((Math.max(ax, bx) + 3) / TC); gx++) for (let gz = Math.floor((Math.min(az, bz) - 3) / TC); gz <= Math.floor((Math.max(az, bz) + 3) / TC); gz++) {
+      const L = TG.get(gx + ',' + gz); if (!L) continue;
+      for (let i = 0; i < L.length; i += 2) { const t = Math.max(0, Math.min(1, ((L[i] - ax) * dx + (L[i + 1] - az) * dz) / L2)); if (t < 0.25) continue; const d = Math.hypot(ax + dx * t - L[i], az + dz * t - L[i + 1]); if (d < 2.6 && t < hit) hit = t; }
+    }
+    return hit;
+  }
   // càmera de persecució (amb molla), més oberta com més de pressa; no travessa parets
   function updateCam(cam, sim, pl, dt, opts, aspect) {
     const U = cam.userData;
@@ -617,7 +632,9 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     const dist = car ? 7.2 + spd * 0.11 : 4.4, hgt = car ? 2.7 + spd * 0.03 : 2.1;
     const [fx, fz] = fwd(U.yaw);
     let cx = tx - fx * dist, cz = tz - fz * dist;
-    const free = city.blocked(tx, tz, cx, cz);
+    let free = city.blocked(tx, tz, cx, cz);
+    // els arbres tampoc: si la càmera quedaria dins d'una copa, s'acosta al cotxe (abans es veia tot verd)
+    if (car) { const ft = treeFree(tx, tz, cx, cz); if (ft < free) free = Math.max(0.35, ft); }
     if (free < 1) { const k = Math.max(0.12, free - 0.7 / dist); cx = tx + (cx - tx) * k; cz = tz + (cz - tz) * k; }
     const cy = Math.max(city.H(cx, cz) + 1.2, ty + hgt + (free < 1 ? (1 - free) * 2.5 : 0) + (free < 0.5 ? 2 : 0));
     if (!U.init) { U.pos.set(cx, cy, cz); U.init = true; }
