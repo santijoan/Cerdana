@@ -9,7 +9,8 @@ import * as tanques from './tanques-phone.js';
 import * as cartas from './cartas-phone.js';
 import * as conquista from './conquista-phone.js';
 
-const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista };
+import * as coche from './coche-phone.js';
+const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
 
 function ctxFor(S, PH) {
   const pid = PH.pid;

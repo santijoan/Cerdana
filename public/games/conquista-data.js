@@ -49,7 +49,7 @@ export const FACTIONS = {
   plata: {
     name: 'Elfos del Bosque de Plata', people: 'Elfos', subj: 'Los Elfos del Bosque de Plata', color: '#2f9e44', dark: '#145225', light: '#b2f2bb', gold: '#e9ecef', emblem: '🍃',
     bonus: 'Arqueros certeros (⚔️3) · más fuertes defendiendo bosques',
-    units: { i: 'Guardián élfico', a: 'Arquero élfico', j: 'Jinete del bosque', c: 'Lanzapiedras', h: 'Guardabosques' }, wonder: 'Árbol de Plata', hp: {}, atk: { a: 3 }, forest: 0.85, wallMax: 3,
+    units: { i: 'Guardián élfico', a: 'Arquero élfico', j: 'Jinete del bosque', c: 'Lanzapiedras', h: 'Guardabosques' }, wonder: 'Árbol de Plata', hp: {}, atk: { a: 3 }, forest: 0.8, wallMax: 3,
   },
   pena: {
     name: 'Enanos de Peña Honda', people: 'Enanos', subj: 'Los Enanos de Peña Honda', color: '#e8590c', dark: '#7a2e05', light: '#ffd8a8', gold: '#ffd43b', emblem: '🔨',
@@ -120,12 +120,12 @@ export const EVENTS = {
 export const CFG = {
   mode: { reinos: '⚔️ Guerra de Reinos', alianza: '🤝 La Gran Alianza' },
   diff: { facil: '🙂 Fácil', normal: '😐 Normal', dificil: '😈 Difícil' },
-  len: { corta: '⚡ Corta (7)', normal: '⏳ Normal (10)', epica: '🏰 Épica (14)' },
+  len: { corta: '⚡ Corta (9) ~20 min', normal: '⏳ Normal (12) ~25-30 min', epica: '🏰 Épica (16) ~35-40 min' },
   pace: { rapido: '🐇 60 s', normal: '⏱️ 75 s', calma: '🐢 100 s' },
 };
-export const ROUNDS = { corta: 7, normal: 10, epica: 14 };
+export const ROUNDS = { corta: 9, normal: 12, epica: 16 };
 export const PACE = { rapido: 60, normal: 75, calma: 100 };
-export const DIFF = { facil: { inc: 0.8, agg: 1.6, wave: 0.7, cap: 0.8 }, normal: { inc: 1, agg: 1.3, wave: 1, cap: 1 }, dificil: { inc: 1.3, agg: 1.1, wave: 1.4, cap: 1.25 } };
+export const DIFF = { facil: { inc: 0.8, agg: 1.6, wave: 0.7, cap: 0.8 }, normal: { inc: 1, agg: 1.3, wave: 1, cap: 1 }, dificil: { inc: 1.25, agg: 1.15, wave: 1.3, cap: 1.18 } };
 export const ROLES = {
   gob: { e: '👑', name: 'Gobernador', tab: 'b', d: 'Construye granjas, minas y murallas' },
   gen: { e: '⚔️', name: 'General', tab: 'm', d: 'Mueve los ejércitos y ataca' },
@@ -135,7 +135,7 @@ export const ROLES = {
 export const ROLE_ORDER = ['gob', 'gen', 'cap', 'con'];
 
 // temps (ms)
-export const T = { intro: 100000, event: 6500, harvest: 4500, march: 4200, summary: 6500, final: 7000, firstPlan: 120000, battleMax: 45000, big: 11500, small: 4800, gap: 600 };
+export const T = { intro: 100000, event: 6500, harvest: 4500, march: 4200, summary: 6500, final: 7000, firstPlan: 120000, battleMax: 36000, big: 10500, small: 4600, gap: 600 };
 
 // Narrador: frases fixes (gravades amb tools/voice.py)
 export const SAY_TUT = [

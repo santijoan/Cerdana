@@ -161,6 +161,19 @@ export class GameRoom extends DurableObject {
     }
     // Batalla de tanques: els mandos del mòbil van directes a la tele (i la tele avisa els mòbils de vides i rondes).
     // No es desa res: és un simple repetidor, perquè la simulació la fa la tele.
+    // Úbeda al volante: igual, mandos {t:'cc'} cap a la tele i estat {t:'cch'} cap als mòbils
+    if (msg.t === 'cc' || msg.t === 'cch') {
+      if (this.st.phase !== 'party' || this.st.party?.kind !== 'coche' || raw.length > 3000) return;
+      const n = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, Math.round(v * 100) / 100)) : 0);
+      const c = (v) => Math.floor(Number(v) || 0) % 1e6;
+      let out, to;
+      if (msg.t === 'cc' && att.role === 'player') { out = { t: 'cc', p: att.pid, x: n(msg.x), y: n(msg.y), g: n(msg.g), b: n(msg.b), h: msg.h ? 1 : 0, k: msg.k ? 1 : 0, e: c(msg.e), j: c(msg.j), ch: c(msg.ch), cw: String(msg.cw || '').slice(0, 4) }; to = 'tv'; }
+      else if (msg.t === 'cch' && att.role === 'tv' && msg.d && typeof msg.d === 'object') { out = { t: 'cch', r: Number(msg.r) || 0, d: msg.d }; to = 'player'; }
+      if (!out) return;
+      const txt = JSON.stringify(out);
+      for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() || {}).role === to) { try { s.send(txt); } catch {} }
+      return;
+    }
     if (msg.t === 'tk' || msg.t === 'tkh') {
       if (this.st.phase !== 'party' || this.st.party?.kind !== 'tanques') return;
       const n = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, Math.round(v * 100) / 100)) : 0);

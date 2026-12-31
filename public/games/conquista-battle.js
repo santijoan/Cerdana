@@ -155,8 +155,9 @@ export function playBattle(box, opts) {
     list.sort((a, b) => rank[a.k] - rank[b.k]);
     list.forEach((sp, i) => {
       const row = i % 4, col = Math.floor(i / 4);
-      const backX = rank[sp.k] * 70 + col * 28 + rr() * 16;
-      sp.y = 520 + row * 46 + rr() * 10;
+      const backX = rank[sp.k] * 85 + col * 46 + rr() * 18;
+      sp.y = 548 + row * 50 + rr() * 10;
+      sp.fig = sp.k === 'i' || sp.k === 'a' ? [[0, 0], [-26, -16], [22, -12]] : sp.k === 'j' ? [[0, 0], [-36, -18]] : [[0, 0]];
       sp.hx = side === 'A' ? 470 - backX : 810 + backX + (wall0 ? 40 : 0);
       sp.x = side === 'A' ? sp.hx - 520 : sp.hx + 520;
       sp.alive = true; sp.die = 0; sp.ph = rr() * 6; sp.per = per;
@@ -181,7 +182,7 @@ export function playBattle(box, opts) {
   $('.cb-title small').textContent = `${TERR[terr].e} ${TERR[terr].name}${wall0 ? ` · 🧱 Muralla ${wall0}` : ''}${towers ? ` · 🗼 ${towers}` : ''}${log.joint ? ' · 🤝 Ataque conjunto' : ''}${log.field ? ' · ⚔️ Choque en campo abierto' : ''}`;
   $('.cb-title h2').textContent = `⚔️ Batalla en ${R[log.r].name}`;
   // línia de temps
-  const T = big ? { title: 0, siege: 1500, volley: 3500, melee: 5000, res: 9300 } : { title: 0, siege: 700, volley: 900, melee: 1500, res: 3300 };
+  const T = big ? { title: 0, siege: 1400, volley: 3200, melee: 4600, res: 8500 } : { title: 0, siege: 700, volley: 900, melee: 1500, res: 3300 };
   const hasSiege = log.rounds.some((r) => r.w[1] < r.w[0]) || towers > 0 || (A0[3] > 0 && wall0 > 0);
   const hasVolley = !!log.rounds[0]?.v;
   const cur = { A: A0.slice(), D: D0.slice(), wallShown: wall0 };
@@ -242,8 +243,8 @@ export function playBattle(box, opts) {
       if (i === 0 && A0[2] && terr === 'llanura' && !wall0) { call('🐎 ¡Carga de caballería!'); opts.say?.('charge'); SFX.gallop(1.4); }
       else if (i === 0 && !hasVolley && !hasSiege) call('⚔️ ¡Al ataque!');
       else if (i > 0) call(`⚔️ Asalto ${i + 1}`);
-      for (const s of SA) if (s.alive) s.tx = s.k === 'a' || s.k === 'c' ? s.hx + 60 : (wall0 && cur.wallShown ? 700 : 600) + (s.k === 'j' ? 40 : 0) - (s.y - 520) * 0.3 + Math.random() * 30;
-      for (const s of SD) if (s.alive) s.tx = s.k === 'a' || s.k === 'c' || (wall0 && cur.wallShown) ? s.hx : 690 + (s.y - 520) * 0.2 + Math.random() * 30;
+      for (const s of SA) if (s.alive) s.tx = s.k === 'a' || s.k === 'c' ? s.hx + 60 : (wall0 && cur.wallShown ? 690 : 590) + (s.k === 'j' ? 30 : 0) - (s.y - 548) * 0.35 - Math.random() * 60;
+      for (const s of SD) if (s.alive) s.tx = s.k === 'a' || s.k === 'c' || (wall0 && cur.wallShown) ? s.hx : 700 + (s.y - 548) * 0.25 + Math.random() * 60;
       setTimeout(() => SFX.melee(big ? 9 : 5), 500);
     });
     at(t0 + span * 0.55, () => { puff(650, 560, lite ? 6 : 16, 'rgba(160,140,100,.55)', 1.6); shake = 0.35; });
@@ -278,15 +279,32 @@ export function playBattle(box, opts) {
     if (shake > 0) { g.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 10 * shake); shake = Math.max(0, shake - dt * 2); }
     g.drawImage(bg, 0, 0, W, H);
     // muralla i torres
-    if (wall0) {
-      const h = 40 + cur.wallShown * 26;
-      g.fillStyle = '#8f877a'; g.fillRect(740, 600 - h - 120, 60, h + 160);
-      g.fillStyle = '#a69e90'; g.fillRect(740, 600 - h - 120, 24, h + 160);
-      g.fillStyle = '#7d7569'; for (let y = 600 - h - 120; y < 640; y += 22) g.fillRect(740, y, 60, 2);
-      if (cur.wallShown) { g.fillStyle = '#8f877a'; for (let k = 0; k < 3; k++) g.fillRect(740 + k * 22, 600 - h - 136, 14, 16); }
-      else { g.fillStyle = '#6f675a'; for (let k = 0; k < 6; k++) g.fillRect(730 + k * 15, 610 - (k % 3) * 8, 14, 10); }
+    if (wall0) { // tram de muralla en perspectiva: del fons (estret) al davant (alt), amb merlets i porta
+      const L = cur.wallShown, hb = 30 + L * 16, hf = 70 + L * 40;
+      const bx = 790, by = 468, fx = 742, fy = 720;
+      g.fillStyle = '#7f776a'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by - hb); g.lineTo(fx, fy - hf); g.lineTo(fx, fy); g.fill();
+      g.fillStyle = '#a69e90'; g.beginPath(); g.moveTo(bx, by - hb); g.lineTo(bx + 34, by - hb - 4); g.lineTo(fx + 60, fy - hf - 10); g.lineTo(fx, fy - hf); g.fill();
+      g.strokeStyle = 'rgba(60,55,45,.35)'; g.lineWidth = 2;
+      for (let k = 1; k < 6; k++) { const u = k / 6; g.beginPath(); g.moveTo(bx + (fx - bx) * u, by - hb + (fy - hf - by + hb) * u); g.lineTo(bx + (fx - bx) * u, by + (fy - by) * u); g.stroke(); }
+      if (L) { g.fillStyle = '#8f877a'; for (let k = 0; k < 7; k++) { const u = (k + 0.3) / 7, x = bx + (fx - bx) * u, y = by - hb + (fy - hf - by + hb) * u, sz = 10 + u * 14; g.fillRect(x - sz / 2, y - sz, sz, sz); } }
+      else { g.fillStyle = '#6f675a'; for (let k = 0; k < 9; k++) g.fillRect(730 + (k * 37) % 90, 600 + (k * 23) % 110, 16 + (k % 3) * 6, 10 + (k % 2) * 6); }
+      g.fillStyle = '#3b2a14'; const gx = bx + (fx - bx) * 0.55, gy = by + (fy - by) * 0.55; g.beginPath(); g.moveTo(gx - 10, gy); g.lineTo(gx - 10, gy - 40); g.arc(gx, gy - 40, 10, Math.PI, 0); g.lineTo(gx + 10, gy); g.fill();
     }
     for (let k = 0; k < towers; k++) { const x = 830 + k * 220, y = 470; g.fillStyle = '#9a9284'; g.fillRect(x, y - 150, 50, 170); g.fillStyle = '#b3ab9c'; g.fillRect(x, y - 150, 18, 170); g.fillStyle = fd ? FACTIONS[fd].dark : '#444'; g.beginPath(); g.moveTo(x - 8, y - 150); g.lineTo(x + 25, y - 196); g.lineTo(x + 58, y - 150); g.fill(); }
+    // estendards de cada bàndol
+    for (const [x, col, em, dir] of [[70, fa ? FACTIONS[fa].color : NEUTRAL.color, fa ? FACTIONS[fa].emblem : '🏘️', 1], [W - 70, fd ? FACTIONS[fd].color : NEUTRAL.color, fd ? FACTIONS[fd].emblem : '🏘️', -1]]) {
+      const by = 560, wv = Math.sin(ts * 3 + x) * 6;
+      g.strokeStyle = '#4a3418'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, by); g.lineTo(x, by - 230); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.moveTo(x, by - 225); g.quadraticCurveTo(x + dir * 50, by - 225 + wv, x + dir * 100, by - 215 + wv); g.lineTo(x + dir * 100, by - 140 + wv); g.quadraticCurveTo(x + dir * 50, by - 150 - wv, x, by - 145); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(dir > 0 ? x : x - 100, by - 225, 100, 6);
+      g.font = '40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(em, x + dir * 50, by - 182 + wv * 0.5);
+    }
+    // espurnes i pols mentre dura el cos a cos
+    if (t > T.melee + 400 && t < T.res && Math.random() < (lite ? 0.25 : 0.6)) {
+      const fx = 600 + Math.random() * 160, fy = 560 + Math.random() * 120;
+      if (parts.length < maxParts) parts.push({ x: fx, y: fy - 40, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 3, life: 0.5, r: 4, col: '#ffe066' });
+      puff(fx, fy, 1, 'rgba(170,150,110,.45)', 1.2);
+    }
     // unitats
     const all = SA.concat(SD).sort((a, b) => a.y - b.y);
     for (const s of all) {
@@ -296,7 +314,7 @@ export function playBattle(box, opts) {
       const moving = Math.abs((s.tx ?? s.hx) - s.x) > 4;
       const fr = s.fire || s.cheer ? 1 : moving ? Math.floor(ts * 8 + s.ph) % 2 : Math.floor(ts * 2 + s.ph) % 2 && t > T.melee && t < T.res ? 1 : 0;
       const img = sprite(s.k, s.fac, fr, scale);
-      const sz = s.k === 'j' || s.k === 'c' ? 1.05 : 0.9;
+      const sz = s.k === 'j' || s.k === 'c' ? 1.45 : s.k === 'h' ? 1.4 : 1.25;
       const w = 100 * sz, h = 96 * sz;
       const bob = s.cheer ? -Math.abs(Math.sin(ts * 8 + s.ph)) * 10 : 0;
       g.save();
@@ -304,8 +322,12 @@ export function playBattle(box, opts) {
       g.translate(s.x, s.y + bob);
       if (!s.alive) { s.die += dt * 1.1; g.rotate((s.side === 'A' ? -1 : 1) * Math.min(1.4, s.die * 2)); }
       if (s.side === 'D') g.scale(-1, 1);
-      if (!lite) { g.fillStyle = 'rgba(30,20,0,.25)'; g.beginPath(); g.ellipse(0, 0, w * 0.32, 6, 0, 0, 7); g.fill(); }
-      g.drawImage(img, -w / 2, -h + 6, w, h);
+      const figs = lite ? s.fig.slice(0, 2) : s.fig;
+      for (let f = figs.length - 1; f >= 0; f--) {
+        const [fx, fy] = figs[f];
+        if (!lite) { g.fillStyle = 'rgba(30,20,0,.22)'; g.beginPath(); g.ellipse(fx, fy, w * 0.3, 6, 0, 0, 7); g.fill(); }
+        g.drawImage(f && moving ? sprite(s.k, s.fac, 1 - fr, scale) : img, fx - w / 2, fy - h + 6, w, h);
+      }
       g.restore();
     }
     // projectils

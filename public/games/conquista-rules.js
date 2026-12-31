@@ -25,7 +25,7 @@ export const allied = (G, a, b) => a === b || (G.cfg.mode === 'alianza' && isHum
 export const capOf = (G, side) => (side === 'ai' ? 'ceniza' : G.fac[side]);
 export const armyCap = (G, side) => (side === 'ai' ? Math.round((AI.cap0 + 3 * regionsOf(G, side).length) * aiScale(G)) : 12 + 3 * regionsOf(G, side).length);
 // mida de la Horda segons dificultat i nombre de reinos
-export const aiScale = (G) => DIFF[G.cfg.diff].cap * (G.cfg.mode === 'alianza' ? (AI.sA0 + AI.sA * G.teams.length) * (G.teams.length === 1 ? 0.85 : 1) : AI.sR0 + AI.sR * G.teams.length);
+export const aiScale = (G) => DIFF[G.cfg.diff].cap * (G.cfg.mode === 'alianza' ? AI.sA[G.teams.length] || 1 : AI.sR0 + AI.sR * G.teams.length);
 export const armyUsed = (G, side) => regionsOf(G, side).reduce((s, r) => s + sum5(G.army[r]), 0);
 const lvl = (G, r, b) => (G.bld[r] && G.bld[r][b]) || 0;
 export const bldCount = (G, r) => Object.values(G.bld[r] || {}).reduce((s, v) => s + (v ? 1 : 0), 0);
@@ -514,7 +514,7 @@ export function setupBoard(G) {
   for (const s of hs) {
     const c = G.fac[s];
     G.own[c] = s; G.own[second[c]] = s;
-    G.army[c] = [4, 2, 1, 0, 1]; G.army[second[c]] = [1, 0, 0, 0, 0];
+    G.army[c] = [4, c === 'plata' ? 3 : 2, 1, 0, 1]; G.army[second[c]] = c === 'plata' ? [2, 1, 0, 0, 0] : [1, 0, 0, 0, 0];
     G.bld[c] = { cuartel: 1, arq: 1, muralla: 1, ...(c === 'pena' ? { aserr: 1 } : c === 'plata' ? { granja: 1 } : {}) };
     G.treas[s] = [10, 8, 4];
   }
@@ -582,7 +582,7 @@ export function harvest(G) {
   G.inc = inc;
   return inc;
 }
-export const AI = { base: 5, perRegion: 0.8, wave: 0.8, kA0: 0.5, kA: 0.35, kR0: 0.6, kR: 0.2, cap0: 15, sA0: 0.34, sA: 0.22, sR0: 0.75, sR: 0.1, cost: { i: 1.5, a: 2.25, j: 3, c: 4.5 } };
+export const AI = { base: 5, perRegion: 0.8, wave: 0.8, kA0: 0.5, kA: 0.35, kR0: 0.6, kR: 0.2, cap0: 15, sA: [0, 0.52, 0.86, 1.14], sR0: 0.8, sR: 0.15, cost: { i: 1.5, a: 2.25, j: 3, c: 4.5 } };
 export const waveNext = (G) => (G.round + 1) % 3 === 0 && G.round + 1 <= G.rounds;
 
 // ---------- intel·ligència: la Horda ----------

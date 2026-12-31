@@ -15,9 +15,10 @@ import * as dibuix from './games/dibuix.js';
 import * as mimica from './games/mimica.js';
 import * as cartas from './games/cartas.js';
 import * as tanques from './games/tanques.js';
+import * as coche from './games/coche.js';
 import * as conquista from './games/conquista.js';
 
-export const GAMES = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista };
+export const GAMES = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
 export const PARTY_MODES = Object.keys(GAMES);
 export const isParty = (mode) => PARTY_MODES.includes(mode);
 

@@ -8,7 +8,7 @@ import { SFX } from './conquista-sfx.js';
 import { isLite } from '../tv-lite.js';
 
 export const tick = true;
-let built = '', M = null, snap = null, stageKey = '', said = new Set(), timers = [], battle = null, battleIdx = -1, lastSide = '', lastTop = '', tutStep = -1, tutTimer = null, overKey = '', lastCd = -1, rumorKey = '';
+let curS = null, news = [], built = '', M = null, snap = null, stageKey = '', said = new Set(), timers = [], battle = null, battleIdx = -1, lastSide = '', lastTop = '', tutStep = -1, tutTimer = null, overKey = '', lastCd = -1, rumorKey = '';
 const later = (ms, f) => timers.push(setTimeout(f, ms));
 const secs = (at, ctx) => Math.max(0, Math.ceil((at - ctx.now()) / 1000));
 function sayOnce(ctx, key, ...t) { if (said.has(key)) return; said.add(key); ctx.say(...t); }
@@ -46,10 +46,11 @@ let resizeHooked = false;
 
 export function render(s, prev, root, ctx, { tick: isTick } = {}) {
   const G = s.party;
+  curS = s;
   const key = 'cq:' + s.games;
   if (built !== key || !root.querySelector('.cq')) {
     stop();
-    built = key; said = new Set(); stageKey = ''; snap = null; battleIdx = -1; lastSide = ''; lastTop = ''; overKey = ''; tutStep = -1; rumorKey = '';
+    built = key; news = []; said = new Set(); stageKey = ''; snap = null; battleIdx = -1; lastSide = ''; lastTop = ''; overKey = ''; tutStep = -1; rumorKey = '';
     skeleton(root);
     M = mountMap(root.querySelector('.cq-scale'));
     root.querySelector('#cqNext').onclick = () => { battle?.stop(); battle = null; ctx.act('next'); };
@@ -117,7 +118,9 @@ function sidebar(s, root, ctx) {
   const ev = G.event && EVENTS[G.event.id];
   const evc = ev ? `<div class="cq-evs"><span>${ev.e}</span><div><b>${ev.name}</b><small>${ev.d}</small></div></div>` : '';
   const goal = G.cfg.mode === 'alianza' ? '🎯 <b>Conquistad la Torre de Ceniza</b> antes de la última ronda' : '🎯 Gana el reino con <b>más gloria 👑</b> al final';
-  const html = `<div class="cq-mode">${CFG.mode[G.cfg.mode]} · ${CFG.diff[G.cfg.diff]}</div><div class="cq-goal">${goal}</div>${G.teams.map((t) => teamPanel(s, t, ctx)).join('')}${horde}${evc}
+  const next = G.cfg.mode === 'alianza' && !G.woke ? `<div class="cq-next">👁️ El Señor Oscuro despertará en la ronda ${Math.ceil(G.rounds * 0.5)}</div>` : '';
+  const nw = news.length && G.stage !== 'summary' ? `<div class="cq-news"><b>📜 Ronda ${news.r}</b>${news.map((x) => `<div style="--tc:${x.c}">${x.t}</div>`).join('')}</div>` : '';
+  const html = `<div class="cq-mode">${CFG.mode[G.cfg.mode]} · ${CFG.diff[G.cfg.diff]}</div><div class="cq-goal">${goal}</div>${G.teams.map((t) => teamPanel(s, t, ctx)).join('')}${horde}${evc}${next}${nw}
     <div class="cq-legend"><span>🛡️ vence a 🐎</span><span>🐎 vence a 🏹</span><span>🏹 vence a 🛡️</span><span>🪨 rompe 🧱</span></div>`;
   if (html !== lastSide) { lastSide = html; root.querySelector('.cq-side').innerHTML = html; }
 }
@@ -237,14 +240,17 @@ function summary(s, root, ctx, fresh) {
   const G = s.party, res = G.res || {}, over = root.querySelector('.cq-over');
   const conq = (res.conquered || []).filter((c) => !c.exile);
   flash(M, conq.map((c) => c.r));
-  const row = (c) => `<li style="--tc:${sideColor(s, c.to)}"><span>${sideFac(s, c.to) ? FACTIONS[sideFac(s, c.to)].emblem : '🏳️'}</span><b>${ctx.esc(facName(s, c.to))}</b> conquista <b>${ctx.esc(R[c.r].name)}</b>${c.from !== 'n' ? `<small>a ${ctx.esc(facName(s, c.from))}</small>` : ''}</li>`;
+  news = conq.slice(0, 4).map((c) => ({ c: sideColor(s, c.to), t: `${sideFac(s, c.to) ? FACTIONS[sideFac(s, c.to)].emblem : '🏳️'} ${ctx.esc(R[c.r].short)}` }));
+  news.r = G.round;
+  if (!news.length) { news = [{ c: '#888', t: (res.battles || []).length ? '🛡️ Nadie cambia de manos' : '🏕️ Ronda tranquila' }]; news.r = G.round; }
+  const row = (c) => `<li style="--tc:${sideColor(s, c.to)}"><span>${sideFac(s, c.to) ? FACTIONS[sideFac(s, c.to)].emblem : '🏳️'}</span><b>${ctx.esc(facName(s, c.to))}</b> conquista <b>${ctx.esc(R[c.r].name)}</b>${c.from !== 'n' ? ` <small>a ${ctx.esc(facName(s, c.from))}</small>` : ''}</li>`;
   const holds = (res.battles || []).filter((b) => b.win === 'D' && !b.field).slice(0, 3).map((b) => `<li style="--tc:${sideColor(s, b.def.team)}"><span>🛡️</span><b>${ctx.esc(facName(s, b.def.team))}</b> resiste en <b>${ctx.esc(R[b.r].name)}</b></li>`).join('');
   const built = (res.built || []).filter((b) => G.fac[b.team]).slice(0, 6).map((b) => `<span class="cq-bt" style="--tc:${sideColor(s, b.team)}">${BUILD[b.b].e} ${BUILD[b.b].name}${b.b === 'muralla' || b.b === 'torre' ? ' ' + b.lv : ''} <small>${ctx.esc(R[b.r].short)}</small></span>`).join('');
   const ex = (res.conquered || []).filter((c) => c.exile).map((c) => `<li><span>⛺</span><b>${ctx.esc(facName(s, c.to))}</b> se refugia en <b>${ctx.esc(R[c.r].name)}</b></li>`).join('');
   const glory = G.teams.slice().sort((a, b) => (G.glory[b.id] || 0) - (G.glory[a.id] || 0)).map((t) => `<span class="cq-gr" style="--tc:${FACTIONS[G.fac[t.id]].color}">${FACTIONS[G.fac[t.id]].emblem} ${G.glory[t.id] || 0}</span>`).join('') + (G.cfg.mode === 'reinos' ? `<span class="cq-gr" style="--tc:#7048e8">💀 ${G.glory.ai || 0}</span>` : '');
   over.className = 'cq-over on sum';
   over.innerHTML = `<div class="cq-sum"><h2 class="title-font">📜 Ronda ${G.round}</h2>
-    <ul>${conq.slice(0, 6).map(row).join('')}${holds}${ex}${!conq.length && !holds && !ex ? `<li><span>🏕️</span>${(res.battles || []).length ? 'Nadie cambia de manos' : 'Ronda tranquila: los reinos se preparan'}</li>` : ''}${res.hordeDown ? `<li><span>🏆</span><b>¡La Torre de Ceniza ha caído!</b> La Horda se dispersa</li>` : ''}</ul>
+    <ul>${conq.slice(0, 5).map(row).join('')}${conq.length > 5 ? `<li><span>➕</span>y ${conq.length - 5} conquista${conq.length > 6 ? 's' : ''} más</li>` : ''}${holds}${ex}${!conq.length && !holds && !ex ? `<li><span>🏕️</span>${(res.battles || []).length ? 'Nadie cambia de manos' : 'Ronda tranquila: los reinos se preparan'}</li>` : ''}${res.hordeDown ? `<li><span>🏆</span><b>¡La Torre de Ceniza ha caído!</b> La Horda se dispersa</li>` : ''}</ul>
     ${built ? `<div class="cq-built">🏗️ ${built}</div>` : ''}
     <div class="cq-glory">${G.cfg.mode === 'reinos' ? 'Gloria' : 'Méritos'}: ${glory}</div></div>`;
   if (!fresh) return;
@@ -259,9 +265,9 @@ const TUT = [
   { t: 'Bienvenidos a Olivaria', e: '🏰', h: () => `<div class="ct ct-map"><img src="${baseImg()}" alt=""><div class="ct-flag f1">🦅</div><div class="ct-flag f2">🍃</div><div class="ct-flag f3">🔨</div><div class="ct-flag f4">💀</div></div>` },
   { t: 'Vuestro reino', e: '🌾', h: (s) => `<div class="ct ct-res">${s.party.teams.map((t) => { const F = FACTIONS[s.party.fac[t.id]]; return `<div class="ct-fac" style="--tc:${F.color}"><span>${F.emblem}</span><b>${F.name}</b><small>${F.bonus}</small></div>`; }).join('')}<div class="ct-inc"><span style="--i:0">+3 🌾 comida</span><span style="--i:1">+3 🪵 madera</span><span style="--i:2">+3 🪙 oro</span></div><p>🌾 llanuras · 🌲 bosques · ⛰️ colinas · 🏔️ montañas · 🌊 río: cada tierra da algo distinto</p></div>` },
   { t: 'Construid', e: '🏗️', h: () => `<div class="ct ct-build"><div class="ct-v" style="--i:0">${villageSVG('t0', 'loma', {}, false)}<b>Aldea</b></div><span class="ct-ar">➜</span><div class="ct-v" style="--i:1">${villageSVG('t0', 'loma', { granja: 1, cuartel: 1, muralla: 1 }, false)}<b>Pueblo</b></div><span class="ct-ar">➜</span><div class="ct-v" style="--i:2">${villageSVG('t0', 'loma', { granja: 1, cuartel: 1, arq: 1, mina: 1, muralla: 3, torre: 2, maravilla: 1 }, true)}<b>Ciudad</b></div><p>🌾 Granja · 🪓 Aserradero · ⛏️ Mina · 🛡️ Cuartel · 🏹 Arquería · 🐎 Establo · ⚙️ Taller · 🧱 Murallas · 🗼 Torres · 🏛️ Maravilla</p></div>` },
-  { t: 'Reclutad', e: '⚔️', h: () => `<div class="ct ct-tri"><div class="ct-u u1">🛡️<b>Infantería</b></div><div class="ct-u u2">🐎<b>Jinetes</b></div><div class="ct-u u3">🏹<b>Arqueros</b></div><svg viewBox="0 0 300 260" class="ct-arrows"><path d="M110 70 L190 70" /><path d="M215 100 L165 185"/><path d="M130 190 L85 100"/></svg><div class="ct-cat">🪨 ➜ 🧱<b>Las catapultas derriban murallas</b></div><div class="ct-hero">👑 <b>Héroe</b>: +20% a su ejército</div></div>` },
-  { t: 'Mover y atacar', e: '🗺️', h: () => `<div class="ct ct-phone"><div class="ct-ph"><div class="ct-pht">🗺️ Mover</div><div class="ct-pb sel">🏰 La Loma · 🛡️6 🏹2</div><div class="ct-pb atk">⚔️ Atacar El Vado<small>🛡️3 aldeanos · 🌊 río</small></div><div class="ct-pb">➡️ Mover a Los Olivares</div><div class="ct-pred">🟢 Buena idea (quedarían ~5)</div></div><span class="ct-finger">👆</span><div class="ct-mini"><span class="a">⚔️</span></div></div>` },
-  { t: 'La batalla', e: '🎲', h: () => `<div class="ct ct-bat"><div class="ct-side a">🛡️🛡️🛡️🛡️🛡️<br>🏹🏹<b>7</b></div><div class="ct-dice"><span>⚄</span><span>⚂</span></div><div class="ct-side d">🧱<br>🛡️🛡️🛡️<b>3</b></div><div class="ct-res">¡Conquistada!</div><p>Cuentan los soldados, el terreno ⛰️, las murallas 🧱… ¡y un poco de suerte! 🎲</p></div>` },
+  { t: 'Reclutad', e: '⚔️', h: () => `<div class="ct ct-tri2"><div class="ct-cyc"><div class="ct-uc">🛡️<b>Infantería</b></div><span class="ct-beat">vence a<br>➜</span><div class="ct-uc">🐎<b>Jinetes</b></div><span class="ct-beat">vence a<br>➜</span><div class="ct-uc">🏹<b>Arqueros</b></div><span class="ct-beat">vence a<br>➜</span><div class="ct-uc">🛡️<b>Infantería</b></div></div><div class="ct-cyc2"><div class="ct-uc s">🪨<b>Catapultas</b><small>derriban murallas 🧱</small></div><div class="ct-uc s">👑<b>Héroe</b><small>+20 % a su ejército · nunca muere</small></div></div><p>Cada soldado cuesta 🌾 🪵 🪙 y necesita su edificio: 🛡️ cuartel, 🏹 arquería, 🐎 establo, ⚙️ taller.</p></div>` },
+  { t: 'Mover y atacar', e: '🗺️', h: () => `<div class="ct ct-phone"><div class="ct-ph"><div class="ct-pht">🗺️ Mover</div><div class="ct-pb sel">🏰 La Loma · 🛡️6 🏹2</div><div class="ct-pb atk">⚔️ Atacar El Vado<small>🛡️3 aldeanos · 🌊 río</small></div><div class="ct-pb">➡️ Mover a Los Olivares</div><div class="ct-pred">🟢 Buena idea (quedarían ~5)</div></div><span class="ct-finger">👆</span><div class="ct-mini" style="background-image:url(${baseImg()})"><span class="a">⚔️</span></div></div>` },
+  { t: 'La batalla', e: '🎲', h: () => `<div class="ct ct-bat"><div class="ct-side a">🛡️🛡️🛡️🛡️🛡️<br>🏹🏹<b>7</b></div><div class="ct-dice"><span>⚄</span><span>⚂</span></div><div class="ct-side d">🧱<br>🛡️🛡️🛡️<b>3</b></div><div class="ct-out">¡Conquistada!</div><p>Cuentan los soldados, el terreno ⛰️, las murallas 🧱… ¡y un poco de suerte! 🎲</p></div>` },
   { t: 'Todos a la vez', e: '⏱️', h: () => `<div class="ct ct-sim"><div class="ct-ring"><b>75</b><small>segundos</small></div><div class="ct-phs"><span>📱✅</span><span>📱✍️</span><span>📱✅</span></div><p>Todos planean <b>en secreto y a la vez</b>. Al acabar el tiempo (o cuando todos pulsan <b>✅ ¡Listos!</b>), ¡los ejércitos marchan!</p></div>` },
   { t: 'Cómo se gana', e: '🏆', h: (s) => s.party.cfg.mode === 'alianza' ? `<div class="ct ct-win al"><div class="ct-allies"><span>🦅</span><span>🍃</span><span>🔨</span></div><div class="ct-vs">VS</div><div class="ct-dark">💀<b>Torre de Ceniza</b></div><p>🤝 <b>La Gran Alianza</b>: todos juntos. Podéis atacar a la vez el mismo sitio (<b>ataque conjunto</b>). ¡Conquistad la <b>Torre de Ceniza</b> antes de la ronda ${s.party.rounds}! Si la sombra 🌑 cubre 14 regiones, gana la Horda.</p></div>` : `<div class="ct ct-win"><div class="ct-glory"><span>🗺️ región <b>+1</b></span><span>🏰 tu capital <b>+2</b></span><span>👑 capital enemiga <b>+3</b></span><span>⚔️ batalla ganada <b>+1</b></span><span>🏛️ maravilla <b>+5</b></span></div><p>⚔️ <b>Guerra de Reinos</b>: gana quien tenga <b>más gloria</b> al final de la ronda ${s.party.rounds}. ¡Cuidado con la Horda de Ceniza, que ataca a todos!</p></div>` },
 ];
@@ -280,22 +286,22 @@ function intro(s, root, ctx) {
   const show = (i) => {
     tutStep = i;
     const st = over.querySelector('.ct-stage'); if (!st) return;
-    st.innerHTML = `<div class="ct-step"><h2 class="title-font">${TUT[i].e} ${TUT[i].t}</h2>${TUT[i].h(s)}</div>`;
+    st.innerHTML = `<div class="ct-step"><h2 class="title-font">${TUT[i].e} ${TUT[i].t}</h2>${TUT[i].h(curS || s)}</div>`;
     over.querySelectorAll('.ct-list li').forEach((li) => li.classList.toggle('on', +li.dataset.k === i));
-    if (i < SAY_TUT.length) ctx.say(SAY_TUT[i]); else ctx.say(SAY_MODE[G.cfg.mode]);
+    if (i < SAY_TUT.length) ctx.say(SAY_TUT[i]); else ctx.say(SAY_MODE[(curS || s).party.cfg.mode]);
   };
   const idx0 = Math.min(TUT.length - 1, Math.floor((ctx.now() - G.stageAt) / 9500));
   show(Math.max(0, idx0));
-  clearInterval(tutTimer);
-  tutTimer = setInterval(() => { if (tutStep < TUT.length - 1) show(tutStep + 1); else clearInterval(tutTimer); }, 9500);
-  over.querySelectorAll('.ct-list li').forEach((li) => (li.onclick = () => { ctx.stopVoice?.(); show(+li.dataset.k); }));
+  const run = () => { clearInterval(tutTimer); tutTimer = setInterval(() => { if (tutStep < TUT.length - 1) show(tutStep + 1); else clearInterval(tutTimer); }, 9500); };
+  run();
+  over.querySelectorAll('.ct-list li').forEach((li) => (li.onclick = () => { ctx.stopVoice?.(); show(+li.dataset.k); run(); }));
 }
 // la configuració canvia → es torna a pintar el peu (sense reiniciar el tutorial)
 export function overBody(s, ctx) {
   const G = s.party;
   const rows = G.teams.slice().sort((a, b) => (G.glory[b.id] || 0) - (G.glory[a.id] || 0)).map((t, i) => {
     const F = FACTIONS[G.fac[t.id]], regs = Object.values(G.own).filter((o) => o === t.id).length;
-    return `<tr style="--tc:${F.color}"><td>${i + 1}</td><td><span class="cq-fe">${F.emblem}</span><b>${F.name}</b><small>${ctx.esc(t.pids.map((pid) => ctx.P(pid)?.name || '').filter(Boolean).join(', ') || '—')}</small></td><td>👑 ${G.glory[t.id] || 0}</td><td>🗺️ ${regs}</td><td>⚔️ ${G.stats?.bw?.[t.id] || 0}</td></tr>`;
+    return `<tr style="--tc:${F.color}"><td>${i + 1}</td><td><span class="cq-fe">${F.emblem}</span><b>${F.name}</b><small>${ctx.esc(t.pids.map((pid) => ctx.P(pid)?.name || '').filter(Boolean).join(', ') || '—')}</small></td><td>${G.cfg.mode === 'alianza' ? '⭐' : '👑'} ${G.glory[t.id] || 0}</td><td>🗺️ ${regs}</td><td>⚔️ ${G.stats?.bw?.[t.id] || 0}</td></tr>`;
   }).join('');
   const msg = G.cfg.mode === 'alianza' ? (G.end?.win ? '🤝 ¡La Alianza ha conquistado la Torre de Ceniza! Olivaria es libre.' : '🌑 La sombra cubre Olivaria… ¡Revancha!') : G.end?.horde ? `💀 ¡Ha ganado el Señor Oscuro! (👑 ${G.glory.ai})` : '';
   return `<div class="cq-final">${msg ? `<p class="cq-fmsg">${msg}</p>` : ''}<table>${rows}${G.cfg.mode === 'reinos' ? `<tr style="--tc:#7048e8"><td></td><td><span class="cq-fe">💀</span><b>La Horda de Ceniza</b></td><td>👑 ${G.glory.ai || 0}</td><td>🗺️ ${Object.values(G.own).filter((o) => o === 'ai').length}</td><td>⚔️ ${G.stats?.bw?.ai || 0}</td></tr>` : ''}</table></div>`;

@@ -10,7 +10,8 @@ import * as cartas from './cartas-tv.js';
 import * as conquista from './conquista-tv.js';
 
 export { PARTY_INFO };
-const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista };
+import * as coche from './coche-tv.js';
+const MODS = { parchis, oca, karaoke, dibuix, mimica, cartas, tanques, conquista, coche };
 let lastKind = null;
 
 // ctx: tot el que necessita un joc a la tele

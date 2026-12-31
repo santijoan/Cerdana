@@ -20,11 +20,11 @@ function header(S, ctx) {
   const mates = me.pids.map((pid) => { const p = ctx.P(pid); return p ? `<span class="cqp-mate ${rdy.includes(pid) ? 'ok' : ''}">${ctx.avatar(p, ctx.photos)}${G.stage === 'plan' ? `<i>${rdy.includes(pid) ? '✅' : '✍️'}</i>` : ''}</span>` : ''; }).join('');
   const left = my.left || [0, 0, 0];
   const ev = G.event && EVENTS[G.event.id];
-  return `<header class="cqp-h" style="--tc:${F.color};--td:${F.dark}">
+  return `<div class="cqp-h" style="--tc:${F.color};--td:${F.dark}">
     <div class="cqp-h1"><span class="cqp-emb">${F.emblem}</span><div class="cqp-hn"><b>${F.name}</b><small>${ROLES[my.role]?.e || ''} ${ROLES[my.role]?.name || ''} · Ronda ${Math.max(1, G.round)}/${G.rounds}</small></div>${G.stage === 'plan' ? `<b class="cqp-cd">⏱️ ${cd(G.endsAt)}</b>` : ''}</div>
     <div class="cqp-h2"><span class="cqp-res">🌾<b>${left[0]}</b></span><span class="cqp-res">🪵<b>${left[1]}</b></span><span class="cqp-res">🪙<b>${left[2]}</b></span>${my.cap ? `<span class="cqp-res" title="Ejército">⚔️<b>${my.cap.used}/${my.cap.max}</b></span>` : ''}<span class="cqp-mates">${mates}</span></div>
     ${ev ? `<div class="cqp-ev">${ev.e} <b>${ev.name}:</b> ${ev.d}</div>` : ''}
-  </header>`;
+  </div>`;
 }
 
 // ---------- mapa petit ----------

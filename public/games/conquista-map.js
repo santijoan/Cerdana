@@ -28,7 +28,7 @@ export function baseSVG() {
   const labels = REGIONS.map((r) => {
     const big = !!r.cap;
     const nm = r.short.toUpperCase();
-    return `<text x="${r.x}" y="${r.y - 62}" class="lb${big ? ' cap' : ''}" text-anchor="middle">${nm}</text>`;
+    return `<text x="${r.x}" y="${r.y - (r.id === 'ceniza' ? 104 : big ? 92 : 58)}" class="lb${big ? ' cap' : ''}" text-anchor="middle">${nm}</text>`;
   }).join('');
   const deco = GEO.deco.map(([k, x, y, sc]) => {
     const w = { tree: 28, pine: 24, olive: 24, wheat: 28, field: 40, hill: 52, mount: 68, peak: 48, rock: 20, reed: 20 }[k];

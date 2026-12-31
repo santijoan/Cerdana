@@ -868,9 +868,115 @@ def intrigue_andaluz():
     play_mel(s, 24, MA, trem, 0.15, 0.25, 0.3, 'lead', human=0.0)
     master(s, 'intrigue-andaluz', 2.4, 101)
 
+# ---------- REINOS DE OLIVARIA (estratègia): marxa, campament, batalla, ombra + cuerno i fanfàrria
+def war_marcha():  # Re menor, 100 bpm: ostinato de corda, timbales, tema de trompes
+    s = Song(100, 32); b = s.b
+    P = ['Dm', 'Dm', 'Bb', 'Bb', 'Gm', 'Gm', 'A', 'A']
+    plan = P * 4
+    horn = [[(0, 62, 1.5), (1.5, 65, 0.5), (2, 69, 2)], [(0, 67, 1), (1, 65, 1), (2, 64, 2)], [(0, 62, 1.5), (1.5, 65, 0.5), (2, 70, 2)], [(0, 69, 3), (3, 67, 1)],
+            [(0, 67, 1.5), (1.5, 70, 0.5), (2, 74, 2)], [(0, 72, 1), (1, 70, 1), (2, 69, 2)], [(0, 67, 1), (1, 65, 1), (2, 64, 1), (3, 62, 1)], [(0, 61, 2), (2, 64, 2)]]
+    for i, ch in enumerate(plan):
+        t0 = s.bar(i); sec = i // 8; r = bass_note(ch, 26)
+        for k in range(8):
+            iv = [0, 12, 7, 12, 0, 12, 7, 10][k]
+            s.add(t0 + k * b / 2, spicc(hz(r + 24 + iv), b * 0.4, 1700), 0.15 if sec else 0.11, -0.2, 0.2, 'ost', 0.002)
+        s.add(t0, timpani(hz(r + 12), 1.4), 0.2, 0, 0.3, 'timp')
+        s.add(t0 + 2 * b, timpani(hz(r + 12), 1.0, 0.7), 0.15, 0, 0.3, 'timp')
+        if sec >= 1:
+            for k in (3, 3.5): s.add(t0 + k * b, snare(0.5, 200, True), 0.09, 0.3, 0.25, 'sn')
+        if i % 2 == 0: s.add(t0, strings([hz(x) for x in voicing(ch, 57)], 8 * b, 1800, 0.4, 0.8), 0.10 if sec < 2 else 0.14, 0.2, 0.4, 'str')
+        if sec in (1, 3): play_mel(s, i, [horn[i % 8]], brass, 0.15, -0.1, 0.35, 'horn', 0, None, 0.003)
+        if sec == 2: play_mel(s, i, [horn[i % 8]], brass, 0.12, 0.25, 0.35, 'horn', 12, None, 0.003)
+        if sec == 2 and i % 4 == 0: s.add(t0, boom(), 0.12, 0, 0.4, 'boom')
+    master(s, 'war-marcha', 2.6, 91)
+
+def war_campamento():  # La menor dòric, 84 bpm: llaüt pinçat, flauta, tambor de marc, dron
+    s = Song(84, 32); b = s.b
+    P = ['Am', 'G', 'Am', 'Em', 'F', 'G', 'Am', 'Am']
+    mel = [[(0, 76, 1.5), (1.5, 74, 0.5), (2, 72, 1), (3, 74, 1)], [(0, 71, 2), (2, 67, 2)], [(0, 69, 1), (1, 72, 1), (2, 76, 2)], [(0, 74, 3), (3, 71, 1)],
+           [(0, 72, 1.5), (1.5, 74, 0.5), (2, 76, 2)], [(0, 74, 1), (1, 71, 1), (2, 67, 2)], [(0, 69, 2), (2, 71, 1), (3, 72, 1)], [(0, 69, 4)]]
+    for i in range(32):
+        ch = P[i % 8]; t0 = s.bar(i); sec = i // 8; r = bass_note(ch, 33)
+        tones = voicing(ch, 60)
+        for k in range(8):
+            nn = tones[[0, 1, 2, 1, 0, 2, 1, 2][k] % len(tones)]
+            s.add(t0 + k * b / 2, ks(hz(nn), b * 0.9, 0.45, 1.2), 0.12, -0.25, 0.25, 'lute', 0.004)
+        s.add(t0, ks(hz(r), b * 2, 0.3, 2.0), 0.16, 0, 0.2, 'bass')
+        if i % 4 == 0: s.add(t0, drone(hz(45), 16 * b + 0.5, 300) * ar(int((16 * b + 0.5) * SR), 0.6, 0.8), 0.07, 0, 0.3, 'drone')
+        for k, v in ((0, 1.0), (1.5, 0.5), (2, 0.8), (3, 0.6)): s.add(t0 + k * b, cajon(v, k in (0, 2)), 0.12, 0.15, 0.2, 'drum')
+        if sec in (1, 3): play_mel(s, i, [mel[i % 8]], flute, 0.12, 0.2, 0.4, 'flute', 0, None, 0.005)
+        if sec == 2 and i % 2 == 0: s.add(t0, strings([hz(x) for x in voicing(ch, 64)], 8 * b, 1500, 0.8, 1.0), 0.07, 0.3, 0.45, 'str')
+    master(s, 'war-campamento', 2.4, 92)
+
+def war_batalla():  # Do menor, 140 bpm: ostinato ràpid, timbales i cops greus, metalls
+    s = Song(140, 32); b = s.b
+    P = ['Cm', 'Cm', 'Ab', 'Bb', 'Cm', 'Cm', 'Ab', 'G']
+    for i in range(32):
+        ch = P[i % 8]; t0 = s.bar(i); sec = i // 8; r = bass_note(ch, 24)
+        for k in range(16):
+            iv = [0, 0, 12, 0, 7, 0, 12, 0, 3, 0, 12, 0, 7, 0, 10, 0][k]
+            s.add(t0 + k * b / 4, spicc(hz(r + 24 + iv), b * 0.22, 2000), 0.12 + 0.03 * (k % 4 == 0), -0.15, 0.18, 'ost', 0.002)
+        for k in (0, 1.5, 2, 3, 3.5): s.add(t0 + k * b, timpani(hz(r + 12), 0.8, 1.0 if k in (0, 2) else 0.6), 0.17, 0, 0.25, 'timp')
+        for k in range(4): s.add(t0 + k * b + b / 2, snare(0.6 if k % 2 else 0.4, 210), 0.07, 0.25, 0.2, 'sn')
+        if i % 4 == 0: s.add(t0, boom(), 0.16, 0, 0.35, 'boom')
+        if sec >= 1:
+            stab = voicing(ch, 60)
+            for k in (0, 1.5) if sec != 2 else (0, 0.75, 1.5, 3):
+                for nn in stab: s.add(t0 + k * b, brass(hz(nn), b * 0.45, 0.08, 3000), 0.07, 0.1, 0.3, 'brass')
+        if sec == 3 and i % 2 == 0:
+            play_mel(s, i, [[(0, 72, 1.5), (1.5, 75, 0.5), (2, 79, 2)] if i % 4 == 0 else [(0, 77, 1), (1, 75, 1), (2, 74, 2)]], brass, 0.13, -0.2, 0.35, 'horn', 0, None, 0.002)
+        if sec == 2 and i % 2 == 0: s.add(t0, strings([hz(r + 36), hz(r + 43), hz(r + 48)], 8 * b, 2400, 0.3, 0.6, trem=0.6), 0.09, 0.3, 0.35, 'str')
+    master(s, 'war-batalla', 2.2, 93)
+
+def war_sombra():  # Si bemoll menor, 70 bpm: dron fosc, cor greu, tambors lents
+    s = Song(70, 24); b = s.b
+    P = ['Bbm', 'Bbm', 'Gb', 'F']
+    for i in range(24):
+        ch = P[i % 4]; t0 = s.bar(i); sec = i // 8; r = bass_note(ch, 22)
+        if i % 2 == 0: s.add(t0, drone(hz(r), 8 * b + 0.6, 320) * ar(int((8 * b + 0.6) * SR), 0.5, 0.6), 0.13, 0, 0.3, 'drone')
+        s.add(t0, strings([hz(x) for x in voicing(ch, 50)], 4 * b, 1100, 1.2, 1.2), 0.11, -0.2, 0.5, 'low')
+        if sec >= 1: s.add(t0, strings([hz(r + 36), hz(r + 39 + (1 if ch == 'F' else 0))], 4 * b, 2200, 1.5, 1.4), 0.06, 0.3, 0.6, 'choir')
+        s.add(t0, timpani(hz(r + 12), 2.0), 0.16, 0, 0.35, 'timp')
+        s.add(t0 + 2.5 * b, timpani(hz(r + 12), 1.0, 0.5), 0.1, 0, 0.35, 'timp')
+        if i % 4 == 3: s.add(t0 + 3 * b, boom(0.8), 0.14, 0, 0.45, 'boom')
+        if sec == 2 and i % 2 == 0: play_mel(s, i, [[(0, 65, 2), (2, 66, 1), (3, 65, 1)] if i % 4 == 0 else [(0, 61, 3), (3, 60, 1)]], brass, 0.08, 0.1, 0.45, 'horn', 0, None, 0.003)
+    master(s, 'war-sombra', 3.2, 94)
+
+def master_shot(song, name, revsecs=2.4, seed=1):  # peça curta (no és bucle): reverb, sonoritat i fosa final
+    wet = song.wet; N = song.dry.shape[1]
+    x = song.dry.copy()
+    x[0] += fftconvolve(wet[0], make_ir(revsecs, seed))[:N]; x[1] += fftconvolve(wet[1], make_ir(revsecs, seed + 100))[:N]
+    y = x[:, :song.n + int(revsecs * SR)]
+    y *= np.linspace(1, 0, y.shape[1]) ** 0.3
+    y *= 10 ** ((TARGET_LUFS + 4 - loudness(y)) / 20)
+    y = limiter(y, PEAK_DB)
+    pcm = (np.clip(y, -1, 1).T * 32767).astype('<i2').tobytes()
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', 'pipe:0', '-codec:a', 'libmp3lame', '-b:a', BITRATE, f'{OUT}/{name}.mp3'], input=pcm, check=True)
+    print(f'{name:22s} {y.shape[1] / SR:5.1f}s (one-shot)')
+
+def war_cuerno():  # crida de corn de guerra
+    s = Song(80, 3, tail=4.0); b = s.b
+    for at, nn, d in ((0, 50, 1.2), (1.3, 50, 0.4), (1.8, 57, 2.6), (5.0, 50, 3.2)):
+        s.add(at * b, brass(hz(nn), d * b, 0.5, 1400), 0.35, -0.1, 0.5, 'horn')
+        s.add(at * b, brass(hz(nn - 12), d * b, 0.5, 900), 0.25, 0.1, 0.5, 'horn')
+    s.add(0, timpani(hz(38), 2.5), 0.3, 0, 0.4, 'timp'); s.add(5.0 * b, boom(), 0.3, 0, 0.5, 'boom')
+    master_shot(s, 'war-cuerno', 3.0, 95)
+
+def war_fanfarria():  # fanfàrria de victòria
+    s = Song(112, 4, tail=4.0); b = s.b
+    seq = [(0, [60, 64, 67], 0.5), (0.5, [60, 64, 67], 0.5), (1, [60, 64, 67], 0.5), (1.5, [65, 69, 72], 1.5), (3, [67, 71, 74], 0.5), (3.5, [67, 71, 74], 0.5), (4, [72, 76, 79], 3.5)]
+    for at, ch, d in seq:
+        for nn in ch: s.add(at * b, brass(hz(nn), d * b, 0.3, 3200), 0.16, (nn - 67) / 20, 0.4, 'brass')
+        s.add(at * b, timpani(hz(48 if at < 4 else 43), 1.2, 0.8), 0.2, 0, 0.35, 'timp')
+    s.add(4 * b, strings([hz(x) for x in (60, 64, 67, 72)], 4 * b, 3000, 0.2, 2.0), 0.16, 0, 0.5, 'str')
+    s.add(4 * b, boom(), 0.25, 0, 0.5, 'boom')
+    for k in range(8): s.add(4 * b + k * b / 4, snare(0.4 + 0.07 * k, 210), 0.06, 0.2, 0.3, 'sn')
+    master_shot(s, 'war-fanfarria', 2.8, 96)
+
 LOOPS = {'lobby-navidad': lobby_navidad, 'lobby-rumba': lobby_rumba, 'lobby-lofi': lobby_lofi, 'lobby-funky': lobby_funky,
          'ambient-pistas': ambient_pistas, 'ambient-calma': ambient_calma, 'ambient-paseo': ambient_paseo,
-         'intrigue-sombras': intrigue_sombras, 'intrigue-reloj': intrigue_reloj, 'intrigue-andaluz': intrigue_andaluz}
+         'intrigue-sombras': intrigue_sombras, 'intrigue-reloj': intrigue_reloj, 'intrigue-andaluz': intrigue_andaluz,
+         'war-marcha': war_marcha, 'war-campamento': war_campamento, 'war-batalla': war_batalla, 'war-sombra': war_sombra, 'war-cuerno': war_cuerno, 'war-fanfarria': war_fanfarria}
 
 # ---------------------------------------------------------------- anàlisi objectiva dels mp3
 def check(names):
