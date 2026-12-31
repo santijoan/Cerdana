@@ -37,10 +37,15 @@ function ytBox() {
   let w = document.getElementById('ytwrap');
   if (!w) {
     w = document.createElement('div'); w.id = 'ytwrap';
-    w.innerHTML = '<div class="ytslot" id="yts0"><div id="ytp0"></div></div><div class="ytslot pre" id="yts1"><div id="ytp1"></div></div><div class="ytcap"></div>';
+    w.innerHTML = '<div class="ytslot" id="yts0"><div id="ytp0"></div></div><div class="ytslot pre" id="yts1"><div id="ytp1"></div></div><div class="ytmask"></div><div class="ytcap"></div>';
     document.body.appendChild(w);
     const st = document.createElement('style'); // (aquí i no a tv.css: va amb el reproductor)
-    st.textContent = '#ytwrap .ytslot{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1}#ytwrap .ytslot.pre{opacity:0;z-index:0;pointer-events:none}#ytwrap .ytcap{z-index:2}'
+    // retall fix (sense transform ni animació, també en mode lleuger): el reproductor és més alt que la finestra i en queda
+    // fora la franja de dalt (títol del vídeo, canal, «veure més tard», compartir) i la de baix (logotip, recomanacions);
+    // i, per si de cas, una màscara negra opaca i quieta tapa la part de dalt. Així el títol de YouTube no diu la resposta.
+    st.textContent = '#ytwrap .ytslot{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;overflow:hidden;background:#000}#ytwrap .ytslot.pre{opacity:0;z-index:0;pointer-events:none}#ytwrap .ytcap{z-index:3}'
+      + '#ytwrap .ytslot iframe{position:absolute;left:0;top:-22%;width:100%;height:144%;border:0;transform:none!important}'
+      + '#ytwrap .ytmask{position:absolute;left:0;right:0;top:0;height:6%;background:#000;z-index:2;pointer-events:none}'
       + '#ytload{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:9;padding:1rem 2.2rem;border-radius:1.4rem;background:#05071ae6;color:#ffe7a8;font:700 2rem Fredoka,sans-serif;box-shadow:0 0 0 .25rem #ffd36b;display:none}#ytload.on{display:block}'
       + 'html.ytcover #bingo .bg-main{visibility:hidden}';
     document.head.appendChild(st);
@@ -169,6 +174,8 @@ function ytError(e) {
   if (!pelis && Date.now() + ytClock() < ytMusicAt && (ytFails = (ytFails || 0) + 1) <= 3) ytSkip = key; // (pel·lícules: mai se salta, es mostra la pista) // se salta quan en Coco acabi de parlar
   else ytDead = key; // el vídeo no va: es mostra el disc i el títol en lloc del vídeo
 }
+// (per a les proves: estat del reproductor)
+window.__ytdbg = () => ({ act, pre: pre && { id: pre.id, slot: pre.slot, phase: pre.phase, alt: pre.alt }, key: ytKey, ready: ytReady, started: ytStarted, stall: ytStall, dead: ytDead, states: slots.map((s) => { try { return s?.p?.getPlayerState?.() ?? null; } catch { return 'x'; } }), vids: slots.map((s) => { try { return s?.p?.getVideoData?.()?.video_id || null; } catch { return null; } }), ahead: +ytAhead().toFixed(1) });
 // hora "de joc" per al compte enrere de la tele: mentre el vídeo no ha arrencat o està encallat, el rellotge no corre
 function playNow(now, cur, vk) {
   if (!cur || cur.id || !vk || vk !== ytKey || ytDead === vk) return now;
@@ -398,7 +405,9 @@ export function renderBingo(S, H) {
     // vigilant: si el vídeo no és a punt quan toca, prova el de recanvi
     if (vk && ytStarted !== vk && now > mAt + 2500 && !ytAlt && MEDIA(cur.audio)?.alt && !djWatch[vk]) { djWatch[vk] = 1; ytAlt = true; ytReady = ''; ytPlay(MEDIA(cur.audio), vk, 0); }
     // pel·lícules: si als 6 s el vídeo encara no ha començat (també després d'una pausa o de recarregar la tele), es mostra la pista i el joc continua
-    if (pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + 6000 && Date.now() > ytTryAt + 6000) { ytDead = vk; try { yt?.pauseVideo(); } catch {} box.classList.remove('on'); }
+    if (pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + (ytReady === vk ? 12000 : 6000) && Date.now() > ytTryAt + 6000) { ytDead = vk; try { yt?.pauseVideo(); } catch {} box.classList.remove('on'); }
+    // videoclips: si als 10 s encara no sona (vídeo encallat sense error), es deixa córrer: el joc continua amb el disc i, al final, el títol
+    if (!pelis && vk && ytStarted !== vk && ytDead !== vk && now > mAt + (ytReady === vk ? 14000 : 10000) && Date.now() > ytTryAt + 10000) { ytDead = vk; try { yt?.pauseVideo(); } catch {} box.classList.remove('on'); }
     // fos al final: els últims 3,5 s el volum baixa a poc a poc i la imatge s'esvaeix
     const fadeLeft = cur ? cur.nextAt - now : 99999;
     const vol = fadeLeft < 3500 ? Math.max(0, Math.round(100 * fadeLeft / 3500)) : 100;
