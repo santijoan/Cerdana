@@ -1,5 +1,5 @@
 import { CARD, SUSPECTS, SPACE_INFO, KIND_LABEL, solText } from './data.js';
-import { faceSVG } from './faces.js';
+import { faceImg } from './faces.js';
 import { roomImg } from './rooms.js';
 
 export const $ = (s, el = document) => el.querySelector(s);
@@ -9,7 +9,15 @@ export const SUS = Object.fromEntries(SUSPECTS.map((s) => [s.id, s]));
 
 // Connexió amb reconnexió automàtica
 export function connect(code, role, pid, handlers) {
-  let ws, alive = false, timer, retry = 0, closedByUs = false;
+  let ws, alive = false, timer, retry = 0, closedByUs = false, lastIn = 0, probeT = 0;
+  // connexió morta sense avís (la wifi de la tele cau i torna): si no arriba res (ni el pong) en un temps, se'n obre una de nova
+  const revive = () => {
+    if (closedByUs) return;
+    const old = ws; if (old) { old.onclose = null; old.onmessage = null; try { old.close(); } catch {} }
+    ws = null; alive = false; clearInterval(timer); handlers.onStatus?.(false);
+    open();
+  };
+  const probe = (ms) => { if (!alive || probeT) return; const t0 = Date.now(); try { ws.send('{"t":"ping"}'); } catch {} probeT = setTimeout(() => { probeT = 0; if (alive && lastIn < t0) revive(); }, ms); };
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const api = {
     send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); else handlers.onError?.('Sin conexión… reconectando'); },
@@ -25,9 +33,11 @@ export function connect(code, role, pid, handlers) {
       ws.send(JSON.stringify({ t: 'hello', role, pid }));
       handlers.onStatus?.(true);
       clearInterval(timer);
-      timer = setInterval(() => { try { ws.send('{"t":"ping"}'); } catch {} }, 20000);
+      lastIn = Date.now();
+      timer = setInterval(() => { if (Date.now() - lastIn > 35000) return revive(); try { ws.send('{"t":"ping"}'); } catch {} }, 20000);
     };
     ws.onmessage = (e) => {
+      lastIn = Date.now();
       const m = JSON.parse(e.data);
       if (m.t === 'state') handlers.onState?.(m.s);
       else if (m.t === 'photos') handlers.onPhotos?.(m.photos);
@@ -46,9 +56,9 @@ export function connect(code, role, pid, handlers) {
   }
   open();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !closedByUs) open();
+    if (document.visibilityState === 'visible' && !closedByUs) { open(); probe(4000); }
   });
-  window.addEventListener('online', () => !closedByUs && open());
+  window.addEventListener('online', () => { if (!closedByUs) { open(); probe(4000); } });
   return api;
 }
 
@@ -69,7 +79,7 @@ export function avatar(p, photos, cls = '') {
     const ini = esc((p.ownName || p.name || '?').trim().charAt(0).toUpperCase());
     return `<span class="av ${cls}" style="${style}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${colorOf(p)}"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="Fredoka, sans-serif" font-weight="700" font-size="52" fill="#fff">${ini}</text></svg></span>`;
   }
-  return `<span class="av ${cls}" style="${style}">${faceSVG(charId)}</span>`;
+  return `<span class="av ${cls}" style="${style}">${faceImg(charId)}</span>`;
 }
 
 export function cardHTML(id, opts = {}) {
@@ -78,7 +88,7 @@ export function cardHTML(id, opts = {}) {
   const pl = opts.players?.find((p) => p.char === id);
   const photo = pl && opts.photos?.[pl.id];
   let pic;
-  if (c.kind === 'suspect') pic = photo ? `<img src="${photo}" alt="">` : `<span class="face">${faceSVG(id)}</span>`;
+  if (c.kind === 'suspect') pic = photo ? `<img src="${photo}" alt="">` : `<span class="face">${faceImg(id)}</span>`;
   else if (c.kind === 'room') pic = `<span class="rimg">${roomImg(id)}</span>`;
   else pic = `<span class="emo">${c.emoji}</span>`;
   return `<div class="card k-${c.kind} ${opts.cls || ''}" data-card="${id}" ${opts.attrs || ''}>

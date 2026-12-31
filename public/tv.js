@@ -343,8 +343,11 @@ function cellCenter(i) {
   if (!r.width) return { x: 0, y: 0, w: 0, h: 0 }; // (pantalla amagada: no es desa)
   return (cellCache[i] = { x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top + r.height / 2, w: r.width, h: r.height });
 }
+let pawnsStale = false;
 function placePawns() {
   const s = S;
+  // tapat per una escena: no es mesura res (mesurar dins d'un tauler amagat obliga a recalcular-lo sencer); es posen al lloc en destapar
+  if ($('#s-game').classList.contains('under-scene')) { pawnsStale = true; return; }
   if (!remPx) remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const layer = $('#pawns');
   const groups = {};
@@ -746,7 +749,7 @@ let underT = 0;
 function coverGame(on) {
   clearTimeout(underT);
   const g = $('#s-game');
-  if (!on) { g.classList.remove('under-scene'); return; }
+  if (!on) { g.classList.remove('under-scene'); if (pawnsStale && S?.turn) { pawnsStale = false; placePawns(); } return; }
   const sc = $('#scene .sc');
   const opaque = sc && getComputedStyle(sc).backgroundImage !== 'none'; // (algun navegador vell no entén el color del fons i el deixa transparent)
   if (!opaque) g.classList.remove('under-scene');

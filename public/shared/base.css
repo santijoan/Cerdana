@@ -64,6 +64,8 @@ button { font-family: inherit; }
 /* il·lustracions d'estàncies en <img> (rooms.js roomImg) */
 img.room-img { width: 100%; height: 100%; display: block; object-fit: cover; max-width: none; pointer-events: none; }
 .card-pic .rimg img.room-img { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.card-pic .face img.face-img { width: 100%; height: auto; aspect-ratio: auto; border-radius: 0; box-shadow: none; display: block; } /* (alçada automàtica: la cara és quadrada; amb % el Chrome vell l’aixafava) */
+img.face-img { pointer-events: none; }
 .card-name { font-weight: 600; font-size: .82em; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; margin-bottom: 4px; }
 
 #toast {
