@@ -7,7 +7,11 @@
 import { CAR_COLORS, CAR_NAMES, RESULT_MS } from './coche-data.js';
 
 const SEND_MS = 45, MAXR = 60; // ~22 cops per segon com a molt (només quan canvia)
-let turnKey = '', C = null, myTeam = null, mode = 0, live = null, lastSent = 0, sendT = 0, sentKey = '', tilt = false, tiltZero = null;
+let turnKey = '', C = null, myTeam = null, mode = 0, live = null, lastSent = 0, sendT = 0, sentKey = '', tiltZero = null;
+// manera de girar: 'wheel' (volant tàctil), 'arrows' (botons ◀ ▶) o 'tilt' (inclinar el mòbil); es recorda al mòbil
+let smode = (() => { try { const v = localStorage.ccSteer; return v === 'arrows' || v === 'tilt' ? v : 'wheel'; } catch { return 'wheel'; } })();
+let tilt = smode === 'tilt';
+const SM_LBL = { wheel: '👈 Arrastra para girar 👉', tilt: '📱 Inclina para girar · toca aquí para centrar', arrows: '' };
 const inp = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, cw: '' };
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -31,7 +35,7 @@ function syncHeld() {
   held.forEach((v) => { inp[v.k] = 1; on.add(v.el); });
   document.querySelectorAll('.ccp-drive [data-hold]').forEach((b) => b.classList.toggle('on', on.has(b)));
 }
-const zero = () => { held.clear(); syncHeld(); inp.x = inp.y = 0; };
+const zero = () => { held.clear(); syncHeld(); inp.x = inp.y = 0; arrows.L.clear(); arrows.R.clear(); document.querySelectorAll('.ccp-arr.on').forEach((b) => b.classList.remove('on')); };
 const stopAll = () => { if (!document.querySelector('.ccp-drive')) return; zero(); document.querySelectorAll('.ccp-drive .on').forEach((e) => e.classList.remove('on')); const w = document.getElementById('ccWheel'); if (w) w.style.transform = ''; send(true); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') stopAll(); });
 window.addEventListener('pagehide', stopAll);
@@ -54,11 +58,11 @@ function queueHTML(G, ctx) {
 function controls(G, ctx, practice) {
   const c = myColor(G, ctx);
   const duo = ctx.myTeam.pids.length > 1;
-  return `<div class="ccp ccp-drive ${mode ? 'foot' : ''} ${tilt ? 'tilt' : ''}" style="--tc:${c}">
+  return `<div class="ccp ccp-drive ${mode ? 'foot' : ''} ${tilt ? 'tilt' : ''} ${smode === 'arrows' ? 'arrows' : ''}" style="--tc:${c}">
     <div class="ccp-top">${carSVG(c)}<div class="ccp-who"><b>${duo ? `Coche ${myColorName(G, ctx)}` : 'Tu coche'}</b><small id="ccInfo">${practice ? '🧪 Práctica libre: ¡prueba los mandos!' : 'Mira la tele 📺'}</small></div><div class="ccp-mis" id="ccMis">${practice ? 'Busca tu coche en la tele y date una vuelta por Úbeda 🫒' : '¡Preparados…!'}</div><span class="ccp-spd" id="ccSpd">0<small>km/h</small></span><span class="ccp-pts" id="ccPts"></span></div>
     <div class="ccp-pad">
       <div class="ccp-left">
-        <div class="ccp-wheelzone" data-z="steer"><svg viewBox="0 0 100 100" class="ccp-wheel" id="ccWheel"><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="9" opacity=".9"/><circle cx="50" cy="50" r="10" fill="#fff" opacity=".9"/><path d="M8 50 L40 50 M60 50 L92 50 M50 60 L50 92" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9"/><circle cx="50" cy="8" r="5" fill="var(--tc)"/></svg><span class="ccp-lbl" id="ccSteerLbl">${tilt ? '📱 Inclina para girar · toca aquí para centrar' : '👈 Arrastra para girar 👉'}</span><i class="ccp-steerbar"><b></b></i></div>
+        <div class="ccp-wheelzone" data-z="steer"><svg viewBox="0 0 100 100" class="ccp-wheel" id="ccWheel"><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="9" opacity=".9"/><circle cx="50" cy="50" r="10" fill="#fff" opacity=".9"/><path d="M8 50 L40 50 M60 50 L92 50 M50 60 L50 92" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9"/><circle cx="50" cy="8" r="5" fill="var(--tc)"/></svg><span class="ccp-lbl" id="ccSteerLbl">${SM_LBL[smode]}</span><i class="ccp-steerbar"><b></b></i><div class="ccp-arrows"><button class="ccp-arr" data-arr="-1" aria-label="Izquierda">◀</button><button class="ccp-arr" data-arr="1" aria-label="Derecha">▶</button></div></div>
         <div class="ccp-stick" data-z="walk"><div class="ccp-base"><div class="ccp-knob"></div></div><span class="ccp-lbl">🚶 Camina</span></div>
       </div>
       <div class="ccp-right">
@@ -72,7 +76,7 @@ function controls(G, ctx, practice) {
       <button class="ccp-b hb car-only" data-hold="h">🅿️ Freno de mano<small>para derrapar</small></button>
       <button class="ccp-b car-only" data-hold="k">📣 Claxon</button>
       <button class="ccp-b door" data-tap="e"><span class="car-only">🚪 Bajar del coche</span><span class="foot-only">🚗 Subir al coche</span></button>
-      <button class="ccp-b car-only" id="ccTilt">${tilt ? '👆 Volante táctil' : '📱 Girar inclinando'}</button>
+      <div class="ccp-b ccp-smode car-only" role="group" aria-label="Cómo girar">${[['wheel', '🎡', 'Volante'], ['arrows', '⬅️➡️', 'Flechas'], ['tilt', '📱', 'Inclinar']].map(([k, e, t]) => `<button data-sm="${k}" class="${smode === k ? 'sel' : ''}"><span>${e}</span>${t}</button>`).join('')}</div>
     </div>
   </div>`;
 }
@@ -149,7 +153,7 @@ function steerZone(el) {
     if (n - lastTick > 120 && ((Math.abs(inp.x) >= 1 && Math.abs(prev) < 1) || (prev !== 0 && Math.sign(prev) !== Math.sign(inp.x)))) { lastTick = n; C?.vib(8); }
     send();
   };
-  el.addEventListener('pointerdown', (e) => { if (tilt) { e.preventDefault(); tiltZero = null; tiltSm = 0; C?.vib(15); return; } if (id !== null) return; e.preventDefault(); id = e.pointerId; ox = e.clientX; try { el.setPointerCapture(id); } catch {} el.classList.add('on'); });
+  el.addEventListener('pointerdown', (e) => { if (smode === 'arrows') return; if (tilt) { e.preventDefault(); tiltZero = null; tiltSm = 0; C?.vib(15); return; } if (id !== null) return; e.preventDefault(); id = e.pointerId; ox = e.clientX; try { el.setPointerCapture(id); } catch {} el.classList.add('on'); });
   el.addEventListener('pointermove', (e) => {
     if (e.pointerId !== id) return; e.preventDefault();
     const w = Math.max(90, el.clientWidth * 0.36); let x = (e.clientX - ox) / w;
@@ -228,17 +232,58 @@ function onTilt(e) {
 }
 window.addEventListener('devicemotion', onMotion);
 window.addEventListener('deviceorientation', onTilt);
-async function toggleTilt(btn) {
-  if (!tilt) {
+// canvi de manera de girar (volant · fletxes · inclinar)
+async function setSteerMode(m) {
+  if (m === smode) return;
+  if (m === 'tilt') {
     for (const E of [typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent, typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent]) {
       if (E && E.requestPermission) { try { if ((await E.requestPermission()) !== 'granted') return C?.toast?.('Sin permiso para el giroscopio'); } catch { return; } }
     }
   }
-  tilt = !tilt; tiltZero = null; tiltSm = 0; void tiltA;
-  btn.textContent = tilt ? '👆 Volante táctil' : '📱 Girar inclinando';
-  document.querySelector('.ccp-drive')?.classList.toggle('tilt', tilt);
-  const l = document.getElementById('ccSteerLbl'); if (l) l.textContent = tilt ? '📱 Inclina para girar · toca aquí para centrar' : '👈 Arrastra para girar 👉';
-  inp.x = 0; send(true); C?.vib(20);
+  smode = m; tilt = m === 'tilt'; tiltZero = null; tiltSm = 0; void tiltA;
+  try { localStorage.ccSteer = m; } catch {}
+  arrows.L.clear(); arrows.R.clear();
+  const root = document.querySelector('.ccp-drive');
+  root?.classList.toggle('tilt', tilt); root?.classList.toggle('arrows', m === 'arrows');
+  document.querySelectorAll('[data-sm]').forEach((b) => b.classList.toggle('sel', b.dataset.sm === m));
+  const l = document.getElementById('ccSteerLbl'); if (l) l.textContent = SM_LBL[m];
+  document.querySelector('[data-z="steer"]')?._setX?.(0); send(true); C?.vib(20);
+}
+
+// fletxes: mantenir ◀ o ▶ porta el volant fins al tope en ~0,25 s (més de pressa si el cotxe va a poc a poc);
+// en deixar-les, torna al centre suaument; les dues alhora = recte. Multitàctil: el gas i el fre segueixen anant.
+const arrows = { L: new Map(), R: new Map(), raf: 0, t: 0 };
+function arrowTick(now) {
+  arrows.raf = 0;
+  const zone = document.querySelector('[data-z="steer"]'); if (!zone?._setX || smode !== 'arrows') return;
+  const dt = Math.min(0.05, (now - (arrows.t || now)) / 1000); arrows.t = now;
+  const target = (arrows.R.size ? 1 : 0) - (arrows.L.size ? 1 : 0);
+  const kmh = live?.d?.[C?.pid]?.[1] || 0;
+  const up = 4 * (kmh < 20 ? 1.6 : kmh < 45 ? 1.2 : 1);           // 1/0,25 s; ràpid a poc a poc per maniobrar
+  const back = 7;                                                  // tornada al centre (~0,15 s)
+  const x = inp.x, toward = target !== 0 && (Math.sign(target) === Math.sign(x) || x === 0) ? up : back;
+  const step = toward * dt;
+  const nx = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
+  if (nx !== x) zone._setX(nx);
+  if (target !== 0 || inp.x !== 0) arrows.raf = requestAnimationFrame(arrowTick);
+  else arrows.t = 0;
+}
+function arrowKick() { if (!arrows.raf) { arrows.t = 0; arrows.raf = requestAnimationFrame(arrowTick); } }
+function arrowSync() { document.querySelectorAll('.ccp-arr').forEach((b) => b.classList.toggle('on', (b.dataset.arr === '1' ? arrows.R : arrows.L).size > 0)); arrowKick(); }
+function arrowBtns(zone) {
+  const btns = [...zone.querySelectorAll('.ccp-arr')];
+  const side = (b) => (b.dataset.arr === '1' ? arrows.R : arrows.L);
+  for (const b of btns) {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); side(b).set(e.pointerId, b); try { b.setPointerCapture(e.pointerId); } catch {} C?.vib(10); arrowSync(); });
+    // es pot lliscar el dit d'una fletxa a l'altra sense aixecar-lo
+    b.addEventListener('pointermove', (e) => {
+      const cur = arrows.L.get(e.pointerId) || arrows.R.get(e.pointerId); if (!cur) return;
+      for (const o of btns) { if (o === cur) continue; const r = o.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { side(cur).delete(e.pointerId); side(o).set(e.pointerId, o); C?.vib(8); arrowSync(); break; } }
+    });
+    const up = (e) => { if (arrows.L.delete(e.pointerId) | arrows.R.delete(e.pointerId)) arrowSync(); };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 }
 
 export function bind(S, ctx) {
@@ -257,7 +302,8 @@ export function bind(S, ctx) {
   walkStick(pad.querySelector('[data-z="walk"]'));
   pad.querySelectorAll('[data-hold]').forEach((b) => holdBtn(b, b.dataset.hold));
   pad.querySelectorAll('[data-tap]').forEach((b) => tapBtn(b, b.dataset.tap));
-  const tb = pad.querySelector('#ccTilt'); if (tb) tb.onclick = () => toggleTilt(tb);
+  pad.querySelectorAll('[data-sm]').forEach((b) => (b.onclick = () => setSteerMode(b.dataset.sm)));
+  arrows.L.clear(); arrows.R.clear(); arrowBtns(pad.querySelector('[data-z="steer"]'));
   sentKey = ''; send(true); // la tele aprèn els comptadors (porta, salt, ànims)
   showLive();
   void G; void RESULT_MS;

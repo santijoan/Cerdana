@@ -173,4 +173,17 @@ html.cc-lock, html.cc-lock body{overflow:hidden;overscroll-behavior:none;touch-a
 .ccp-steerbar{position:absolute;top:10px;left:18%;right:18%;height:8px;border-radius:4px;background:#ffffff22;pointer-events:none}
 .ccp-steerbar::after{content:'';position:absolute;left:50%;top:-3px;width:2px;height:14px;background:#fff6}
 .ccp-steerbar b{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;background:var(--tc);border:2px solid #fff;left:calc(50% + var(--sx, 0) * 50%);transform:translateX(-50%)}
+.ccp-smode{display:flex;padding:3px;background:#ffffff12}.ccp-smode > * + *{margin-left:3px}
+.ccp-smode button{flex:1;min-width:0;border:0;border-radius:10px;background:transparent;color:#fffb;font:600 11px 'Fredoka', sans-serif;line-height:1.05;padding:2px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}.ccp-smode button > * + *{margin-top:1px}
+.ccp-smode button span{font-size:15px;line-height:1;letter-spacing:-2px;pointer-events:none}
+.ccp-smode button.sel{background:var(--tc);color:#fff;box-shadow:0 2px 6px #0006}
+.ccp-arrows{display:none;position:absolute;top:26px;right:8px;bottom:8px;left:8px}.ccp-arrows > * + *{margin-left:8px}
+.ccp-drive.arrows .ccp-arrows{display:flex}
+.ccp-drive.arrows .ccp-wheel, .ccp-drive.arrows .ccp-lbl{display:none}
+.ccp-drive.arrows .ccp-wheelzone{border-style:solid;border-color:#ffffff18}
+.ccp-arr{flex:1;min-width:0;border:0;border-radius:18px;background:linear-gradient(#ffffff2a, #ffffff14);color:#fff;font:700 46px/1 sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:inset 0 -6px 0 #0004, 0 4px 10px #0006;transition:transform .05s, background .05s}
+.ccp-arr.on{background:var(--tc);transform:scale(.96);box-shadow:inset 0 3px 0 #0004}
+@media (orientation: landscape) and (max-height: 420px){.ccp-arr{font-size:38px}
+.ccp-arrows{top:22px;right:6px;bottom:6px;left:6px}
+}
 

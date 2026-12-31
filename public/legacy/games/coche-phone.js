@@ -49,11 +49,9 @@ const zero = () => {
   held.clear();
   syncHeld();
   inp.x = inp.y = 0;
-  if (typeof arrows !== "undefined") {
-    arrows.L.clear();
-    arrows.R.clear();
-    document.querySelectorAll(".ccp-arr.on").forEach((b) => b.classList.remove("on"));
-  }
+  arrows.L.clear();
+  arrows.R.clear();
+  document.querySelectorAll(".ccp-arr.on").forEach((b) => b.classList.remove("on"));
 };
 const stopAll = () => {
   if (!document.querySelector(".ccp-drive")) return;
