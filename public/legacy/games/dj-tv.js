@@ -1,5 +1,5 @@
 var _a;
-import { DJ, DJ_LINES, fmtDur, ytThumb } from "./dj-data.js";
+import { DJ, DJ_LINES, GENRES, GENRE, fmtDur, ytThumb } from "./dj-data.js";
 import { isLite } from "../tv-lite.js";
 import { say, isSpeaking } from "../tv-audio.js";
 let H = null, S = null, G = null;
@@ -10,7 +10,7 @@ let A = -1;
 let cur = null;
 let pre = null;
 let fading = null;
-let duckV = 1, pausedLocal = false, needTap = false, errSaidAt = 0;
+let duckV = 1, pausedLocal = false, needTap = false, errSaidAt = 0, genT = 0, genVoiceT = 0;
 let gen = 0;
 let ahead = null;
 const online = () => {
@@ -470,26 +470,33 @@ function build(root) {
   }
   root.innerHTML = `<div class="djtv">
     <div class="dj-shade"></div>
-    <div class="dj-head"><div class="dj-logo"><span class="dj-disc"></span><b>Coco DJ</b><small>· Fiesta</small></div><div class="dj-mode" id="djMode"></div></div>
+    <div class="dj-head"><div class="dj-logo"><span class="dj-disc"></span><b>Coco DJ</b><small>· Fiesta</small></div><div class="dj-mode" id="djMode"></div><div class="dj-style" id="djStyle"></div></div>
     <div class="dj-now" id="djNow"></div>
     <div class="dj-side"><div class="dj-qr"><div class="dj-qrc">${qr}</div><div><b>📱 ¡Pide tu canción!</b><small>Escanea o entra en</small><em>${H.esc(url.replace(/^https?:\/\//, ""))}</em></div></div>
       <div class="dj-q"><h3>⏭️ A continuación</h3><div id="djQ"></div></div></div>
     <div class="dj-bar"><div class="dj-viz" aria-hidden="true">${"<i></i>".repeat(9)}</div><div class="dj-prog"><i id="djProg"></i></div><span class="dj-time" id="djTime"></span>
-      <div class="dj-ctrl"><button data-dj="skip" title="Siguiente">⏭️</button><button data-dj="pause" title="Pausa">⏯️</button><button data-dj="vdn" title="Bajar volumen">🔉</button><span id="djVol"></span><button data-dj="vup" title="Subir volumen">🔊</button><button data-dj="auto" id="djAuto" title="Modo automático">🤖</button><button data-dj="exit" title="Volver a la sala">🚪</button></div></div>
+      <div class="dj-ctrl"><button data-dj="skip" title="Siguiente">⏭️</button><button data-dj="pause" title="Pausa">⏯️</button><button data-dj="vdn" title="Bajar volumen">🔉</button><span id="djVol"></span><button data-dj="vup" title="Subir volumen">🔊</button><button data-dj="genre" id="djGenBtn" title="Estilo de música">🎚️</button><button data-dj="auto" id="djAuto" title="Modo automático">🤖</button><button data-dj="exit" title="Volver a la sala">🚪</button></div></div>
     <div class="dj-idle hidden" id="djIdle"><div class="dj-bigdisc"></div><h2>La pista está en silencio</h2><p>Pedid canciones con el móvil (escanead el QR) o encended el modo automático 🤖</p></div>
+    <div class="dj-gen hidden" id="djGen"><h3>🎚️ ¿Qué música pone Coco DJ?</h3>
+      <div class="dj-chips"><button class="dj-chip" data-djg="">🎶 Todo</button>${GENRES.map((g) => `<button class="dj-chip" data-djg="${g.k}">${g.e} ${H.esc(g.t)}</button>`).join("")}</div>
+      <p>Puedes elegir varios. Lo que se pide con el móvil suena siempre.</p><button class="dj-genok" data-dj="genclose">✔ Listo</button></div>
     <div class="dj-toast" id="djToast"></div><div class="dj-tap">🔇 Toca la pantalla para activar el sonido</div>
   </div>`;
   root.querySelectorAll("[data-dj]").forEach((b) => b.onclick = () => ctl(b.dataset.dj));
   root.querySelector(".djtv").addEventListener("click", (e) => {
     const x = e.target.closest("[data-djq]");
-    if (x) H.act(x.dataset.op, { key: x.dataset.djq });
+    if (x) return H.act(x.dataset.op, { key: x.dataset.djq });
+    const g = e.target.closest("[data-djg]");
+    if (g) pickGenre(g.dataset.djg);
   });
   built = true;
 }
 function ctl(k) {
+  var _a2;
   if (k === "skip") return H.act("skip");
   if (k === "pause") return H.net.act("pause");
   if (k === "auto") return H.act("auto", { on: !S.party.auto });
+  if (k === "genre" || k === "genclose") return genPanel(k === "genre" && ((_a2 = document.getElementById("djGen")) == null ? void 0 : _a2.classList.contains("hidden")));
   if (k === "exit") {
     if (confirm("¿Terminar la fiesta y volver a la sala?")) H.net.act("restart", { force: true });
     return;
@@ -501,6 +508,30 @@ function ctl(k) {
   }
   for (const s of slots) if (s) s.sent = -1;
   paint();
+}
+function genPanel(on) {
+  var _a2;
+  (_a2 = document.getElementById("djGen")) == null ? void 0 : _a2.classList.toggle("hidden", !on);
+  clearTimeout(genT);
+  if (on) genT = setTimeout(() => genPanel(false), 25e3);
+}
+let optG = null, optAt = 0;
+function pickGenre(k) {
+  const cur2 = optG && Date.now() - optAt < 1500 ? optG : S.party.genres || [];
+  const g = !k ? [] : cur2.includes(k) ? cur2.filter((x) => x !== k) : [...cur2, k];
+  optG = g;
+  optAt = Date.now();
+  H.act("genres", { g });
+  genPanel(true);
+}
+function genreVoice() {
+  clearTimeout(genVoiceT);
+  genVoiceT = setTimeout(() => {
+    var _a2, _b;
+    const g = ((_a2 = S == null ? void 0 : S.party) == null ? void 0 : _a2.genres) || [];
+    if (!cur || S.paused || ((_b = S.party) == null ? void 0 : _b.kind) !== "dj") return;
+    say(!g.length ? DJ_LINES.genreAll : g.length === 1 ? DJ_LINES.genre[g[0]] : DJ_LINES.genreMix);
+  }, 2500);
 }
 let toastT = 0;
 function toast(txt) {
@@ -525,10 +556,17 @@ function paint() {
   const ab = document.getElementById("djAuto");
   if (ab) ab.classList.toggle("off", !g.auto);
   setH("djVol", master + "%");
+  const gs = g.genres || [], gk = gs.join();
+  setH("djStyle", `<span class="${gs.length ? "on" : ""}">🎚️ ${gs.length ? gs.map((k) => `${GENRE[k].e} ${esc(GENRE[k].s)}`).join(" · ") : "De todo"}</span>`);
+  const gp = document.getElementById("djGen");
+  if (gp && gp._k !== gk) {
+    gp._k = gk;
+    gp.querySelectorAll("[data-djg]").forEach((b) => b.classList.toggle("on", b.dataset.djg ? gs.includes(b.dataset.djg) : !gs.length));
+  }
   const big = c && (cur == null ? void 0 : cur.key) === c.key && cur.phase === "play" && Date.now() - cur.t0 < 9e3;
   setH("djNow", c ? `<div class="dj-card ${big ? "big" : ""}"><img src="${ytThumb(c.yt)}" alt=""><div><small>${c.by ? "🙋 Petición" : "🎶 Suena ahora"}${c.likes ? ` · ❤️ ${c.likes}` : ""}</small><h2>${esc(c.title)}</h2><p>${esc(c.artist || "")}</p>${who(c)}</div></div>` : "");
   const list = g.queue.slice(0, 5), up = g.queue.length < 5 && g.next ? [g.next] : [];
-  const rows = list.map((q, k) => `<div class="dj-qi ${q.pin ? "pin" : ""}"><em>${k + 1}</em><img src="${ytThumb(q.yt)}" alt=""><div><b>${esc(q.title)}</b><small>${esc(q.artist || "")}</small>${who(q, "sm")}</div><span class="dj-qa">${k ? `<button data-djq="${q.key}" data-op="top" title="Subir">⬆️</button>` : ""}<button data-djq="${q.key}" data-op="del" title="Quitar">✕</button></span></div>`).join("") + up.map((q) => `<div class="dj-qi auto"><em>🤖</em><img src="${ytThumb(q.yt)}" alt=""><div><b>${esc(q.title)}</b><small>${esc(q.artist || "")} · elige Coco DJ</small></div></div>`).join("");
+  const rows = list.map((q, k) => `<div class="dj-qi ${q.pin ? "pin" : ""}"><em>${k + 1}</em><img src="${ytThumb(q.yt)}" alt=""><div><b>${esc(q.title)}</b><small>${esc(q.artist || "")}</small>${who(q, "sm")}</div><span class="dj-qa">${k ? `<button data-djq="${q.key}" data-op="top" title="Subir">⬆️</button>` : ""}<button data-djq="${q.key}" data-op="del" title="Quitar">✕</button></span></div>`).join("") + up.map((q) => `<div class="dj-qi auto"><em>🤖</em><img src="${ytThumb(q.yt)}" alt=""><div><b>${esc(q.title)}</b><small>${esc(q.artist || "")} · ${q.fb ? "ya han sonado todas las del estilo" : "elige Coco DJ"}</small></div></div>`).join("");
   setH("djQ", (rows || '<p class="dj-empty">Nada en la cola. ¡Pedid canciones con el móvil!</p>') + (g.qlen > 5 ? `<p class="dj-more">y ${g.qlen - 5} más…</p>` : ""));
   (_a2 = document.getElementById("djIdle")) == null ? void 0 : _a2.classList.toggle("hidden", !!c);
   (_b = document.querySelector(".djtv")) == null ? void 0 : _b.classList.toggle("needtap", needTap);
@@ -582,6 +620,7 @@ export function render(s, prev, root, ctx) {
   if (c) saidEmpty = false;
   if (G.ev && G.ev.id !== (lastEv == null ? void 0 : lastEv.id)) {
     if (lastEv || Date.now() - (((_c = G.cur) == null ? void 0 : _c.startAt) || 0) < 15e3) toast(G.ev.text);
+    if (lastEv && G.ev.k === "genre") genreVoice();
     lastEv = G.ev;
   }
   paint();
@@ -594,6 +633,8 @@ export function stop() {
     clearInterval(loop);
     loop = 0;
   }
+  clearTimeout(genT);
+  clearTimeout(genVoiceT);
   if (!built && !slots[0] && !slots[1]) return;
   gen++;
   for (const i of [0, 1]) {

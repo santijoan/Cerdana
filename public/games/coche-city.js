@@ -290,7 +290,7 @@ export async function buildCity(map, Q, onProg = () => {}) {
   // carrers principals del casc: baixos de carreus, ràfecs de fusta i miradors de vidre (sobretot la Calle Real)
   const mainE = LM.arcadeEdges(map, /^calle real$|corredera de san fernando|^calle mesones|^calle (de )?juan montilla|^calle rastro|^calle trinidad|^calle baja del salvador|^calle (del )?obispo cobos/i), realE = LM.arcadeEdges(map, /^calle real$/i);
   const WOOD = [0.36, 0.24, 0.15];
-  const maxBalc = Q.tier >= 2 ? 14000 : Q.tier >= 1 ? 6000 : 0; let nBalc = 0, nChim = 0;
+  const maxBalc = Q.tier >= 2 ? 14000 : Q.tier >= 1 ? 6000 : 2500; let nBalc = 0, nChim = 0; // (també a la tele: sense balcons les façanes es veien pobres)
   const STONE = [0.98, 0.93, 0.84], IRONC = [0.11, 0.11, 0.12];
   const bEdges = new Map(), BEC = 16; // arestes de façana (per als rètols dels carrers)
   const addEdge = (x1, z1, x2, z2, nx, nz) => { const k = Math.floor((x1 + x2) / 2 / BEC) + ',' + Math.floor((z1 + z2) / 2 / BEC); (bEdges.get(k) || bEdges.set(k, []).get(k)).push([x1, z1, x2, z2, nx, nz]); };

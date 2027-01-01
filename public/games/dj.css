@@ -21,6 +21,17 @@ html.djon body { background: #000; }
 .dj-disc, .dj-bigdisc { display: inline-block; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: radial-gradient(circle, #ff4fa3 0 16%, #111 17% 22%, #2a2a2a 23% 40%, #151515 41% 60%, #2a2a2a 61% 100%); box-shadow: 0 0 0 .12rem #000; animation: djspin 1.8s linear infinite; }
 .dj-mode span { padding: .45rem 1rem; border-radius: 2rem; background: #0008; font-size: 1.2rem; }
 .dj-mode span.on { background: #1d7a46cc; }
+.dj-style span { display: inline-block; padding: .45rem 1rem; border-radius: 2rem; background: #0008; font-size: 1.2rem; max-width: 40vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.dj-style span.on { background: #7b2cffcc; }
+/* panell d'estils de la tele */
+.dj-gen { position: absolute; left: 50%; bottom: 7rem; transform: translateX(-50%); width: min(60rem, 62vw); padding: 1.4rem 1.6rem; border-radius: 1.6rem; background: #0a0618f2; box-shadow: 0 0 0 .18rem #7b2cff, 0 1rem 3rem #000c; z-index: 5; }
+.dj-gen h3 { margin: 0 0 1rem; font-size: 1.6rem; color: #ffd36b; }
+.dj-gen p { margin: 1rem 0 0; font-size: 1.1rem; opacity: .75; }
+.dj-chips { display: flex; flex-wrap: wrap; gap: .6rem; }
+.dj-chip { border: .12rem solid #ffffff44; background: #ffffff12; color: #fff; border-radius: 2rem; padding: .55rem 1.1rem; font: inherit; font-size: 1.25rem; cursor: pointer; }
+.dj-chip.on { background: #ffd36b; color: #1a1030; border-color: #ffd36b; font-weight: 600; }
+.dj-chip:focus-visible, .dj-genok:focus-visible { outline: .2rem solid #ff4fa3; outline-offset: .15rem; }
+.dj-genok { position: absolute; right: 1.4rem; top: 1.2rem; border: 0; border-radius: 2rem; padding: .45rem 1.2rem; background: #1d7a46; color: #fff; font: inherit; font-size: 1.15rem; cursor: pointer; }
 @keyframes djspin { to { transform: rotate(360deg); } }
 
 /* què sona (abaix a l'esquerra): gran els primers segons, després compacte */
@@ -130,6 +141,12 @@ html.lite .dj-shade { background: linear-gradient(0deg, #000a 0, transparent 22%
 .djp-qa { display: flex; gap: 4px; flex: none; }
 .djp-mini { border: 1px solid var(--line, #fff3); background: #0004; color: #fff; border-radius: 8px; padding: 5px 8px; font-size: .95em; }
 .djp-host { display: flex; flex-direction: column; gap: 6px; }
-@media (max-width: 370px) { .djp-r img, .djp-q img { width: 58px; height: 33px; } .djp-tab { font-size: .8em; } }
+.djp-style { display: block; margin-top: 2px; font-size: .55em; font-weight: 500; color: #c9a6ff; }
+.djp-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 6px; }
+.djp-chip { border: 1px solid var(--line, #fff3); background: #0003; color: #fff; border-radius: 16px; padding: 5px 9px; font: inherit; font-size: .8em; line-height: 1.1; }
+.djp-chip.on { background: #ffd36b; color: #222; border-color: #ffd36b; font-weight: 600; }
+.djp-host .djp-chips { margin-bottom: 0; }
+.djp-host small { opacity: .7; font-size: .8em; }
+@media (max-width: 370px) { .djp-r img, .djp-q img { width: 58px; height: 33px; } .djp-tab { font-size: .8em; } .djp-chip { font-size: .74em; padding: 5px 7px; } }
 .dj-tap { display: none; position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 1rem 2.2rem; border-radius: 1.4rem; background: #05071ae6; color: #ffe7a8; font-size: 2rem; box-shadow: 0 0 0 .25rem #ffd36b; }
 .djtv.needtap .dj-tap { display: block; }

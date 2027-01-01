@@ -9,25 +9,35 @@ import { fwd } from './coche-sim.js';
 import { faceSVG } from '../shared/faces.js';
 
 export const QUALITY = [
-  { tier: 0, name: 'TV', scale: 0.55, maxW: 960, tex: 256, ground: 2048, aniso: 1, detail: 0.55, shadowSteps: 3, terrainStep: 3, domeSeg: 10, far: 230, fog: [55, 215], post: 0, traffic: 5, olives: 45, puffs: 14, carMat: 'lambert' },
+  { tier: 0, name: 'TV', scale: 0.85, maxW: 1920, tex: 512, ground: 2048, aniso: 4, detail: 0.7, shadowSteps: 3, terrainStep: 3, domeSeg: 10, far: 230, fog: [55, 215], post: 0, traffic: 5, olives: 45, puffs: 14, carMat: 'lambert' },
   { tier: 1, name: 'Media', scale: 0.8, maxW: 1400, tex: 512, ground: 2048, aniso: 2, detail: 0.8, shadowSteps: 5, terrainStep: 1, domeSeg: 14, far: 520, fog: [90, 480], post: 1, traffic: 9, olives: 80, puffs: 40, carMat: 'standard' },
   { tier: 2, name: 'Alta', scale: 1, maxW: 2400, tex: 512, ground: 4096, aniso: 8, detail: 1, shadowSteps: 8, terrainStep: 1, domeSeg: 20, far: 900, fog: [140, 820], post: 2, traffic: 14, olives: 110, puffs: 80, carMat: 'physical' },
 ];
 
-// La tele antiga es reconeix pel navegador o per la GPU; es pot forçar amb localStorage.ccQ = 0/1/2
+// Qualitat: es pot forçar a mà amb el botó ⚙️ de la tele (localStorage.ccQ = 0/1/2). Si no, comença al nivell que
+// se sap que aguanta (localStorage.ccAuto, après en partides anteriors: vegeu adapt) o, la primera vegada:
+//  · teles i caixes Android modernes (WebGL2, GPU no antiga): MITJANA, i baixa sola si no arriba a ~24 fps;
+//  · navegadors sense WebGL2, GPU molt antigues o per programari: TV.
+const TV_UA = /SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|CrKey|Android TV|GoogleTV|VIDAA|Hisense|Roku|PhilipsTV|NETTV|Opera TV|Viera|Aquos|MStar|MIBOX|; TV\b|Linux; U; Android 4|Large Screen/i;
+export const isTvUA = () => { const ua = navigator.userAgent || ''; return TV_UA.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua) && !/Tablet|SM-T|iPad/i.test(ua)); };
+export const manualTier = () => { const f = localStorage.ccQ; return f === '0' || f === '1' || f === '2' ? +f : null; };
 export function detectTier() {
-  const f = localStorage.ccQ;
-  if (f === '0' || f === '1' || f === '2') return +f;
+  const f = manualTier();
+  if (f !== null) return f;
+  const learned = localStorage.ccAuto;
+  if (learned === '0' || learned === '1' || learned === '2') return +learned;
   const ua = navigator.userAgent || '';
-  if (/SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|CrKey|Android TV|GoogleTV|VIDAA|Hisense|Roku|PhilipsTV|NETTV|Opera TV|Viera|Aquos|MStar|MIBOX|; TV\b|Linux; U; Android 4|Large Screen/i.test(ua)) return 0;
-  if (/Android/i.test(ua) && !/Mobile/i.test(ua) && !/Tablet|SM-T|iPad/i.test(ua)) return 0; // caixes de tele Android
-  if (navigator.deviceMemory && navigator.deviceMemory <= 2) return 0;
+  const tv = isTvUA();
+  if (/Linux; U; Android 4/i.test(ua)) return 0;
+  if (navigator.deviceMemory && navigator.deviceMemory <= (tv ? 1 : 2)) return 0;
   try {
     const c = document.createElement('canvas'), gl2 = c.getContext('webgl2'), gl = gl2 || c.getContext('webgl');
     if (!gl || !gl2) return 0; // sense WebGL2: navegador antic → mode tele
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     gl.getExtension('WEBGL_lose_context')?.loseContext();
+    // a la tele: mitjana llevat de GPU realment antigues (Mali-400/T6xx, SGX, VideoCore) o per programari
+    if (tv) return /Mali-[47]\d\d|Mali-T[678]|PowerVR (SGX|GE)|VideoCore|Vivante|GC\d{3,4}|llvmpipe|SwiftShader|Software/i.test(gpu) ? 0 : 1;
     if (/Mali-[47]|Mali-T[678]|Mali-G[35]\d\b|Mali-450|PowerVR (SGX|GE|GX)|PowerVR Rogue G6|Adreno \(TM\) [345]\d\d|VideoCore|Vivante|GC\d{3,4}|llvmpipe|SwiftShader|Software/i.test(gpu)) return 0;
     if ((navigator.hardwareConcurrency || 2) <= 2) return 0;
     if (/Intel.*(HD|UHD) Graphics( [2-6]\d\d)?\b|Mali-G[57]|Adreno \(TM\) 6/i.test(gpu) || (navigator.hardwareConcurrency || 4) <= 4) return 1;
@@ -183,7 +193,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     if (Q.carMat === 'standard') return new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4, envMap, envMapIntensity: 0.85 });
     return new THREE.MeshLambertMaterial({ color, envMap, reflectivity: 0.12, combine: THREE.MixOperation });
   };
-  const glassMat = Q.carMat === 'lambert' ? new THREE.MeshLambertMaterial({ color: '#0b1016', envMap, reflectivity: 0.14, combine: THREE.MixOperation }) : new THREE.MeshStandardMaterial({ color: '#0d1620', metalness: 0.9, roughness: 0.05, envMap, envMapIntensity: 1.6 });
+  const glassMat = Q.carMat === 'lambert' ? new THREE.MeshLambertMaterial({ color: '#0b1016', envMap, reflectivity: 0.07, combine: THREE.MixOperation }) : new THREE.MeshStandardMaterial({ color: '#0d1620', metalness: 0.9, roughness: 0.05, envMap, envMapIntensity: 1.6 });
   const darkMat = new THREE.MeshLambertMaterial({ color: '#1d1d20' });
   const tyreMat = new THREE.MeshLambertMaterial({ color: '#141414' });
   const hubMat = new THREE.MeshLambertMaterial({ color: '#b9bec4', envMap, reflectivity: 0.5, combine: THREE.MixOperation });
@@ -376,8 +386,39 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
   let puffI = 0;
   const puff = (x, y, z, col, size = 1.2, life = 0.9, vy = 0.8) => { const p = puffs[puffI++ % puffs.length]; if (!p) return; p.s.position.set(x, y, z); p.s.material.color.set(col); p.life = p.max = life; p.size = size; p.vx = (Math.random() - 0.5) * 0.8; p.vz = (Math.random() - 0.5) * 0.8; p.vy = vy; p.s.visible = true; };
 
-  // rètols dels monuments (noms reals): només es veuen de prop
-  const poiLabels = (map.poi || []).map((p) => { const l = labelSprite(p.n.length > 34 ? p.n.slice(0, 32) + '…' : p.n, { border: '#c9a66b', size: 40 }); l.material.depthTest = true; l.renderOrder = 5; l.position.set(p.x, city.H(p.x, p.z) + 24, p.z); l.scale.multiplyScalar(5.5); l.visible = false; scene.add(l); return l; });
+  // rètols dels monuments (noms reals): sempre drets i per sobre de tot (es veuen encara que hi hagi cases pel
+  // mig), de mida constant a la pantalla (més grans com més lluny), esvaint-se de lluny; com a molt 3 alhora,
+  // els més propers davant de la càmera i sense trepitjar-se. Textures fetes un sol cop.
+  const poiLabels = (map.poi || []).map((p) => {
+    const l = labelSprite('🏛️ ' + (p.n.length > 34 ? p.n.slice(0, 32) + '…' : p.n), { border: '#c9a66b', size: 40 });
+    l.material.depthTest = false; l.material.depthWrite = false; l.renderOrder = 18;
+    l.userData.y = city.H(p.x, p.z) + 6; l.userData.asp = l.scale.x / l.scale.y;
+    l.position.set(p.x, l.userData.y, p.z); l.visible = false; scene.add(l); return l;
+  });
+  const LV = new THREE.Vector3();
+  function poiLabelsFrame(views, sim, opts) {
+    for (const l of poiLabels) l.visible = false;
+    if (opts.flyover || !views.length) return;
+    const cam = cams[0], c0 = sim.posOf(views[0].pl), c1 = views[1] ? sim.posOf(views[1].pl) : c0;
+    const cand = [];
+    for (const l of poiLabels) { const d = Math.min(Math.hypot(l.position.x - c0.x, l.position.z - c0.z), Math.hypot(l.position.x - c1.x, l.position.z - c1.z)); if (d > 18 && d < 240) cand.push([l, d]); }
+    cand.sort((a, b) => a[1] - b[1]);
+    const shown = [], aspect = cam.aspect;
+    for (const [l, d] of cand) {
+      if (shown.length >= 3) break;
+      const h = Math.max(2, d * 0.046); // ~4 % de l'alçada de la pantalla
+      l.position.y = l.userData.y + Math.min(6, d * 0.02);
+      LV.copy(l.position).applyMatrix4(cam.matrixWorldInverse); const depth = -LV.z; if (depth < 1) continue;
+      LV.copy(l.position).project(cam);
+      const hh = h / (depth * Math.tan(cam.fov * Math.PI / 360)), hw = hh * l.userData.asp / aspect; // mida a la pantalla (NDC)
+      if (LV.z > 1 || LV.z < -1 || Math.abs(LV.x) + hw / 2 > 1 || LV.y + hh / 2 > 0.8) continue; // (dins de la pantalla i per sota del GPS)
+      if (shown.some((q) => Math.abs(q[0] - LV.x) < (q[2] + hw) / 2 && Math.abs(q[1] - LV.y) < (q[3] + hh) / 2)) continue;
+      shown.push([LV.x, LV.y, hw, hh, d]);
+      l.scale.set(h * l.userData.asp, h, 1);
+      l.material.opacity = 1 - Math.max(0, Math.min(1, (d - 150) / 90)) * 0.55;
+      l.visible = true;
+    }
+  }
 
   // ---- post ----
   const post = { on: false };
@@ -422,21 +463,53 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     renderer.setSize(W, Hh, false);
     setupPost(W, Hh);
   }
-  const perf = { ema: 16, slowT: 0, fastT: 0, frames: 0, lastDrop: 0 };
+  // Qualitat adaptativa (es mesura el ritme real mentre es condueix):
+  //  · per sota de ~24 fps durant 2,5 s: primer una mica la resolució (fins al 85 % de la del nivell), després
+  //    els efectes (postprocessat), després més resolució (fins al 60 %) i, al final, la distància de dibuix;
+  //  · per sobre de ~45 fps durant 6 s: es recupera el que s'havia tret (al revés), sense passar del nivell;
+  //  · si al nivell més baixat encara va lent (o sobrat al màxim), demana canviar de nivell: la tele ho fa
+  //    entre torns (cal refer la ciutat) i ho recorda per a la propera vegada (localStorage.ccAuto).
+  const perf = { ema: 16, slowT: 0, fastT: 0, frames: 0, lastDrop: 0, lastUp: 0, upLock: 0, want: 0, wantT: 0, hist: [] };
+  const base = { scale: Q.scale, post: Q.post, far: Q.far };
+  const minScale = Math.max(0.5, Q.scale * 0.6), s1 = Math.max(minScale, Q.scale * 0.85);
   function adapt(dtMs) {
     perf.ema += (dtMs - perf.ema) * 0.05; perf.frames++;
     if (perf.frames < 90 || localStorage.ccNoAdapt) return;
     const now = performance.now();
-    if (perf.ema > 42) perf.slowT += dtMs; else perf.slowT = Math.max(0, perf.slowT - dtMs * 0.5);
+    if (perf.ema > 41.7) perf.slowT += dtMs; else perf.slowT = Math.max(0, perf.slowT - dtMs * 0.5);
+    if (perf.ema < 22) perf.fastT += dtMs; else perf.fastT = 0;
     if (perf.slowT > 2500 && now - perf.lastDrop > 3000) {
-      perf.slowT = 0; perf.lastDrop = now;
-      if (Q.post === 2) { Q.post = 1; setupPost(W, Hh); }
-      else if (scale > 0.42) { scale = Math.max(0.4, scale * 0.85); resize(true); }
-      else if (Q.post === 1) { Q.post = 0; renderer.toneMapping = THREE.ACESFilmicToneMapping; disposePost(); city.mats && Object.values(city.mats).forEach((m) => (m.needsUpdate = true)); }
-      else { camFar(Math.max(160, cams[0].far * 0.85)); }
+      perf.slowT = 0; perf.fastT = 0; perf.lastDrop = now;
+      if (now - perf.lastUp < 10000) perf.upLock = now + 60000; // acaba de pujar i ja no aguanta: un minut sense pujar
+      const s0 = scale;
+      if (scale > s1 + 0.01) { scale = Math.max(s1, scale * 0.9); resize(true); }
+      else if (Q.post === 2) { Q.post = 1; setupPost(W, Hh); }
+      else if (Q.post === 1) { setPost(0); }
+      else if (scale > minScale + 0.01) { scale = Math.max(minScale, scale * 0.88); resize(true); }
+      else if (cams[0].far > 170) { camFar(Math.max(160, cams[0].far * 0.85)); }
+      else { perf.wantT += 1; if (perf.wantT >= 2 && tier > 0) perf.want = -1; } // res més a treure: un nivell avall
+      if (perf.hist.length > 30) perf.hist.splice(0, 10);
+      perf.hist.push(['down', Math.round(1000 / perf.ema), +s0.toFixed(2), +scale.toFixed(2), Q.post, Math.round(cams[0].far)]);
+    } else if (perf.fastT > 6000 && now - perf.lastDrop > 8000 && now > perf.upLock) {
+      perf.fastT = 0; perf.lastUp = now;
+      const s0 = scale;
+      if (cams[0].far < base.far - 1) camFar(Math.min(base.far, cams[0].far / 0.85));
+      else if (scale < s1 - 0.01) { scale = Math.min(s1, scale / 0.88); resize(true); }
+      else if (Q.post < base.post && Q.post === 0) setPost(1);
+      else if (Q.post < base.post) { Q.post = 2; setupPost(W, Hh); }
+      else if (scale < base.scale - 0.01) { scale = Math.min(base.scale, scale / 0.9); resize(true); }
+      else if (tier < 2 && perf.frames > 1200) { perf.want = 1; } // tot al màxim i encara sobrat: un nivell amunt
+      perf.hist.push(['up', Math.round(1000 / perf.ema), +s0.toFixed(2), +scale.toFixed(2), Q.post, Math.round(cams[0].far)]);
     }
   }
-  function camFar(f) { baseFar = f; for (const c of cams) { c.far = f; c.updateProjectionMatrix(); } Q.fog = [Math.min(Q.fog[0], f * 0.3), Math.min(Q.fog[1], f * 0.95)]; }
+  function setPost(v) {
+    Q.post = v;
+    renderer.toneMapping = v ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    if (v) setupPost(W, Hh); else disposePost();
+    city.mats && Object.values(city.mats).forEach((m) => (m.needsUpdate = true));
+  }
+  const fog0 = [...Q.fog];
+  function camFar(f) { baseFar = f; for (const c of cams) { c.far = f; c.updateProjectionMatrix(); } Q.fog = [Math.min(fog0[0], f * 0.3), Math.min(fog0[1], f * 0.95)]; }
 
   // ---- objectes dinàmics ----
   const vehObjs = new Map(); // id → group
@@ -559,8 +632,6 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     // partícules
     for (const p of puffs) { if (!p.s.visible) continue; p.life -= dt; if (p.life <= 0) { p.s.visible = false; continue; } const k = p.life / p.max; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.s.material.opacity = k * 0.55; const sz = p.size * (1.8 - k); p.s.scale.set(sz, sz, 1); }
     skyU.time.value = opts.time;
-    { const c0 = sim.posOf(views[0]?.pl || sim.players[0]); const c1 = views[1] ? sim.posOf(views[1].pl) : c0; for (const l of poiLabels) { const d = Math.min(Math.hypot(l.position.x - c0.x, l.position.z - c0.z), Math.hypot(l.position.x - c1.x, l.position.z - c1.z)); l.visible = !opts.flyover && d > 25 && d < 230; } }
-
     // càmeres i render
     const fogK = opts.flyover ? 2.2 : 1;
     scene.fog.near = Q.fog[0] * fogK; scene.fog.far = Math.min(Q.fog[1] * fogK, cams[0].far * 0.98 * fogK);
@@ -568,6 +639,7 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     splitN = views.length;
     const vw = splitN > 1 ? Math.floor(W / 2) : W;
     views.forEach((vw2, i) => updateCam(cams[i], sim, vw2.pl, dt, opts, vw / Hh));
+    poiLabelsFrame(views, sim, opts);
     // el cel i les muntanyes segueixen la càmera
     const renderView = (i, target) => {
       const c = cams[i];
@@ -692,8 +764,9 @@ export async function createGfx({ el, map, players, onProg, tier: forcedTier }) 
     camYaw: (i) => cams[i]?.userData.camYaw ?? 0,
     resetCams: () => cams.forEach((c) => (c.userData.init = false)),
     clearDynamic: () => { for (const m of [vehObjs, persons, beacons, arrows, ribbons, passengers]) { for (const o of m.values()) { scene.remove(o); disposeObj(o); } m.clear(); } if (coco) { scene.remove(coco); coco = null; } if (olives) { scene.remove(olives); olives = null; } },
-    dbg: { arrows, ribbons, cams, THREE }, // per a les proves
-    info: () => ({ tier, post: Q.post, scale, W, H: Hh, ms: perf.ema, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gl2: isGL2 }),
+    dbg: { arrows, ribbons, cams, THREE, labels: () => poiLabels.filter((l) => l.visible).map((l) => [l.position.x, l.position.z, l.scale.x, l.scale.y]) }, // per a les proves
+    info: () => ({ tier, post: Q.post, scale, W, H: Hh, ms: perf.ema, fps: Math.round(1000 / perf.ema), far: Math.round(cams[0].far), want: perf.want, hist: perf.hist, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gl2: isGL2 }),
+    get want() { return perf.want; },
   };
 }
 

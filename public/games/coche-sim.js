@@ -20,7 +20,47 @@ export function createSim(opts) {
   const { city, graph, map, drivers, practice, Q } = opts;
   const R = rngOf(opts.seed || 1);
   const H = city.H;
-  const sim = { t: 0, vehicles: [], players: [], olives: [], events: [], coco: null, practice: !!practice, ended: false, R };
+  const sim = { t: 0, vehicles: [], players: [], olives: [], events: [], coco: null, practice: !!practice, free: !!opts.free, ended: false, R };
+
+  // Sortida a l'atzar: un node del graf principal i, a partir d'ell, una cadena de trams gairebé rectes de
+  // com a mínim 45 m, prou amples (≥ 5,5 m útils), sense parets a menys d'1,2 m del carril ni cotxes aparcats;
+  // lluny de les vores del mapa, amb llocs coneguts a 120–650 m (missions justes) i lluny de les sortides recents.
+  function pickStart(G, avoid) {
+    const N = G.nodes, parked = map.parked || [], POIs = (map.poi || []).filter((p) => Number.isFinite(p.rx));
+    const driveOK = (e) => e[2] >= 5.5 && e[3] !== 'ped' && G.main[e[0]];
+    for (let tries = 0; tries < 600; tries++) {
+      const a = Math.floor(R() * N.length); if (!G.main[a]) continue;
+      const n0 = N[a];
+      if (n0.x < city.minX + 80 || n0.x > city.maxX - 80 || n0.z < city.minZ + 80 || n0.z > city.maxZ - 80) continue;
+      if (avoid.some((q) => Math.hypot(q.x - n0.x, q.z - n0.z) < (tries < 400 ? 160 : 60))) continue;
+      const es = n0.e.filter(driveOK); if (!es.length) continue;
+      let e = es[Math.floor(R() * es.length)], prev = a, cur = e[0];
+      const h0 = Math.atan2(N[cur].x - n0.x, N[cur].z - n0.z);
+      const pts = [[n0.x, n0.z]]; let L = 0, ok = true;
+      while (ok) {
+        L += Math.hypot(N[cur].x - N[prev].x, N[cur].z - N[prev].z); pts.push([N[cur].x, N[cur].z]);
+        if (L >= 45) break;
+        let best = null, bd = 0.3;
+        for (const f of N[cur].e) { if (f[0] === prev || !driveOK(f)) continue; const d = Math.abs(angWrap(Math.atan2(N[f[0]].x - N[cur].x, N[f[0]].z - N[cur].z) - h0)); if (d < bd) { bd = d; best = f; } }
+        if (!best) ok = false; else { prev = cur; cur = best[0]; }
+      }
+      if (!ok) continue;
+      // carril lliure: el tram desplaçat 1,2 m a banda i banda no talla cap paret
+      for (let i = 1; i < pts.length && ok; i++) {
+        const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l, nz = (x1 - x0) / l;
+        for (const o of [-1.2, 0, 1.2]) if (city.blocked(x0 + nx * o, z0 + nz * o, x1 + nx * o, z1 + nz * o) < 0.999) { ok = false; break; }
+        if (ok && parked.some((p) => { const t = clamp(((p.x - x0) * (x1 - x0) + (p.z - z0) * (z1 - z0)) / (l * l), 0, 1); return Math.hypot(p.x - x0 - (x1 - x0) * t, p.z - z0 - (z1 - z0) * t) < 3.2; })) ok = false;
+      }
+      if (!ok) continue;
+      const dP = POIs.map((p) => Math.hypot(p.rx - n0.x, p.rz - n0.z));
+      if (dP.filter((d) => d > 100 && d < 650).length < 6 || dP.filter((d) => d > 60 && d < 300).length < 2) continue;
+      const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const at = (s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const k = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; };
+      const [x, z] = at(11), [lx, lz] = at(24);
+      return { x, z, a: Math.atan2(lx - x, lz - z), chain: pts, at, node: a };
+    }
+    return null;
+  }
 
   // ---- vehicles ----
   const addVeh = (x, z, a, color, kind) => {
@@ -28,15 +68,19 @@ export function createSim(opts) {
     sim.vehicles.push(v); return v;
   };
   const PARKED_COLORS = ['#f1f3f5', '#adb5bd', '#3b3b46', '#8d2b2b', '#2b4c8d', '#e9ecef', '#5c4033', '#c2a878', '#495057', '#1f5f3f'];
-  const sp = map.spawn;
+  // punt de sortida: el de sempre (pràctica) o un tram de carrer ample i recte triat a l'atzar (vegeu pickStart)
+  const start = (opts.randomStart && pickStart(graph, opts.avoid || [])) || { x: map.spawn.x, z: map.spawn.z, a: map.spawn.a, chain: null };
+  const sp = start;
+  sim.start = { x: start.x, z: start.z, a: start.a };
   drivers.forEach((d, i) => {
-    // el segon cotxe (parelles) surt al costat
-    const [fx, fz] = fwd(sp.a), side = i ? 3.2 : 0;
-    const v = addVeh(sp.x + fz * side - fx * i * 2, sp.z - fx * side - fz * i * 2, sp.a, d.color, 'player');
+    let x, z, a = start.a;
+    if (start.chain) { [x, z] = start.at(i ? 3 : 11); } // per parelles, el segon cotxe surt just darrere (al mateix carril)
+    else { const [fx, fz] = fwd(sp.a), side = i ? 3.2 : 0; x = sp.x + fz * side - fx * i * 2; z = sp.z - fx * side - fz * i * 2; }
+    const v = addVeh(x, z, a, d.color, 'player');
     v.driver = d.pid;
-    sim.players.push({ ...d, veh: v.id, own: v.id, ped: { x: v.x, z: v.z, a: v.a, y: v.y, vy: 0, jump: 0, walk: 0, spd: 0 }, mode: 0, pts: 0, missions: 0, olives: 0, coco: false, mission: null, drift: 0, lastE: null, lastJ: null, lastIn: null, msg: '', crashes: 0 });
+    sim.players.push({ ...d, veh: v.id, own: v.id, ped: { x: v.x, z: v.z, a: v.a, y: v.y, vy: 0, jump: 0, walk: 0, spd: 0 }, mode: 0, pts: 0, missions: 0, olives: 0, visited: 0, coco: false, mission: null, drift: 0, lastE: null, lastJ: null, lastIn: null, msg: '', crashes: 0 });
   });
-  for (const p of map.parked || []) addVeh(p.x, p.z, p.a, PARKED_COLORS[Math.floor(R() * PARKED_COLORS.length)], 'parked');
+  for (const p of map.parked || []) if (!start.chain || Math.hypot(p.x - start.x, p.z - start.z) > 9) addVeh(p.x, p.z, p.a, PARKED_COLORS[Math.floor(R() * PARKED_COLORS.length)], 'parked');
   // trànsit: cotxes que van pels carrers del graf
   const G = graph;
   const mainNodes = G.nodes.map((_, i) => i).filter((i) => G.main[i] && G.nodes[i].e.length);
@@ -67,13 +111,22 @@ export function createSim(opts) {
   const POI = (map.poi || []).filter((p) => Number.isFinite(p.rx));
   const pedSpots = (map.roads || []).filter((r) => r.t === 'ped' || r.t === 'foot' || r.t === 'steps');
   const pathLen = (ax, az, bx, bz) => { const pth = G.path(G.nearest(ax, az), G.nearest(bx, bz)); if (!pth) return Math.hypot(bx - ax, bz - az) * 1.4; let L = 0; for (let i = 1; i < pth.length; i++) L += Math.hypot(G.nodes[pth[i]].x - G.nodes[pth[i - 1]].x, G.nodes[pth[i]].z - G.nodes[pth[i - 1]].z); return L; };
+  // lloc conegut a min–max m en línia recta; d'entre uns quants, el primer que no faci una volta exagerada pels
+  // carrers (ruta ≤ 2× max); si no n'hi ha cap a la distància demanada, els més pròxims a aquesta distància
   const pickPoi = (x, z, min, max, not) => {
-    const c = POI.filter((p) => p !== not && Math.hypot(p.rx - x, p.rz - z) > min && Math.hypot(p.rx - x, p.rz - z) < max);
-    const list = c.length ? c : POI.filter((p) => p !== not);
-    return list[Math.floor(R() * list.length)];
+    const dist = (p) => Math.hypot(p.rx - x, p.rz - z);
+    let c = POI.filter((p) => p !== not && dist(p) > min && dist(p) < max);
+    if (!c.length) c = POI.filter((p) => p !== not).sort((a, b) => Math.abs(dist(a) - (min + max) / 2) - Math.abs(dist(b) - (min + max) / 2)).slice(0, 3);
+    for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+    let best = c[0], bl = Infinity;
+    for (const p of c.slice(0, 5)) { const L = pathLen(x, z, p.rx, p.rz); if (L <= max * 2) return p; if (L < bl) { bl = L; best = p; } }
+    return best;
   };
-  let kindIx = Math.floor(R() * 4);
+  // l'ordre de les missions canvia a cada partida i a cada torn (la llavor hi és)
+  let kindIx = 0;
   const KINDS = ['taxi', 'recado', 'taxi', 'carrera', 'taxi', 'coco'];
+  for (let i = KINDS.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [KINDS[i], KINDS[j]] = [KINDS[j], KINDS[i]]; }
+  if (KINDS[0] === 'coco') [KINDS[0], KINDS[1]] = [KINDS[1], KINDS[0]]; // Coco no surt d'entrada
   function newMission(pl) {
     const pos = posOf(pl);
     let kind = KINDS[kindIx++ % KINDS.length];
@@ -104,7 +157,7 @@ export function createSim(opts) {
       m.budget = pathLen(pos.x, pos.z, A.rx, A.rz) / TIME_SPD + Math.hypot(tx - A.rx, tz - A.rz) / 1.8 + 50;
       m.text = `🛍️ Ve a pie a por ${thing} (cerca de ${A.n})`;
     } else if (kind === 'carrera') {
-      const B = pickPoi(pos.x, pos.z, 450, 1100);
+      const B = pickPoi(pos.x, pos.z, 380, 850);
       const pth = G.path(G.nearest(pos.x, pos.z), G.nearest(B.rx, B.rz)) || [];
       const cps = [];
       let acc = 0;
@@ -151,8 +204,20 @@ export function createSim(opts) {
     pl.nextMissionAt = sim.t + 1.6;
   }
 
+  // passeig lliure: el pilot tria un destí al mòbil; en arribar-hi, es queda sense destí (no hi ha res a perdre)
+  sim.setDest = (pid, poi) => {
+    const pl = sim.players.find((p) => p.pid === pid); if (!pl) return;
+    pl.mission = poi ? { kind: 'dest', step: 0, t0: sim.t, budget: 1e9, tx: poi.rx, tz: poi.rz, poi, text: `📍 Ve a ${poi.n}` } : null;
+    pl.route = null; pl.routeT = -9; pl.nav = null;
+  };
   function missionStep(pl) {
     if (sim.practice) return;
+    if (sim.free) {
+      const m = pl.mission; if (!m) return;
+      const pos = posOf(pl);
+      if (Math.hypot(pos.x - m.tx, pos.z - m.tz) < 14) { pl.visited++; sim.events.push({ k: 'arrived', pid: pl.pid, name: m.poi.n }); pl.mission = null; pl.nav = null; }
+      return;
+    }
     if (!pl.mission) { if (sim.t >= (pl.nextMissionAt || 0)) newMission(pl); return; }
     const m = pl.mission, pos = posOf(pl);
     const inCar = !pl.mode, veh = inCar ? sim.vehicles[pl.veh] : null, spd = veh ? Math.hypot(veh.vx, veh.vz) : 0;
@@ -316,7 +381,7 @@ export function createSim(opts) {
     v.crashT = 0.6;
     v.dmg = Math.min(100, v.dmg + imp * 1.6);
     sim.events.push({ k: 'crash', pid: v.driver, v: imp, x: v.x, z: v.z });
-    if (pl && !sim.practice && imp > 6.5) { pl.pts = Math.max(0, pl.pts + PTS.crash); pl.crashes++; sim.events.push({ k: 'penalty', pid: pl.pid, pts: PTS.crash }); }
+    if (pl && !sim.practice && !sim.free && imp > 6.5) { pl.pts = Math.max(0, pl.pts + PTS.crash); pl.crashes++; sim.events.push({ k: 'penalty', pid: pl.pid, pts: PTS.crash }); }
   }
 
   // trànsit: segueix el graf a velocitat de ciutat, es para davant dels jugadors
@@ -415,14 +480,14 @@ export function createSim(opts) {
         v.crashT = Math.max(0, v.crashT - dt);
         pl.ped.x = v.x; pl.ped.z = v.z;
         // derrapada → punts
-        if (!sim.practice) {
+        if (!sim.practice && !sim.free) {
           if (v.skid > 0.4 && Math.abs(v.spd) > 7) pl.drift += dt;
           else if (pl.drift > 0) { if (pl.drift > 0.9) { const n = Math.round(pl.drift * 12) * PTS.drift; pl.pts += n; sim.events.push({ k: 'drift', pid: pl.pid, pts: n }); } pl.drift = 0; }
         }
       } else pedStep(pl, fresh, dt, camYaw?.[pl.pid] ?? pl.ped.a);
       // olives
       const pos = posOf(pl), rr = pl.mode ? 1.6 : 2.6;
-      for (const o of sim.olives) if (o.on && Math.abs(o.x - pos.x) < rr && Math.abs(o.z - pos.z) < rr) { o.on = false; o.back = sim.t + 45; if (!sim.practice) { pl.pts += PTS.olive; pl.olives++; } sim.events.push({ k: 'olive', pid: pl.pid, x: o.x, z: o.z }); }
+      for (const o of sim.olives) if (o.on && Math.abs(o.x - pos.x) < rr && Math.abs(o.z - pos.z) < rr) { o.on = false; o.back = sim.t + 45; if (!sim.practice) { if (!sim.free) pl.pts += PTS.olive; pl.olives++; } sim.events.push({ k: 'olive', pid: pl.pid, x: o.x, z: o.z }); }
       missionStep(pl);
     }
     for (const o of sim.olives) if (!o.on && sim.t > o.back) o.on = true;

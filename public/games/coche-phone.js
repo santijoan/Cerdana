@@ -4,9 +4,10 @@
 //  · A peu: a l'esquerra un joystick per caminar; a la dreta, córrer, saltar i la porta (pujar).
 //  · Qui no condueix espera el torn i pot animar (els emojis surten a la tele).
 // Els mandos van a la tele ({t:'cc'}) com a molt ~16 cops per segon i només quan canvien.
-import { CAR_COLORS, CAR_NAMES, RESULT_MS } from './coche-data.js';
+import { CAR_COLORS, CAR_NAMES, RESULT_MS, DESTS } from './coche-data.js';
 
 const SEND_MS = 45, MAXR = 60; // ~22 cops per segon com a molt (només quan canvia)
+let destOpen = false, freeMode = false;
 let turnKey = '', C = null, myTeam = null, mode = 0, live = null, lastSent = 0, sendT = 0, sentKey = '', tiltZero = null;
 // manera de girar: 'wheel' (volant tàctil), 'arrows' (botons ◀ ▶) o 'tilt' (inclinar el mòbil); es recorda al mòbil
 let smode = (() => { try { const v = localStorage.ccSteer; return v === 'arrows' || v === 'tilt' ? v : 'wheel'; } catch { return 'wheel'; } })();
@@ -47,6 +48,21 @@ const names = (ctx, ids) => { const n = ids.map((id) => ctx.esc(ctx.P(id)?.name 
 const myColor = (G, ctx) => { const i = G.teams.findIndex((t) => t.id === ctx.myTeam.id); const k = ctx.myTeam.pids.indexOf(ctx.pid); return CAR_COLORS[(i * 2 + Math.min(1, Math.max(0, k))) % CAR_COLORS.length]; };
 const myColorName = (G, ctx) => { const i = G.teams.findIndex((t) => t.id === ctx.myTeam.id); const k = ctx.myTeam.pids.indexOf(ctx.pid); return CAR_NAMES[(i * 2 + Math.min(1, Math.max(0, k))) % CAR_NAMES.length]; };
 
+// passeig lliure: quan em toca (els pilots es canvien de dos en dos)
+function freeQueueHTML(G, ctx) {
+  const L = G.slots?.length || 1, now = G.curs || [];
+  let k = -1; for (let j = 1; j <= L; j++) if ((G.slots?.[(G.turn + j) % L] || []).includes(ctx.myTeam.id)) { k = j; break; }
+  const mine = now.includes(ctx.myTeam.id);
+  return `<div class="ccp-wait-n">${mine ? '🚗 <b>¡Ahora conduces tú!</b>' : L < 2 || k < 0 ? '🚗 Paseo libre' : k === 1 ? '⏭️ <b>¡Conduces en el próximo cambio!</b> Ten el móvil a mano' : `⏳ Conduces dentro de <b>${k}</b> cambios`}</div>`;
+}
+const modePick = (G) => `<div class="ccp-modes"><div>¿Cómo queréis jugar? <small>(lo puede elegir cualquiera)</small></div><button data-ccmode="0" class="${G.free ? '' : 'sel'}">🏁 Misiones<small>Por turnos, con puntos y tiempo</small></button><button data-ccmode="1" class="${G.free ? 'sel' : ''}">🚗 Paseo libre<small>Sin puntos ni prisas · tú eliges el destino</small></button></div>`;
+const destShort = (i) => (DESTS[i]?.[1] || '').replace(/^\S+\s/, '');
+function destHTML(G, ctx) {
+  const d = G.dest?.[ctx.pid], cur = d && d.i >= 0 ? d.i : -1;
+  return `<div class="ccp-dlist ${destOpen ? '' : 'hidden'}" id="ccDlist"><div class="ccp-dl-h"><b>📍 ¿Adónde vamos?</b><button data-dclose aria-label="Cerrar">✖️</button></div>
+    <div class="ccp-dl-g">${DESTS.map(([, n], i) => `<button data-dest="${i}" class="${i === cur ? 'sel' : ''}">${n}</button>`).join('')}<button data-dest="-1" class="none">🚫 Sin destino</button></div></div>`;
+}
+
 function queueHTML(G, ctx) {
   const left = G.queue.slice(Math.max(0, G.turn + (G.stage === 'intro' ? 0 : 1)));
   const mineAt = left.indexOf(ctx.myTeam.id);
@@ -57,9 +73,10 @@ function queueHTML(G, ctx) {
 
 function controls(G, ctx, practice) {
   const c = myColor(G, ctx);
+  const free = G.free && !practice, d = G.dest?.[ctx.pid], di = d && d.i >= 0 ? d.i : -1;
   const duo = ctx.myTeam.pids.length > 1;
   return `<div class="ccp ccp-drive ${mode ? 'foot' : ''} ${tilt ? 'tilt' : ''} ${smode === 'arrows' ? 'arrows' : ''}" style="--tc:${c}">
-    <div class="ccp-top">${carSVG(c)}<div class="ccp-who"><b>${duo ? `Coche ${myColorName(G, ctx)}` : 'Tu coche'}</b><small id="ccInfo">${practice ? '🧪 Práctica libre: ¡prueba los mandos!' : 'Mira la tele 📺'}</small></div><div class="ccp-mis" id="ccMis">${practice ? 'Busca tu coche en la tele y date una vuelta por Úbeda 🫒' : '¡Preparados…!'}</div><span class="ccp-spd" id="ccSpd">0<small>km/h</small></span><span class="ccp-pts" id="ccPts"></span></div>
+    <div class="ccp-top">${carSVG(c)}<div class="ccp-who"><b>${duo ? `Coche ${myColorName(G, ctx)}` : 'Tu coche'}</b><small id="ccInfo">${practice ? '🧪 Práctica libre: ¡prueba los mandos!' : 'Mira la tele 📺'}</small></div><div class="ccp-mis" id="ccMis">${practice ? 'Busca tu coche en la tele y date una vuelta por Úbeda 🫒' : '¡Preparados…!'}</div><span class="ccp-spd" id="ccSpd">0<small>km/h</small></span><span class="ccp-pts" id="ccPts"></span>${free ? `<button class="ccp-dest" id="ccDest">📍 ${di >= 0 ? ctx.esc(destShort(di)) : 'Destino'}</button>` : ''}</div>
     <div class="ccp-pad">
       <div class="ccp-left">
         <div class="ccp-wheelzone" data-z="steer"><svg viewBox="0 0 100 100" class="ccp-wheel" id="ccWheel"><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="9" opacity=".9"/><circle cx="50" cy="50" r="10" fill="#fff" opacity=".9"/><path d="M8 50 L40 50 M60 50 L92 50 M50 60 L50 92" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9"/><circle cx="50" cy="8" r="5" fill="var(--tc)"/></svg><span class="ccp-lbl" id="ccSteerLbl">${SM_LBL[smode]}</span><i class="ccp-steerbar"><b></b></i><div class="ccp-arrows"><button class="ccp-arr" data-arr="-1" aria-label="Izquierda">◀</button><button class="ccp-arr" data-arr="1" aria-label="Derecha">▶</button></div></div>
@@ -78,23 +95,25 @@ function controls(G, ctx, practice) {
       <button class="ccp-b door" data-tap="e"><span class="car-only">🚪 Bajar del coche</span><span class="foot-only">🚗 Subir al coche</span></button>
       <div class="ccp-b ccp-smode car-only" role="group" aria-label="Cómo girar">${[['wheel', '☸️', 'Volante'], ['arrows', '⬅️➡️', 'Flechas'], ['tilt', '📱', 'Inclinar']].map(([k, e, t]) => `<button data-sm="${k}" class="${smode === k ? 'sel' : ''}"><span>${e}</span>${t}</button>`).join('')}</div>
     </div>
+    ${free ? destHTML(G, ctx) : ''}
   </div>`;
 }
 
 export function view(S, ctx) {
   const G = S.party, me = ctx.myTeam;
+  freeMode = !!G.free;
   // torn o partida nova: es comença sempre en cotxe i sense dades velles de la tele
   const tk = `${S.games}:${G.seed}:${G.turn}:${G.stage === 'intro'}`;
-  if (tk !== turnKey) { turnKey = tk; mode = 0; live = null; tiltZero = null; } // en cada torn es torna a centrar el volant d'inclinar
+  if (tk !== turnKey) { turnKey = tk; mode = 0; live = null; tiltZero = null; destOpen = false; } // en cada torn es torna a centrar el volant d'inclinar
   // la tele només fa cotxes per als dos primers de l'equip (trios en mode parelles): la resta mira i anima
   const seat = me.pids.indexOf(ctx.pid), bench = seat >= 2;
-  const mine = G.cur === me.id && !bench;
+  const mine = (G.curs?.length ? G.curs : [G.cur]).includes(me.id) && !bench;
   const practice = G.stage === 'intro' && G.queue[0] === me.id && !bench;
   if ((G.stage === 'play' && mine) || practice) return controls(G, ctx, practice);
   if (G.stage === 'ready' && mine) {
     const duo = me.pids.length > 1, drv = me.pids.slice(0, 2);
     return `<div class="ccp-ready"><div class="big-emoji">🚗</div><h1>¡Te toca conducir!</h1>
-      <p>${duo ? `Conducís a la vez: <b>${names(ctx, drv)}</b>. Cada uno con su móvil y su coche.` : 'Coge el móvil en <b>horizontal</b>, como un volante.'}</p>
+      <p>${G.free ? `🚗 <b>Paseo libre</b>: sin puntos ni prisas. ${(G.curs || []).length > 1 || duo ? 'Conducís dos a la vez, cada uno con su móvil. ' : ''}Podrás elegir un <b>📍 destino</b> y el GPS te lleva.` : duo ? `Conducís a la vez: <b>${names(ctx, drv)}</b>. Cada uno con su móvil y su coche.` : 'Coge el móvil en <b>horizontal</b>, como un volante.'}</p>
       <button class="btn big" id="ccReady">🏁 ¡Listo!</button><p class="muted">Empieza solo en unos segundos si no lo pulsas.</p></div>`;
   }
   if (G.stage === 'result' && G.last) {
@@ -105,13 +124,14 @@ export function view(S, ctx) {
   }
   if (G.stage === 'final') return `<div class="ccp-res"><div class="big-emoji">🏆</div><h2>¡Fin del paseo por Úbeda!</h2>${queueHTML(G, ctx)}</div>`;
   // esperant (instruccions o torn d'una altra persona)
-  const t = G.cur && ctx.team(G.cur);
+  const ts = (G.curs?.length ? G.curs : G.cur ? [G.cur] : []).map((id) => ctx.team(id)).filter(Boolean);
   return `<div class="ccp-wait"><div class="big-emoji">${G.stage === 'intro' ? '📺' : '🚗'}</div>
-    <h2>${G.stage === 'intro' ? 'Mira las instrucciones en la tele' : t ? `Conduce <b>${ctx.esc(t.name)}</b>` : 'Mira la tele'}</h2>
+    <h2>${G.stage === 'intro' ? 'Mira las instrucciones en la tele' : ts.length ? `${G.free ? '🚗 Paseo libre: conduce' + (ts.length > 1 ? 'n' : '') : 'Conduce'} <b>${ctx.esc(ts.map((t) => t.name).join(' y '))}</b>` : 'Mira la tele'}</h2>
+    ${G.stage === 'intro' ? modePick(G) : ''}
     ${bench ? '<div class="ccp-bench">🪑 Esta vez conducen tus compañeros. ¡Anímalos!</div>' : ''}
     <div class="ccp-live" id="ccLive"></div>
     ${G.stage === 'play' ? `<div class="ccp-cheer"><div>¡Anima desde aquí! Sale en la tele:</div>${['👏', '🔥', '😂', '📣', '🫒', '❤️'].map((e) => `<button data-cheer="${e}">${e}</button>`).join('')}</div>` : ''}
-    ${queueHTML(G, ctx)}
+    ${G.free ? freeQueueHTML(G, ctx) : queueHTML(G, ctx)}
   </div>`;
 }
 
@@ -124,15 +144,15 @@ function showLive() {
     const root = document.querySelector('.ccp-drive');
     if (root && (m ? 1 : 0) !== mode) { mode = m ? 1 : 0; root.classList.toggle('foot', !!mode); zero(); send(true); C.vib(40); }
     const s = document.getElementById('ccSpd'); if (s) { const t = mode ? '🚶<small>a pie</small>' : `${Math.round(spd)}<small>km/h</small>`; if (s._t !== t) { s._t = t; s.innerHTML = t; } }
-    const p = document.getElementById('ccPts'); if (p && p._t !== pts) { p._t = pts; p.textContent = `${pts} pts`; }
+    const p = document.getElementById('ccPts'); const pt = freeMode ? `🫒 ${pts}` : `${pts} pts`; if (p && p._t !== pt) { p._t = pt; p.textContent = pt; }
     const i = document.getElementById('ccInfo'); if (i && secs >= 0) { const t = `⏱️ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${dmg > 0 ? ` · 🔧 ${dmg}%` : ''}`; if (i._t !== t) { i._t = t; i.textContent = t; } }
-    const ms = document.getElementById('ccMis'); if (ms && mis && ms._t !== mis) { ms._t = mis; ms.textContent = mis; C.vib(25); }
+    const ms = document.getElementById('ccMis'); if (ms && mis && ms._t !== mis) { ms._t = mis; ms.textContent = mis; if (!freeMode || mis.startsWith('📍 Ve a')) C.vib(25); } // (al passeig, el nom del carrer canvia sovint: sense vibrar)
   }
   // qui espera veu com va el pilot
   const lv = document.getElementById('ccLive');
   if (lv && live.d) {
     const ds = Object.entries(live.d).slice(0, 2), two = ds.length > 1;
-    const t = ds.map(([id, v]) => `<div>${two ? `<b>${C.esc(C.P?.(id)?.name || '')}</b> ` : ''}${v[0] ? '🚶 a pie' : `🚗 ${Math.round(v[1])} km/h`} · ⭐ ${v[2]} pts${v[3] >= 0 && !two ? ` · ⏱️ ${Math.floor(v[3] / 60)}:${String(v[3] % 60).padStart(2, '0')}` : ''}<br><small>${C.esc(v[4] || '')}</small></div>`).join('');
+    const t = ds.map(([id, v]) => `<div>${two ? `<b>${C.esc(C.P?.(id)?.name || '')}</b> ` : ''}${v[0] ? '🚶 a pie' : `🚗 ${Math.round(v[1])} km/h`} · ${freeMode ? `🫒 ${v[2]}` : `⭐ ${v[2]} pts`}${v[3] >= 0 && !two ? ` · ⏱️ ${Math.floor(v[3] / 60)}:${String(v[3] % 60).padStart(2, '0')}` : ''}<br><small>${C.esc(v[4] || '')}</small></div>`).join('');
     if (t && lv._t !== t) { lv._t = t; lv.innerHTML = t; }
   }
 }
@@ -291,6 +311,13 @@ export function bind(S, ctx) {
   myTeam = ctx.myTeam?.id || null;
   const G = S.party;
   ctx.$('#ccReady')?.addEventListener('click', () => { ctx.vib(60); ctx.act('ready'); });
+  ctx.$$('[data-ccmode]').forEach((b) => (b.onclick = () => { ctx.vib(20); ctx.act('mode', { free: b.dataset.ccmode === '1' }); }));
+  // passeig lliure: llista de destins (el GPS de la tele hi porta)
+  const dl = ctx.$('#ccDlist');
+  ctx.$('#ccDest')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); destOpen = !destOpen; dl?.classList.toggle('hidden', !destOpen); ctx.vib(15); });
+  dl?.querySelector('[data-dclose]')?.addEventListener('click', () => { destOpen = false; dl.classList.add('hidden'); });
+  dl?.querySelectorAll('[data-dest]').forEach((b) => (b.onclick = () => { destOpen = false; dl.classList.add('hidden'); ctx.vib(30); ctx.act('dest', { i: +b.dataset.dest }); }));
+  dl?.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
   ctx.$$('[data-cheer]').forEach((b) => (b.onclick = () => { inp.ch++; inp.cw = b.dataset.cheer; ctx.vib(20); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 200); send(true); }));
   const pad = ctx.$('.ccp-drive');
   zero();

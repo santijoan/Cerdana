@@ -2,14 +2,17 @@
 // a aquest joc (els altres jocs no en noten res), simula el cotxe (o els dos cotxes, per parelles)
 // amb els mandos que arriben dels mòbils ({t:'cc'}), dibuixa la ciutat en 3D i, en acabar el torn,
 // envia els punts al servidor ('turn'). Als mòbils els diu la velocitat, la missió i el temps ({t:'cch'}).
-import { CAR_COLORS, COUNT_MS, SAY } from './coche-data.js';
+import { CAR_COLORS, COUNT_MS, SAY, DESTS } from './coche-data.js';
 import { N } from '../shared/narration.js';
 
 let cur = null;            // { s, ctx }
 let built = '', gfx = null, gfxP = null, map = null, sim = null, simKey = '', raf = 0, lastT = 0, acc = 0;
 let loadErr = '', loadK = 0, said = new Set(), lastSay = 0, reported = -1, lastCch = 0, hudKey = '', ovKey = '';
 let pinfo = null, pinfoS = null;
-let STEP = 1 / 50, createSim = null, flash = 0, endShownAt = 0;
+let recentStarts = [];      // sortides dels últims torns (no es repeteixen)
+let appliedDest = {};       // passeig lliure: pid → clau del destí ja aplicat
+let places = null;          // carrers amb nom (graella) per al rètol «📍 Estás en…»
+let GM = null, STEP = 1 / 50, createSim = null, flash = 0, endShownAt = 0;
 const inputs = {};          // pid → { x, y, g, b, h, k, e, j, ch, at }
 const lastCheer = {};
 const $ = (id) => document.getElementById(id);
@@ -120,12 +123,12 @@ async function ensureGfx(s, ctx) {
   gfxP = (async () => {
     try {
       const [G, S, M] = await Promise.all([import('./coche-gfx.js'), import('./coche-sim.js'), map ? map : fetch('/games/coche-map.json').then((r) => { if (!r.ok) throw new Error('mapa'); return r.json(); })]);
-      map = M; createSim = S.createSim; STEP = S.STEP;
+      GM = G; map = M; createSim = S.createSim; STEP = S.STEP; buildPlaces();
       const g = await G.createGfx({ el: host, map, onProg: (k) => { loadK = k; const b = $('ccLoadBar'); if (b) b.style.width = Math.round(k * 100) + '%'; } });
       if (!host.isConnected) { g.dispose(); return null; }
       gfx = g;
       $('ccLoad')?.remove();
-      window.__coche = { get gfx() { return gfx; }, get sim() { return sim; }, endTurn: () => { if (sim && cur?.s.party?.stage === 'play') endTurn(); }, get stage() { return cur?.s.party?.stage; }, inputs, setInput: (pid, o) => { inputs[pid] = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, ...(inputs[pid] || {}), ...o, at: performance.now() }; } };
+      window.__coche = { get gfx() { return gfx; }, get sim() { return sim; }, get starts() { return window.__ccStarts || []; }, placeAt: (x, z) => placeAt(x, z), endTurn: () => { if (sim && cur?.s.party?.stage === 'play') endTurn(); }, get stage() { return cur?.s.party?.stage; }, get turn() { return cur?.s.party?.turn; }, get poi() { return map?.poi || []; }, inputs, setInput: (pid, o) => { inputs[pid] = { x: 0, y: 0, g: 0, b: 0, h: 0, k: 0, e: 0, j: 0, ch: 0, ...(inputs[pid] || {}), ...o, at: performance.now() }; } };
       if (!raf) { lastT = 0; raf = requestAnimationFrame(loop); }
       if (cur) render(cur.s, null, document.getElementById('party'), cur.ctx);
     } catch (e) {
@@ -149,12 +152,20 @@ function driversFor(s, tid) {
   });
 }
 const playersInfo = (s) => Object.fromEntries(s.players.map((p) => [p.id, p]));
+// equips que condueixen ara (missions: un; passeig lliure: fins a dos, un cotxe per persona; com a molt dos cotxes)
+// passeig lliure amb un sol grup de pilots: sense rellotge (no es mira turnEndsAt, que la pausa desplaça)
+const freeNoLimit = (G) => !!G.free && (G.slots?.length || 0) < 2;
+const curTeams = (G) => (G.curs?.length ? G.curs : G.cur ? [G.cur] : []);
 
-function makeSim(s, tid, practice, key) {
+function makeSim(s, tids, practice, key) {
   if (!gfx || !createSim) return;
   gfx.clearDynamic(); stopEngines();
-  const drivers = driversFor(s, tid);
-  sim = createSim({ city: gfx.city, graph: gfx.graph, map, drivers, practice, seed: (s.party.seed || 1) + (s.party.turn + 2) * 7919, Q: gfx.Q });
+  const G = s.party;
+  const drivers = tids.flatMap((tid) => driversFor(s, tid)).slice(0, 2);
+  // cada torn surt d'un lloc diferent (la pràctica, del de sempre); les missions es trien a partir d'allà
+  sim = createSim({ city: gfx.city, graph: gfx.graph, map, drivers, practice, free: !!G.free && !practice, randomStart: !practice, avoid: recentStarts.slice(-3), seed: (G.seed || 1) + (G.turn + 2) * 7919, Q: gfx.Q });
+  if (!practice) { recentStarts.push(sim.start); if (recentStarts.length > 8) recentStarts.shift(); (window.__ccStarts ||= []).push({ turn: G.turn, free: !!G.free, ...sim.start }); }
+  appliedDest = {};
   simKey = key; acc = 0; gfx.resetCams(); hudKey = ''; endShownAt = 0;
   for (const d of drivers) { const i = inputs[d.pid]; if (i) { i.g = i.b = i.x = i.y = i.h = 0; } }
 }
@@ -174,7 +185,7 @@ function loop(t) {
   let running = false, views = [], flyover = false;
   if (sim) {
     const counting = G.stage === 'play' && now < G.playAt + COUNT_MS;
-    running = !s.paused && ((G.stage === 'play' && !counting && now < G.turnEndsAt) || G.stage === 'intro');
+    running = !s.paused && ((G.stage === 'play' && !counting && (now < G.turnEndsAt || freeNoLimit(G))) || G.stage === 'intro');
     if (running) {
       acc += dt; let n = 0;
       const cy = {}; sim.players.forEach((pl, i) => (cy[pl.pid] = gfx.camYaw(i)));
@@ -186,20 +197,20 @@ function loop(t) {
     // a les instruccions, vol d'ocell fins que el primer pilot toca els mandos
     if (G.stage === 'intro') flyover = !sim.players.some((pl) => { const i = inputs[pl.pid]; return i && (i.g || i.b || Math.abs(i.x) > 0.1) ; }) && !sim.touched;
     if (G.stage === 'intro' && !flyover) sim.touched = true;
-    if (G.stage === 'play' && !counting && !s.paused && now >= G.turnEndsAt) endTurn();
+    if (G.stage === 'play' && !G.free && !counting && !s.paused && now >= G.turnEndsAt) endTurn();
   }
   flash = Math.max(0, flash - dt * 2);
   if (sim && views.length) {
     // fora de la partida (resultat, final) es dibuixa a poc a poc per no escalfar la tele
     const idle = G.stage === 'result' || G.stage === 'final' || s.paused;
-    // a la tele antiga (qualitat 0) es dibuixa com a molt a 30 fps; la física segueix a pas fix
-    const minGap = idle ? 400 : gfx.Q.tier === 0 ? 31 : 0;
+    // (sense límit de fotogrames: la qualitat s'adapta sola a la tele; vegeu gfx.adapt)
+    const minGap = idle ? 400 : 0;
     const gap = t - (loop.lastDraw || 0);
     if (gap >= minGap) {
       loop.lastDraw = t;
       if (pinfoS !== s) { pinfoS = s; pinfo = playersInfo(s); }
       gfx.frame(sim, flyover ? [views[0]] : views, { dt: idle ? 0.016 : Math.min(0.1, gap / 1000), time: t / 1000, photos: cur.ctx.photos, playersInfo: pinfo, flyover, tiltShift: flyover ? 0.9 : 0, flash });
-      if (!idle) gfx.adapt(Math.min(250, gap));
+      if (!idle && !flyover) gfx.adapt(Math.min(250, gap));
     }
   }
   engineTick(sim, running && G.stage === 'play');
@@ -226,7 +237,8 @@ function handleEvents() {
   for (const e of ev) {
     const h = half(e.pid);
     switch (e.k) {
-      case 'olive': SND.olive(); gfx.puff(e.x, gfx.city.H(e.x, e.z) + 1, e.z, '#b2d235', 1, 0.6, 1.5); if (!sim.practice) toast('🫒 +10', h); break;
+      case 'olive': SND.olive(); gfx.puff(e.x, gfx.city.H(e.x, e.z) + 1, e.z, '#b2d235', 1, 0.6, 1.5); if (sim.free) toast(`🫒 ${sim.players[Math.max(0, h)]?.olives || ''}`, h); else if (!sim.practice) toast('🫒 +10', h); break;
+      case 'arrived': SND.win(); flash = 0.3; toast(`🎉 ¡Has llegado a ${e.name.replace(/\s*\(.*\)$/, '')}!`, h); sayLimited(SAY[20], 3000); break;
       case 'crash': SND.crash(e.v); gfx.shake(Math.max(0, h), Math.min(1.2, e.v * 0.1)); for (let i = 0; i < 5; i++) gfx.puff(e.x, gfx.city.H(e.x, e.z) + 0.8, e.z, '#cfc2a8', 1.4, 0.8, 1.2); if (e.v > 9) sayLimited(SAY[9], 15000); break;
       case 'penalty': toast(`💥 ${e.pts}`, h); break;
       case 'bump': SND.bump(); break;
@@ -266,12 +278,12 @@ function sendState() {
   const n = performance.now(); if (n - lastCch < 250 || !sim || !cur.ctx.net?.connected) return;
   lastCch = n;
   const G = cur.s.party, now = tnow();
-  const secs = G.stage === 'play' ? Math.max(0, Math.ceil((G.turnEndsAt - Math.max(now, G.playAt + COUNT_MS)) / 1000)) : -1;
+  const secs = G.stage === 'play' && !freeNoLimit(G) ? Math.max(0, Math.ceil((G.turnEndsAt - Math.max(now, G.playAt + COUNT_MS)) / 1000)) : -1;
   const d = {};
   for (const pl of sim.players) {
     const v = sim.vehicles[pl.veh], m = pl.mission;
-    const mt = m ? (m.hint && Math.hypot(sim.posOf(pl).x - m.tx, sim.posOf(pl).z - m.tz) < 14 ? m.hint : m.text) + (m ? ` · ⏱️ ${sim.timeLeft(pl)} s` : '') : sim.practice ? '🧪 Práctica libre' : '';
-    d[pl.pid] = [pl.mode, pl.mode ? 0 : Math.abs(v.spd) * 3.6, pl.pts, secs, mt.slice(0, 90), Math.round(v.dmg)];
+    const mt = sim.free ? (m ? m.text : `📍 ${locOf(pl).street || 'Úbeda'}`) : m ? (m.hint && Math.hypot(sim.posOf(pl).x - m.tx, sim.posOf(pl).z - m.tz) < 14 ? m.hint : m.text) + (m ? ` · ⏱️ ${sim.timeLeft(pl)} s` : '') : sim.practice ? '🧪 Práctica libre' : '';
+    d[pl.pid] = [pl.mode, pl.mode ? 0 : Math.abs(v.spd) * 3.6, sim.free ? pl.olives : pl.pts, secs, mt.slice(0, 90), Math.round(v.dmg)];
   }
   cur.ctx.net.send({ t: 'cch', r: G.turn, d });
 }
@@ -291,6 +303,7 @@ function hud(flyover) {
     let txt = '';
     if (G.stage === 'intro') txt = `⏳ ${Math.max(0, Math.ceil((G.introEndsAt - now) / 1000))} s`;
     else if (G.stage === 'ready') txt = `⏳ ${Math.max(0, Math.ceil((G.readyEndsAt - now) / 1000))} s`;
+    else if (G.stage === 'play' && G.free) { const sec = !freeNoLimit(G) ? Math.max(0, Math.ceil((G.turnEndsAt - Math.max(now, G.playAt + COUNT_MS)) / 1000)) : -1; txt = sec < 0 ? '🚗 Paseo libre' : `🔄 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; clock.classList.remove('hot'); }
     else if (G.stage === 'play') { const sec = Math.max(0, Math.ceil((G.turnEndsAt - Math.max(now, G.playAt + COUNT_MS)) / 1000)); txt = `⏱️ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; clock.classList.toggle('hot', sec <= 30); if (sec === 30 && !said.has('30:' + G.turn)) { said.add('30:' + G.turn); cur.ctx.say(SAY[16]); } if (sec <= 5 && sec > 0 && !said.has('b' + sec + ':' + G.turn)) { said.add('b' + sec + ':' + G.turn); SND.beep(false); } }
     if (clock._t !== txt) { clock._t = txt; clock.textContent = txt; }
   }
@@ -311,22 +324,66 @@ function hud(flyover) {
     hudKey = key;
     P.innerHTML = show ? sim.players.map((pl, i) => `<div class="cct-p p${i} ${split ? '' : 'solo'}" style="--tc:${pl.color}"><div class="cct-card">${cur.ctx.teamAvs({ pids: [pl.pid] })}<b>${esc(pl.name)}</b><span class="cct-pts" id="ccPts${i}"></span></div><div class="cct-mis" id="ccMis${i}"></div></div>
       <div class="cct-spd s${split ? i : 0} ${split && i === 0 ? 'half0' : ''}" id="ccSpd${i}"></div>
-      <div class="cct-mm m${i} ${split ? '' : 'solo'}"><canvas id="ccMm${i}" width="${gfx.Q.tier ? 300 : 220}" height="${gfx.Q.tier ? 300 : 220}"></canvas></div>
-      <div class="cct-nav n${split ? i : 's'} hidden" id="ccNav${i}"></div>`).join('') + (split ? '<div class="cct-split"></div>' : '') : '';
+      <div class="cct-mm m${i} ${split ? '' : 'solo'}"><canvas id="ccMm${i}" width="${split ? (gfx.Q.tier ? 320 : 260) : gfx.Q.tier ? 420 : 340}" height="${split ? (gfx.Q.tier ? 320 : 260) : gfx.Q.tier ? 420 : 340}"></canvas></div>
+      <div class="cct-nav n${split ? i : 's'} hidden" id="ccNav${i}"></div>
+      <div class="cct-loc l${split ? i : 's'}" id="ccLoc${i}"></div>`).join('') + (split ? '<div class="cct-split"></div>' : '') : '';
   }
   if (!show) return;
   sim.players.forEach((pl, i) => {
     const v = sim.vehicles[pl.veh], m = pl.mission;
-    const pe = $('ccPts' + i); if (pe) { const t = sim.practice ? '🧪' : `⭐ ${pl.pts}`; if (pe._t !== t) { pe._t = t; pe.textContent = t; } }
+    const pe = $('ccPts' + i); if (pe) { const t = sim.practice ? '🧪' : sim.free ? `🫒 ${pl.olives}` : `⭐ ${pl.pts}`; if (pe._t !== t) { pe._t = t; pe.textContent = t; } }
     const me = $('ccMis' + i);
     if (me) {
       const near = m && Math.hypot(sim.posOf(pl).x - m.tx, sim.posOf(pl).z - m.tz) < 14 && m.hint;
-      const t = sim.practice ? '🧪 Práctica: prueba a acelerar, girar, derrapar con 🅿️ y bajarte con 🚪' : m ? `${esc(near ? m.hint : m.text)}<small>⏱️ ${sim.timeLeft(pl)} s · 📍 ${Math.round(Math.hypot(sim.posOf(pl).x - m.tx, sim.posOf(pl).z - m.tz))} m${pl.mode ? ' · 🚶 a pie' : ''}</small>` : G.stage === 'play' ? 'Buscando misión…' : '';
+      const t = sim.free ? (m ? `${esc(m.text)}<small>📍 ${fmtM(Math.hypot(sim.posOf(pl).x - m.tx, sim.posOf(pl).z - m.tz))}${pl.mode ? ' · 🚶 a pie' : ''}</small>` : `🚗 Paseo libre<small>📱 Elige un destino en el móvil · 🫒 coge aceitunas</small>`) : sim.practice ? '🧪 Práctica: prueba a acelerar, girar, derrapar con 🅿️ y bajarte con 🚪' : m ? `${esc(near ? m.hint : m.text)}<small>⏱️ ${sim.timeLeft(pl)} s · 📍 ${Math.round(Math.hypot(sim.posOf(pl).x - m.tx, sim.posOf(pl).z - m.tz))} m${pl.mode ? ' · 🚶 a pie' : ''}</small>` : G.stage === 'play' ? 'Buscando misión…' : '';
       if (me._t !== t) { me._t = t; me.innerHTML = t; }
     }
     const sp = $('ccSpd' + i); if (sp) { const kmh = pl.mode ? 0 : Math.abs(v.spd) * 3.6; const r = Math.round(kmh / 2) * 2; if (sp._v !== r) { sp._v = r; sp.innerHTML = pl.mode ? '' : gauge(r); } }
     navPanel($('ccNav' + i), pl);
+    const lc = $('ccLoc' + i);
+    if (lc && n - (lc._at || 0) > 400) { lc._at = n; const L = { ...locOf(pl) }; if (L.street && L.poi && sameWords(L.street, L.poi)) L.street = null; const t = L.street || L.poi ? `📍 ${esc(L.street || L.poi)}${L.poi && L.street && L.poi !== L.street ? ` <span>· 🏛️ ${esc(L.poi)}</span>` : ''}` : ''; if (lc._t !== t) { lc._t = t; lc.innerHTML = t; lc.classList.toggle('hidden', !t); } }
   });
+}
+// ---------- on sóc: carrer més proper amb nom (graella de trams) i monument a prop ----------
+function buildPlaces() {
+  const C = 30, grid = new Map();
+  for (const r of map.roads || []) {
+    if (!r.n) continue;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const x0 = r.p[i], z0 = r.p[i + 1], x1 = r.p[i + 2], z1 = r.p[i + 3];
+      for (let gx = Math.floor(Math.min(x0, x1) / C); gx <= Math.floor(Math.max(x0, x1) / C); gx++) for (let gz = Math.floor(Math.min(z0, z1) / C); gz <= Math.floor(Math.max(z0, z1) / C); gz++) { const k = gx + ',' + gz; (grid.get(k) || grid.set(k, []).get(k)).push([x0, z0, x1, z1, r.n]); }
+    }
+  }
+  places = { C, grid, poi: (map.poi || []).map((p) => ({ n: p.n.replace(/\s*\(.*\)$/, ''), x: p.x, z: p.z, rx: p.rx ?? p.x, rz: p.rz ?? p.z })) };
+}
+function placeAt(x, z) {
+  if (!places) return {};
+  const { C, grid } = places; let best = null, bd = 14;
+  for (let gx = Math.floor((x - 14) / C); gx <= Math.floor((x + 14) / C); gx++) for (let gz = Math.floor((z - 14) / C); gz <= Math.floor((z + 14) / C); gz++) for (const [x0, z0, x1, z1, n] of grid.get(gx + ',' + gz) || []) {
+    const ex = x1 - x0, ez = z1 - z0, L2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - x0) * ex + (z - z0) * ez) / L2)), d = Math.hypot(x - x0 - ex * t, z - z0 - ez * t);
+    if (d < bd) { bd = d; best = n; }
+  }
+  let poi = null, pd = 55;
+  for (const p of places.poi) { const d = Math.min(Math.hypot(p.x - x, p.z - z), Math.hypot(p.rx - x, p.rz - z)); if (d < pd) { pd = d; poi = p.n; } }
+  return { street: best, poi };
+}
+// «Plaza Primero de Mayo» i «Plaza 1º de Mayo» són el mateix lloc: no es repeteix
+const sigW = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !/^(plaza|calle|iglesia|palacio|real|santa|santo|puerta|casa)$/.test(w));
+const sameWords = (a, b) => { const A = sigW(a); return sigW(b).some((w) => A.includes(w)); };
+const locCache = new Map();
+function locOf(pl) { const p = sim.posOf(pl), c = locCache.get(pl.pid); if (c && Math.abs(c.x - p.x) + Math.abs(c.z - p.z) < 3) return c.r; const r = placeAt(p.x, p.z); locCache.set(pl.pid, { x: p.x, z: p.z, r }); return r; }
+// passeig lliure: destí triat al mòbil (el servidor el desa a G.dest)
+function applyDest(s) {
+  const G = s.party; if (!sim || !sim.free || !G.dest) return;
+  for (const pl of sim.players) {
+    const d = G.dest[pl.pid]; const k = G.turn + ':' + (d?.n || 0);
+    if (appliedDest[pl.pid] === k) continue;
+    appliedDest[pl.pid] = k; if (!d) continue;
+    const id = d.i >= 0 ? DESTS[d.i]?.[0] : null, poi = id ? (map.poi || []).find((p) => p.id === id) : null;
+    sim.setDest(pl.pid, poi || null);
+    const h = sim.players.indexOf(pl);
+    if (poi) { toast(`📍 Rumbo a ${poi.n.replace(/\s*\(.*\)$/, '')}`, h); sayLimited(SAY[22], 4000); } else toast('🚗 Sin destino: ¡a pasear!', h);
+  }
 }
 // ---------- GPS: proper gir (fletxa + metres) i distància que falta ----------
 const fmtM = (d) => (d >= 1000 ? (Math.round(d / 100) / 10).toString().replace('.', ',') + ' km' : (d >= 100 ? Math.round(d / 10) * 10 : Math.max(0, Math.round(d))) + ' m');
@@ -385,9 +442,9 @@ function minimap(cv, pl, i, dt) {
   g.restore();
   // noms dels monuments i places a prop (drets, encara que el plànol giri): ajuden a situar-se
   {
-    const near = (map?.poi || []).map((p) => [p, Math.hypot(p.x - pos.x, p.z - pos.z)]).filter(([, d]) => d < st.r * 1.05).sort((a, b) => a[1] - b[1]).slice(0, 4);
+    const near = (map?.poi || []).map((p) => [p, Math.hypot(p.x - pos.x, p.z - pos.z)]).filter(([, d]) => d < st.r * 1.05).sort((a, b) => a[1] - b[1]).slice(0, 5);
     if (near.length) {
-      const fs = Math.round(S * 0.05); g.font = `700 ${fs}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      const fs = Math.round(S * 0.056); g.font = `700 ${fs}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       const boxes = [];
       for (const [p] of near) {
         const [X, Y] = toC(p.x, p.z); if (Math.hypot(X - R, Y - R) > R * 0.86) continue;
@@ -443,9 +500,21 @@ function overlay(s) {
   let key = G.stage + ':' + G.turn, h = '';
   const curTeam = G.cur && teamById(s, G.cur);
   const rank = () => `<div class="cct-rank">${[...G.teams].sort((a, b) => G.scores[b.id] - G.scores[a.id]).map((t) => `<div class="${t.id === G.cur ? 'cur' : ''}" style="--tc:${t.color}">${ctx.teamAvs(t)}<b>${esc(t.name)}</b><em>${G.scores[t.id]} pts</em></div>`).join('')}</div>`;
-  if (G.stage === 'intro') {
+  key += ':' + (G.free ? 'f' : 'm');
+  const modes = `<div class="cct-modes"><button class="${G.free ? '' : 'sel'}" data-ccmode="0">🏁 Misiones<small>Por turnos, con puntos y tiempo</small></button><button class="${G.free ? 'sel' : ''}" data-ccmode="1">🚗 Paseo libre<small>Sin puntos ni prisas · destinos en el móvil</small></button></div>`;
+  if (G.stage === 'intro' && G.free) {
+    const first = teamById(s, G.queue[0]), n = G.slots?.length || 1;
+    h = `<div class="cct-intro"><div class="cct-ih"><h2 class="title-font gold">🚗 Úbeda al volante</h2>${modes}</div>
+      <div class="cct-rules">
+        <div>${PHONE}<p>El móvil es el <b>volante</b>: izquierda para girar, derecha <b>gas</b> y <b>freno</b>.</p></div>
+        <div><span>📍</span><p>Elige un <b>destino</b> en el móvil (el Salvador, la Torre del Reloj…) y sigue el <b>GPS</b>.</p></div>
+        <div><span>🫒</span><p>Sin reloj ni puntos: pasea, coge <b>aceitunas</b> y bájate a pie con 🚪.</p></div>
+        <div><span>👫</span><p>Conducen <b>dos a la vez</b> (pantalla partida).${n > 1 ? ` Se cambia de pilotos cada <b>4 min</b> (o con 🔄).` : ''}</p></div>
+      </div>
+      <p style="margin:.6rem 0 0;font-size:1.2rem">🧪 ${first ? `<b>${esc(first.name)}</b> puede probar ya los mandos.` : ''} Para terminar: <b>🏠 Volver a la sala</b>.</p></div>`;
+  } else if (G.stage === 'intro') {
     const first = teamById(s, G.queue[0]);
-    h = `<div class="cct-intro"><h2 class="title-font gold">🚗 Úbeda al volante</h2>
+    h = `<div class="cct-intro"><div class="cct-ih"><h2 class="title-font gold">🚗 Úbeda al volante</h2>${modes}</div>
       <div class="cct-rules">
         <div>${PHONE}<p>El móvil es el <b>volante</b>: izquierda para girar, derecha <b>gas</b> y <b>freno</b>. 🅿️ derrapa.</p></div>
         <div><span>🚕</span><p><b>Misiones:</b> lleva a la familia, haz recados <b>a pie</b> (🚪), carreras… ¡y atrapa a Coco! 🐩</p></div>
@@ -453,6 +522,11 @@ function overlay(s) {
         <div><span>${G.teamMode === 'parelles' ? '👫' : '⏳'}</span><p>${G.teamMode === 'parelles' ? 'Por parejas: <b>los dos conducen a la vez</b> y suman.' : 'Conduce <b>uno cada vez</b>. Los demás esperan… ¡y animan desde el móvil!'}</p></div>
       </div>
       <p style="margin:.6rem 0 0;font-size:1.2rem">🧪 ${first ? `<b>${esc(first.name)}</b> puede probar ya los mandos (sin puntos).` : ''} Turnos de <b>${Math.round(G.turnMs / 60000 * 10) / 10} min</b>.</p></div>`;
+  } else if (G.stage === 'ready' && G.free) {
+    const ts = curTeams(G).map((id) => teamById(s, id)).filter(Boolean);
+    h = `<div class="cct-box"><div class="cct-kick">🚗 Paseo libre${G.turn ? ' · cambio de pilotos' : ''}</div>
+      <div class="cct-who">${ts.map((t) => `<span style="--tc:${t.color}">${ctx.teamAvs(t, 'big')}</span>`).join('')}</div>
+      <h2>¡Conducen <b>${esc(ts.map((t) => t.name).join(' y '))}</b>!</h2><p>📱 Coged el móvil y pulsad <b>«¡Listo!»</b> · 📍 elegid un destino cuando queráis</p></div>`;
   } else if (G.stage === 'ready' && curTeam) {
     const nTurn = G.turn + 1;
     h = `<div class="cct-box"><div class="cct-kick">Turno ${nTurn} de ${G.queue.length}${nTurn === G.queue.length ? ' · ¡el último!' : ''}</div>
@@ -466,15 +540,15 @@ function overlay(s) {
   } else if (G.stage === 'final') {
     h = `<div class="cct-box"><div class="cct-kick">Fin del paseo por Úbeda</div><h2>🏆 ¡Vamos a ver quién ha ganado!</h2>${rank()}</div>`;
   }
-  if (key !== ovKey) { ovKey = key; ov.innerHTML = h; }
+  if (key !== ovKey) { ovKey = key; ov.innerHTML = h; ov.querySelectorAll('[data-ccmode]').forEach((b) => (b.onclick = () => cur.ctx.act('mode', { free: b.dataset.ccmode === '1' }))); }
 }
 
 // "Turno de Laura." (frases ja gravades); amb convidats, en veu del navegador
 function turnPhrase(s, tid) {
-  const t = teamById(s, tid); if (!t) return '';
-  const ps = t.pids.map((id) => s.players.find((p) => p.id === id)).filter(Boolean);
-  if (ps.every((p) => !p.guest && p.char)) return ps.length > 1 ? N.turnGroup(ps.map((p) => p.char)) : N.turn(ps[0].char);
-  return `Turno de ${t.name}.`;
+  const ts = (Array.isArray(tid) ? tid : [tid]).map((id) => teamById(s, id)).filter(Boolean); if (!ts.length) return '';
+  const ps = ts.flatMap((t) => t.pids.slice(0, Array.isArray(tid) ? 2 : 99)).map((id) => s.players.find((p) => p.id === id)).filter(Boolean);
+  if (ps.length && ps.every((p) => !p.guest && p.char)) return ps.length > 1 ? N.turnGroup(ps.map((p) => p.char)) : N.turn(ps[0].char);
+  return `Turno de ${ts.map((t) => t.name).join(' y ')}.`;
 }
 function sayOnce(key, ...parts) { if (said.has(key)) return; said.add(key); cur.ctx.say(...parts); }
 
@@ -483,16 +557,21 @@ function shell() {
     <div class="cct-view" id="ccView"><div class="cct-load" id="ccLoad"><div style="font-size:5rem">🚗</div><div>Preparando las calles de Úbeda…</div><div class="bar"><i id="ccLoadBar"></i></div><small style="opacity:.6">Mapa: © OpenStreetMap</small></div></div>
     <div class="cct-vig"></div>
     <div class="cct-hud" id="ccHud">
-      <div class="cct-top"><span class="cct-title">🚗 Úbeda al volante</span><button class="btn ghost cct-go hidden" id="ccGo">▶️ ¡Empezar ya!</button><span class="cct-clock" id="ccClock"></span></div>
+      <div class="cct-top"><span class="cct-title">🚗 Úbeda al volante</span><button class="btn ghost cct-go hidden" id="ccGo">▶️ ¡Empezar ya!</button><button class="btn ghost cct-go hidden" id="ccNext">🔄 Cambiar pilotos</button><button class="btn ghost cct-go hidden" id="ccEnd">🏠 Volver a la sala</button><button class="cct-q" id="ccQ" title="Calidad de los gráficos"></button><span class="cct-clock" id="ccClock"></span></div>
       <div id="ccPlayers"></div>
       <div class="cct-ov" id="ccOv"></div>
-      <button class="cct-q" id="ccQ" title="Calidad de los gráficos"></button>
       <div class="cct-attr">© OpenStreetMap contributors</div>
     </div>
   </div>`;
 }
 
 const Q_NAMES = { auto: '⚙️ Auto', 0: '⚙️ TV', 1: '⚙️ Media', 2: '⚙️ Alta' };
+// refà la ciutat amb un altre nivell de qualitat (botó ⚙️ o la qualitat automàtica, entre torns)
+function rebuildGfx(msg) {
+  if (gfx) { gfx.dispose(); gfx = null; } sim = null; simKey = '';
+  const v = $('ccView'); if (v) v.innerHTML = `<div class="cct-load" id="ccLoad"><div style="font-size:5rem">🚗</div><div>${msg}</div><div class="bar"><i id="ccLoadBar"></i></div></div>`;
+  ensureGfx(cur.s, cur.ctx); qLabel();
+}
 function qLabel() { const f = localStorage.ccQ; const b = $('ccQ'); if (b) b.textContent = (Q_NAMES[f] || Q_NAMES.auto) + (gfx ? ` (${gfx.Q.name})` : ''); }
 
 export function render(s, prev, root, ctx) {
@@ -504,38 +583,51 @@ export function render(s, prev, root, ctx) {
     sim = null; simKey = ''; ovKey = ''; hudKey = ''; reported = -1;
     root.innerHTML = shell(); built = key;
     root.querySelector('#ccGo').onclick = () => cur.ctx.act(cur.s.party.stage === 'ready' ? 'start' : 'go');
+    root.querySelector('#ccNext').onclick = () => cur.ctx.act('next');
+    root.querySelector('#ccEnd').onclick = () => { if (cur.s.party?.free) { cur.ctx.say(SAY[23]); cur.ctx.net.act('restart', { force: true }); } };
     root.querySelector('#ccQ').onclick = () => {
       if (gfxP) return; // encara carregant
       if (cur.s.party.stage === 'play') { toast('⚙️ La calidad se cambia entre turnos'); return; }
       const order = ['auto', '0', '1', '2'], c = localStorage.ccQ || 'auto', nx = order[(order.indexOf(c) + 1) % order.length];
       if (nx === 'auto') delete localStorage.ccQ; else localStorage.ccQ = nx;
-      if (gfx) { gfx.dispose(); gfx = null; } sim = null; simKey = '';
-      const v = $('ccView'); if (v) v.innerHTML = '<div class="cct-load" id="ccLoad"><div style="font-size:5rem">🚗</div><div>Cambiando la calidad…</div><div class="bar"><i id="ccLoadBar"></i></div></div>';
-      ensureGfx(cur.s, cur.ctx); qLabel();
+      rebuildGfx('Cambiando la calidad…');
     };
     if (!render.rz) { render.rz = 1; addEventListener('resize', () => gfx?.resize()); }
   }
   qLabel();
   if (!gfx) { if (!loadErr) ensureGfx(s, ctx); overlay(s); return; }
+  // qualitat automàtica: si al nivell actual no hi ha manera d'anar fluid (o va sobrat), es canvia de nivell
+  // entre torns (cal refer la ciutat uns segons) i es recorda per a la propera partida
+  if (gfx.want && !gfxP && !localStorage.ccQ && (G.stage === 'result' || (G.free && G.stage === 'ready'))) {
+    // (després de baixar d'un nivell, ja no es torna a pujar sol per sobre: així no va amunt i avall a cada torn)
+    const cap = Math.min(GM?.isTvUA?.() ? 1 : 2, localStorage.ccAutoCap ? +localStorage.ccAutoCap : 2);
+    const nt = Math.max(0, Math.min(cap, gfx.tier + gfx.want));
+    if (gfx.want < 0) localStorage.ccAutoCap = String(nt);
+    if (nt !== gfx.tier) { localStorage.ccAuto = String(nt); console.info('coche: calidad automática', gfx.tier, '→', nt); rebuildGfx('Ajustando la calidad de la imagen…'); overlay(s); return; }
+  }
   // quina simulació toca
   if (G.stage === 'intro') {
-    if (simKey !== s.games + ':p') makeSim(s, G.queue[0], true, s.games + ':p');
+    if (simKey !== s.games + ':p') makeSim(s, [G.queue[0]], true, s.games + ':p');
     sayOnce(s.games + ':intro', SAY[0], SAY[1], SAY[2], SAY[3], G.teamMode === 'parelles' ? SAY[5] : SAY[4]);
+    if (G.free) sayOnce(s.games + ':freeIntro', SAY[18], SAY[19]);
   } else if (G.stage === 'ready' || G.stage === 'play') {
     if (simKey !== s.games + ':' + G.turn) {
-      makeSim(s, G.cur, false, s.games + ':' + G.turn);
-      if (G.stage === 'ready' && G.turn > 0) sayOnce(s.games + ':rdy' + G.turn, G.turn === G.queue.length - 1 ? SAY[12] : SAY[17]);
+      makeSim(s, curTeams(G), false, s.games + ':' + G.turn);
+      if (G.stage === 'ready' && G.turn > 0) sayOnce(s.games + ':rdy' + G.turn, G.free ? SAY[21] : G.turn === G.queue.length - 1 ? SAY[12] : SAY[17]);
       if (G.turn === 0) ctx.stopVoice?.();
     }
-    if (G.stage === 'ready') sayOnce(s.games + ':who' + G.turn, turnPhrase(s, G.cur));
+    if (G.stage === 'ready') sayOnce(s.games + ':who' + G.turn, turnPhrase(s, G.free ? curTeams(G) : G.cur));
+    applyDest(s);
   } else if (G.stage === 'result' || G.stage === 'final') {
-    if (!sim && G.last) makeSim(s, G.last.tid, false, s.games + ':' + G.turn);
+    if (!sim && G.last) makeSim(s, [G.last.tid], false, s.games + ':' + G.turn);
     if (G.stage === 'final') sayOnce(s.games + ':final', SAY[13]);
     else if (G.last?.absent) sayOnce(s.games + ':abs' + G.turn, `${teamById(s, G.last.tid)?.name || ''} no estaba.`);
   }
   const go = root.querySelector('#ccGo');
   go.classList.toggle('hidden', !(G.stage === 'intro' || G.stage === 'ready'));
   go.textContent = G.stage === 'ready' ? '▶️ Empezar el turno' : '▶️ ¡Empezar ya!';
+  root.querySelector('#ccNext').classList.toggle('hidden', !(G.free && (G.slots?.length || 0) > 1 && (G.stage === 'ready' || G.stage === 'play')));
+  root.querySelector('#ccEnd').classList.toggle('hidden', !(G.free && (G.stage === 'ready' || G.stage === 'play')));
   overlay(s);
   if (!raf) { lastT = 0; raf = requestAnimationFrame(loop); }
 }
@@ -546,7 +638,7 @@ export function stop() {
   if (raf) cancelAnimationFrame(raf); raf = 0;
   if (gfx) { gfx.dispose(); gfx = null; }
   stopEngines();
-  sim = null; simKey = ''; built = ''; cur = null; said = new Set(); reported = -1;
+  sim = null; simKey = ''; built = ''; cur = null; said = new Set(); reported = -1; recentStarts = []; appliedDest = {}; locCache.clear();
   delete window.__coche;
 }
 export function overBody(s, ctx) {

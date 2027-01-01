@@ -515,7 +515,7 @@ export async function buildCity(map, Q, onProg = () => {
   const lmJobs = [], kit = LM.makeLandmarkKit(Q), arcades = LM.arcadeEdges(map);
   const mainE = LM.arcadeEdges(map, /^calle real$|corredera de san fernando|^calle mesones|^calle (de )?juan montilla|^calle rastro|^calle trinidad|^calle baja del salvador|^calle (del )?obispo cobos/i), realE = LM.arcadeEdges(map, /^calle real$/i);
   const WOOD = [0.36, 0.24, 0.15];
-  const maxBalc = Q.tier >= 2 ? 14e3 : Q.tier >= 1 ? 6e3 : 0;
+  const maxBalc = Q.tier >= 2 ? 14e3 : Q.tier >= 1 ? 6e3 : 2500;
   let nBalc = 0, nChim = 0;
   const STONE = [0.98, 0.93, 0.84], IRONC = [0.11, 0.11, 0.12];
   const bEdges = /* @__PURE__ */ new Map(), BEC = 16;

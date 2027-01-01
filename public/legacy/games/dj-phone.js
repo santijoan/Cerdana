@@ -1,23 +1,25 @@
-import { VIDEOS } from "../shared/videos.js";
-import { DJ, DANCE, parseYtLink, fmtDur, ytThumb, cleanTitle } from "./dj-data.js";
+import { DJ, DANCE, CAT, CAT_BY_YT, GENRES, inGenres, genreText, parseYtLink, fmtDur, ytThumb, cleanTitle } from "./dj-data.js";
 export const open = true;
-const ui = { tab: "yt", q: "", link: "", res: null, src: "", busy: false, note: "", adding: {}, sugg: null, blocked: {} };
+const ui = { tab: "yt", q: "", link: "", res: null, src: "", busy: false, note: "", adding: {}, sugg: null, suggKey: "", shown: null, browse: null, djKey: "", blocked: {} };
 const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ ]+/g, " ").replace(/\s+/g, " ").trim();
 const fromCat = (v) => ({ yt: v.yt, title: `${v.artist} - ${v.title}`, show: v.title, ch: v.artist, dur: 0, cat: true, year: v.year });
 function localSearch(q) {
   const w = norm(q).split(" ").filter(Boolean);
   if (!w.length) return [];
-  return VIDEOS.map((v) => {
+  return CAT.map((v) => {
     const h = norm(v.title + " " + v.artist);
     const n = w.filter((x) => h.includes(x)).length;
     return { v, n: n + (DANCE[v.id] ? 0.3 : 0) };
   }).filter((x) => x.n >= Math.max(1, w.length * 0.6)).sort((a, b) => b.n - a.n).slice(0, 15).map((x) => fromCat(x.v));
 }
+const browseSel = (S) => ui.browse || S.party.genres || [];
 function suggestions(S) {
   var _a;
-  if (!ui.sugg) {
+  const sel = browseSel(S), key = sel.join();
+  if (!ui.sugg || ui.suggKey !== key) {
+    ui.suggKey = key;
     const played = /* @__PURE__ */ new Set([...(S.party.hist || []).map((h) => h.yt), (_a = S.party.cur) == null ? void 0 : _a.yt]);
-    const pool = VIDEOS.filter((v) => DANCE[v.id] && !played.has(v.yt));
+    const pool = CAT.filter((v) => (sel.length ? inGenres(v.id, sel) : DANCE[v.id]) && !played.has(v.yt));
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -64,7 +66,7 @@ async function search(S, ctx) {
 async function pasteLink(S, ctx) {
   const id = parseYtLink(ui.link);
   if (!id) return ctx.toast("Ese enlace no parece de YouTube");
-  const cat = VIDEOS.find((v) => v.yt === id);
+  const cat = CAT_BY_YT.get(id);
   ui.res = [cat ? fromCat(cat) : { yt: id, title: "Vídeo de YouTube", ch: "", dur: 0 }];
   ui.src = "link";
   ui.note = "";
@@ -110,6 +112,8 @@ async function add(S, ctx, it) {
     ctx.rerender();
   }, 4e3);
 }
+const chips = (sel, attr) => `<button class="djp-chip ${sel.length ? "" : "on"}" data-${attr}="">🎶 Todo</button>` + GENRES.map((g) => `<button class="djp-chip ${sel.includes(g.k) ? "on" : ""}" data-${attr}="${g.k}">${g.e} ${g.s}</button>`).join("");
+const toggle = (sel, k) => !k ? [] : sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k];
 const who = (S, ctx, it, cls = "sm") => {
   if (!(it == null ? void 0 : it.by)) return "";
   const p = ctx.P(it.by) || { id: it.by, name: it.byName || "?", guest: true, char: "guest" };
@@ -117,19 +121,25 @@ const who = (S, ctx, it, cls = "sm") => {
 };
 export function view(S, ctx) {
   const G = S.party, esc = ctx.esc, me = ctx.pid, host = G.host === me, c = G.cur;
+  const dk = (G.genres || []).join();
+  if (dk !== ui.djKey) {
+    ui.djKey = dk;
+    ui.browse = null;
+  }
   const inQ = new Set([...(G.queue || []).map((q2) => q2.yt), c == null ? void 0 : c.yt].filter(Boolean));
   const mine = (G.queue || []).filter((q2) => q2.by === me).length;
   const now = c ? `<div class="panel djp-now"><img src="${ytThumb(c.yt)}" alt=""><div class="djp-nt"><small>${c.by ? "🙋 Petición" : "🎶 Suena ahora"}</small><b>${esc(c.title)}</b><span>${esc(c.artist || "")}</span>${who(S, ctx, c)}</div>
       <div class="djp-na"><button class="djp-like ${(c.likedBy || []).includes(me) ? "on" : ""}" data-djlike="${c.key}">❤️${c.likes ? " " + c.likes : ""}</button>
       <button class="btn ghost sm" data-djskip>${host || c.by === me ? "⏭️ Siguiente" : `⏭️ Saltar (${G.skips}/${G.skipNeed})`}</button></div></div>` : `<div class="panel center djp-now0">🔇 Ahora no suena nada. ¡Pide una canción!</div>`;
-  const tabs = [["yt", "🔎 Buscar"], ["dance", "🔥 Para bailar"], ["link", "🔗 Enlace"]].map(([k, t]) => `<button class="djp-tab ${ui.tab === k ? "on" : ""}" data-djtab="${k}">${t}</button>`).join("");
+  const tabs = [["yt", "🔎 Buscar"], ["dance", "🔥 Éxitos"], ["link", "🔗 Enlace"]].map(([k, t]) => `<button class="djp-tab ${ui.tab === k ? "on" : ""}" data-djtab="${k}">${t}</button>`).join("");
   let box = "", list = null;
   if (ui.tab === "yt") {
     box = `<div class="djp-sbox"><input id="djq" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" placeholder="Canción o artista…" value="${esc(ui.q)}"><button class="btn green sm" data-djgo ${ui.busy ? "disabled" : ""}>${ui.busy ? "⏳" : "🔎"}</button></div>`;
     list = ui.src === "link" ? null : ui.res;
   } else if (ui.tab === "dance") {
-    box = '<p class="muted djp-hint">Éxitos para bailar de nuestro catálogo <button class="djp-mini" data-djshuffle>🔀 Otras</button></p>';
-    list = suggestions(S);
+    const sel = browseSel(S);
+    box = `<div class="djp-chips">${chips(sel, "djbr")}</div><p class="muted djp-hint">${sel.length ? "Éxitos de nuestro catálogo" : "Éxitos para bailar de nuestro catálogo"} <button class="djp-mini" data-djshuffle>🔀 Otras</button></p>`;
+    list = ui.shown = suggestions(S);
   } else {
     box = `<div class="djp-sbox"><input id="djlink" type="url" autocomplete="off" placeholder="Pega aquí el enlace de YouTube" value="${esc(ui.link)}"><button class="btn green sm" data-djlinkgo>OK</button></div><p class="muted djp-hint">En YouTube: Compartir → Copiar enlace, y pégalo aquí.</p>`;
     list = ui.src === "link" ? ui.res : null;
@@ -142,15 +152,16 @@ export function view(S, ctx) {
   const res = ui.busy ? '<p class="center muted">Buscando en YouTube…</p>' : (ui.note ? `<p class="djp-note">${esc(ui.note)}</p>` : "") + (list ? rows || '<p class="center muted">No hay resultados</p>' : "");
   const q = G.queue || [];
   const qrows = q.map((it, k) => `<div class="djp-q ${it.by === me ? "me" : ""}"><em>${k + 1}</em><img src="${ytThumb(it.yt)}" alt=""><div class="djp-rt"><b>${esc(it.title)}</b><small>${esc(it.artist || "")}</small>${who(S, ctx, it)}</div>
-      <span class="djp-qa">${host && k ? `<button class="djp-mini" data-djtop="${it.key}">⬆️</button>` : ""}${host || it.by === me ? `<button class="djp-mini" data-djdel="${it.key}">🗑️</button>` : ""}</span></div>`).join("") + (G.next && G.auto ? `<div class="djp-q auto"><em>🤖</em><img src="${ytThumb(G.next.yt)}" alt=""><div class="djp-rt"><b>${esc(G.next.title)}</b><small>${esc(G.next.artist || "")} · si nadie pide nada</small></div></div>` : "");
+      <span class="djp-qa">${host && k ? `<button class="djp-mini" data-djtop="${it.key}">⬆️</button>` : ""}${host || it.by === me ? `<button class="djp-mini" data-djdel="${it.key}">🗑️</button>` : ""}</span></div>`).join("") + (G.next && G.auto ? `<div class="djp-q auto"><em>🤖</em><img src="${ytThumb(G.next.yt)}" alt=""><div class="djp-rt"><b>${esc(G.next.title)}</b><small>${esc(G.next.artist || "")} · si nadie pide nada${G.next.fb ? " (ya han sonado todas las del estilo)" : ""}</small></div></div>` : "");
   return `<div class="djp">
-    <h2 class="djp-h">🎧 Coco DJ <small>${G.auto ? "🤖 automático" : "🙋 solo peticiones"}</small></h2>
+    <h2 class="djp-h">🎧 Coco DJ <small>${G.auto ? "🤖 automático" : "🙋 solo peticiones"}</small><small class="djp-style">🎚️ ${esc(genreText(G.genres))}</small></h2>
     ${now}
     <div class="panel djp-add"><h3>🙋 Pide una canción <small>${mine}/${DJ.MAX_PENDING}</small></h3>
       ${full ? `<p class="djp-note">Ya tienes ${DJ.MAX_PENDING} canciones esperando: cuando suene alguna podrás pedir otra.</p>` : ""}
       <div class="djp-tabs">${tabs}</div>${box}<div class="djp-res">${res}</div></div>
     <div class="panel djp-cola"><h3>⏭️ A continuación <small>${q.length ? q.length + " en la cola" : "cola vacía"}</small></h3>${qrows || '<p class="muted center">Nadie ha pedido nada todavía.</p>'}</div>
-    ${host ? `<div class="panel djp-host"><b>👑 Mandas tú</b><span class="muted">Puedes saltar, subir y quitar canciones.</span><button class="btn ${G.auto ? "green" : "ghost"} sm" data-djauto>🤖 Automático: ${G.auto ? "SÍ" : "NO"}</button></div>` : ""}
+    ${host ? `<div class="panel djp-host"><b>👑 Mandas tú</b><span class="muted">Puedes saltar, subir y quitar canciones.</span><button class="btn ${G.auto ? "green" : "ghost"} sm" data-djauto>🤖 Automático: ${G.auto ? "SÍ" : "NO"}</button>
+      <b>🎚️ ¿Qué música pone Coco DJ?</b><div class="djp-chips">${chips(G.genres || [], "djgs")}</div><small>Puedes elegir varios. Lo que se pide suena siempre.</small></div>` : ""}
   </div>`;
 }
 export function bind(S, ctx) {
@@ -202,13 +213,25 @@ export function bind(S, ctx) {
       return (_a = $("#djq")) == null ? void 0 : _a.focus();
     }, 30);
   });
+  $$("[data-djbr]").forEach((b) => b.onclick = () => {
+    ui.browse = toggle(browseSel(S), b.dataset.djbr);
+    ui.sugg = null;
+    ctx.rerender();
+  });
+  $$("[data-djgs]").forEach((b) => b.onclick = () => {
+    const base = ui.optG && Date.now() - ui.optAt < 1500 ? ui.optG : S.party.genres || [];
+    ui.optG = toggle(base, b.dataset.djgs);
+    ui.optAt = Date.now();
+    ctx.vib(15);
+    ctx.act("genres", { g: ui.optG });
+  });
   const sh = $("[data-djshuffle]");
   if (sh) sh.onclick = () => {
     ui.sugg = null;
     ctx.rerender();
   };
   $$("[data-djadd]").forEach((b) => b.onclick = () => {
-    const list = ui.tab === "dance" ? suggestions(S) : ui.res;
+    const list = ui.tab === "dance" ? ui.shown : ui.res;
     const it = list == null ? void 0 : list[Number(b.dataset.djadd)];
     if (it) add(S, ctx, it);
   });
