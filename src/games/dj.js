@@ -3,24 +3,25 @@
 // les busca a YouTube (o al catàleg, o enganxa un enllaç) i van a la cua. Les peticions passen sempre per davant
 // i sonen a l'encadenament següent («en el millor moment»). Si la cua és buida i el mode automàtic està engegat,
 // en Coco DJ tria èxits per ballar del catàleg de videoclips (sense repetir a la sessió, i els menys sonats a la sala).
+// L'amfitrió (o la tele) pot triar estils (G.genres: rock, pop…): aleshores tria només d'aquests (també les que no són
+// «per ballar»); si ja han sonat totes, de tot. Les peticions sempre s'accepten, siguin de l'estil que siguin.
 // La tele és qui sap quant dura cada vídeo: quan toca encadenar envia 'advance' (amb la clau de la que sona, perquè
 // sigui idempotent) i el servidor decideix quina ve. Si un vídeo no es pot reproduir, la tele envia 'bad'.
 // No hi ha rellotge al servidor (st.timer): sense tele, no sona res.
 // Compte: el despausat mou tots els camps numèrics acabats en «At» (shiftParty) → només hores hi acaben així.
-import { VIDEOS, VIDEO } from '../../public/shared/videos.js';
-import { DJ, DANCE, START, YT_ID, cleanTitle } from '../../public/games/dj-data.js';
+import { DJ, DANCE, START, YT_ID, cleanTitle, CAT, CAT_BY_YT, GEN, GENRE, cleanGenres, genreText } from '../../public/games/dj-data.js';
 import { ok, err } from '../party.js';
 
 export const LIMITS = { min: 0, max: 99 };
 export const OPEN = true; // s'hi pot entrar a mitja festa i no cal ser de cap equip
 
-const POOL = VIDEOS.filter((v) => DANCE[v.id]);
+const POOL = CAT.filter((v) => DANCE[v.id]); // (sense filtre: només les de ballar)
 const clip = (s, n) => String(s ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const nameOf = (st, pid) => st.players.find((p) => p.id === pid)?.name || st.gone?.find((g) => g.id === pid)?.name || '?';
 
 export function start(st, now) {
   const G = st.party;
-  Object.assign(G, { auto: true, cur: null, queue: [], next: null, played: [], hist: [], bad: [], n: 0, ev: null, skips: [], host: st.players.find((p) => !p.guest)?.id || st.players[0]?.id || null });
+  Object.assign(G, { auto: true, genres: [], cur: null, queue: [], next: null, played: [], hist: [], bad: [], n: 0, ev: null, skips: [], host: st.players.find((p) => !p.guest)?.id || st.players[0]?.id || null });
   st.timer = null;
   G.next = pickAuto(st);
   advance(st, now);
@@ -32,19 +33,25 @@ function pickAuto(st) {
   const room = st.djUsed || [];
   const recentArtists = [G.cur, ...G.hist.slice(-3)].filter(Boolean).map((x) => (x.artist || '').toLowerCase());
   const avoid = new Set([...G.played, ...G.bad, G.cur?.yt, ...G.queue.map((q) => q.yt)].filter(Boolean));
-  let pool = POOL.filter((v) => !avoid.has(v.id) && !avoid.has(v.yt));
-  if (!pool.length) { G.played = []; pool = POOL.filter((v) => !G.bad.includes(v.yt)); } // (ja han sonat totes: es torna a començar)
+  const sel = G.genres?.length ? G.genres : null;
+  const base = sel ? CAT.filter((v) => sel.some((k) => GEN[k].has(v.id))) : POOL;
+  const okv = (v) => !avoid.has(v.id) && !avoid.has(v.yt);
+  let pool = base.filter(okv), fb = false;
+  if (!pool.length && sel) { pool = POOL.filter(okv); fb = true; } // (ja han sonat totes les d'aquests estils: de tot)
+  if (!pool.length) { G.played = []; fb = false; pool = base.filter((v) => !G.bad.includes(v.yt) && v.yt !== G.cur?.yt); } // (ja han sonat totes: es torna a començar)
   if (!pool.length) return null;
   // primer les que fa més temps que no sonen a la sala (la memòria es guarda de la més antiga a la més recent)
   const fresh = pool.filter((v) => !room.includes(v.id));
   if (fresh.length >= 8) pool = fresh;
   else { const age = (v) => room.indexOf(v.id); pool = [...fresh, ...pool.filter((v) => room.includes(v.id)).sort((a, b) => age(a) - age(b)).slice(0, 30)]; }
-  const w = (v) => DANCE[v.id] ** 2 * (v.tiktok ? 1.6 : 1) * (v.year >= 2015 ? 1.3 : v.year >= 2000 ? 1.1 : 1) * (v.lang === 'es' ? 1.25 : 1) * (recentArtists.includes(v.artist.toLowerCase()) ? 0.05 : 1);
+  const w = (v) => (DANCE[v.id] || 1.2) ** 2 * (v.tiktok ? 1.6 : 1) * (v.year >= 2015 ? 1.3 : v.year >= 2000 ? 1.1 : 1) * (v.lang === 'es' ? 1.25 : 1) * (recentArtists.includes(v.artist.toLowerCase()) ? 0.05 : 1);
   let sum = 0; for (const v of pool) sum += w(v);
   let r = Math.random() * sum, v = pool[pool.length - 1];
   for (const x of pool) { r -= w(x); if (r <= 0) { v = x; break; } }
-  return track(G, { yt: v.yt, alt: v.alt || null, title: v.title, artist: v.artist, id: v.id, start: START[v.id] ?? DJ.START_S, by: null });
+  return track(G, { yt: v.yt, alt: v.alt || null, title: v.title, artist: v.artist, id: v.id, start: START[v.id] ?? DJ.START_S, by: null, ...(fb ? { fb: true } : {}) });
 }
+// la tria automàtica que ve encaixa amb els estils triats?
+const fits = (G, t) => !!t && !t.fb && (!G.genres?.length || G.genres.some((k) => GEN[k].has(t.id)));
 const track = (G, t) => ({ key: 'k' + ++G.n, ...t });
 const SKIP_GUARD_MS = 1500; // una cançó que acaba de començar no es pot tornar a saltar fins al cap d'1,5 s
 
@@ -92,7 +99,7 @@ function add(st, me, msg, now) {
   if (G.queue.length >= DJ.MAX_QUEUE) return err('La cola está llena');
   const dur = Math.max(0, Math.round(Number(msg.dur) || 0));
   if (dur > DJ.MAX_DUR_S) return err('Es demasiado largo (más de 12 minutos): busca el videoclip');
-  const cat = VIDEOS.find((v) => v.yt === yt || v.alt === yt);
+  const cat = CAT_BY_YT.get(yt);
   // «Artista - Cançó (Video Oficial)» → títol «Cançó» i artista «Artista»
   let ti = cleanTitle(clip(msg.title, 140)) || 'Vídeo de YouTube', ar = clip(msg.ch, 60).replace(/\s*-\s*Topic$|VEVO$/i, '').trim();
   const m = ti.match(/^(.{2,48}?)\s+[-–—]\s+(.{2,})$/);
@@ -149,6 +156,10 @@ export function act(st, me, team, msg, now) {
       if (!isHost(st, me)) return err('Solo el que manda (o la tele) puede cambiarlo');
       return setAuto(st, !!msg.on, now);
     }
+    case 'genres': {
+      if (!isHost(st, me)) return err('Solo el que manda (o la tele) puede elegir el estilo');
+      return setGenres(st, msg.g, me.ownName || me.name);
+    }
   }
   return err();
 }
@@ -164,6 +175,18 @@ function setAuto(st, on, now) {
   return ok();
 }
 
+// estils de música del mode automàtic ([] = de tot). La que sona continua; la que ve es torna a triar si no hi encaixa.
+function setGenres(st, g, by = '') {
+  const G = st.party;
+  const nw = cleanGenres(g);
+  if (nw.join() === (G.genres || []).join()) return ok();
+  G.genres = nw;
+  if (G.auto && !fits(G, G.next)) G.next = pickAuto(st);
+  const txt = nw.length ? `${nw.map((k) => GENRE[k].e).join('')} Coco DJ pone ahora: ${genreText(nw)}` : '🎶 Coco DJ vuelve a poner de todo';
+  G.ev = { id: ++G.n, k: 'genre', text: by ? `${txt} (lo ha elegido ${by})` : txt };
+  return ok();
+}
+
 // accions de la tele
 export function tvAct(st, msg, now) {
   const G = st.party;
@@ -175,6 +198,7 @@ export function tvAct(st, msg, now) {
     }
     case 'skip': if (!G.cur) return err(); if (now - (G.cur.startAt || 0) < SKIP_GUARD_MS) return ok(); G.ev = { id: ++G.n, k: 'skip', text: '⏭️ ¡La siguiente!' }; return advance(st, now, 'skip');
     case 'auto': return setAuto(st, !!msg.on, now);
+    case 'genres': return setGenres(st, msg.g);
     case 'del': G.queue = G.queue.filter((x) => x.key !== msg.key); return ok();
     case 'top': { const q = G.queue.find((x) => x.key === msg.key); if (!q) return err(); q.pin = -(++G.n); sortQueue(G); return ok(); }
     case 'bad': { // aquest vídeo no va a la tele (no es pot incrustar, no existeix, s'encalla…)
@@ -204,8 +228,8 @@ export function pub(st) {
   ensureHost(st);
   const slim = (q) => q && { key: q.key, yt: q.yt, alt: q.alt || null, title: q.title, artist: q.artist, id: q.id || null, start: q.start || 0, dur: q.dur || null, by: q.by || null, byName: q.byName || null, likes: (q.likes || []).length, likedBy: q.likes || [], pin: !!q.pin };
   return {
-    auto: G.auto, host: G.host, cur: G.cur && { ...slim(G.cur), startAt: G.cur.startAt, playAt: G.cur.playAt || null, why: G.cur.why },
-    queue: G.queue.slice(0, 30).map(slim), qlen: G.queue.length, next: slim(G.next), hist: G.hist.slice(-6),
+    auto: G.auto, genres: G.genres || [], host: G.host, cur: G.cur && { ...slim(G.cur), startAt: G.cur.startAt, playAt: G.cur.playAt || null, why: G.cur.why },
+    queue: G.queue.slice(0, 30).map(slim), qlen: G.queue.length, next: G.next && { ...slim(G.next), fb: !!G.next.fb }, hist: G.hist.slice(-6),
     ev: G.ev, skips: G.skips.length, skipNeed: skipNeed(st), bad: G.bad.slice(-30),
   };
 }
